@@ -85,3 +85,18 @@ test('all 108 levels are winnable seated with either controller, within the forw
   assert.ok(maxInstances<x.maxInstances);
   assert.ok(memory.at(-1)-memory[0]<4*1024*1024,'bounded memory after warming up the HUD');
 });
+test('the in-world Pause button and readout follow the active hand',()=>{
+  for (const hand of [0,1]) {
+    const h=new Hunt(Experience.of(module));
+    h.action('start',0);
+    h.action('skip');
+    const aim=[hand ? .879 : -.879,.72,-2.179];
+    for (let i=0;i<=24;i++) {
+      inputFrame(h.x.input,i/90,hand,aim,i===24);
+      h.x.frame();
+      h.read();
+    }
+    assert.equal(h.phase,PHASE.pause);
+    assert.equal(h.hud[26],0,'pausing cannot cost a shot');
+  }
+});

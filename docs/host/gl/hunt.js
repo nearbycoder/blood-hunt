@@ -94,10 +94,14 @@ void main() {
 #if SHADE == 96
   color = vec4(ink(),1);
 #elif SHADE == 97
-  // The painted sky goes over a dome, fading at the zenith.
-  vec2 p = vec2(panorama(uv.x), max(0.002,m_params.x - uv.y * (0.94 + m_params.w)));
-  vec3 sky = texture(u_texture, p).rgb;
-  sky = mix(sky, m_color.rgb, smoothstep(0.57,1.20,uv.y));
+  // Roll the last strip of the painting into the upper sky. The artwork
+  // ends at a different elevation at each lake. Never stretch its last row.
+  highp float row = m_params.x - uv.y * (0.94 + m_params.w);
+  highp float top = max(0.0, 0.19 - row);
+  highp float y = max(row, 0.19 / (1.0 + top * 5.26316));
+  vec3 sky = texture(u_texture, vec2(panorama(uv.x), y)).rgb;
+  vec3 zenith = m_color.rgb * mix(1.0, 0.48, smoothstep(0.70, 1.52, uv.y));
+  sky = mix(sky, zenith, smoothstep(0.0, 0.32, top));
   color = vec4(srgb(sky),1);
 #elif SHADE == 98
   // Lake ripples are anchored in metres, so leaning or walking changes the view.

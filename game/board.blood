@@ -48,8 +48,10 @@ struct Board {
     left: u32 = 0
     message: u32 = 0
     note: u32 = 0
+    exhausted: bool = false
     focused: bool = false
     loading: bool = false
+    hand: u32 = 1
 }
 
 fn make_board(mut w: bxr.World) -> Board {
@@ -304,10 +306,14 @@ fn Board.select(mut b: Board, mut w: bxr.World, aim: bxr.input.Pose, tracking: b
     key
 }
 
-fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round) {
+fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round, hand: u32) {
+    // Keep the mission, ammunition and Focus to the free side of the barrel.
+    let side = if hand == 1 { 1.0f32 } else { -1.0f32 }
+    let gauge = -0.803 * side
+    if b.hand != hand { b.hand = hand; b.dirty = true }
     let left = if r.card.timer > 0.0 { std.f32.ceil(r.clock).to_u32() } else { r.escaped }
     let msg = if r.marker > 0.0 { r.award + 1 } else { 0u32 }
-    if b.note != r.message || b.ammo != r.ammo || b.score != r.score || b.left != left || b.focused != r.slowed || b.loading != (r.reload > 0.0) || b.message != msg {
+    if b.note != r.message || b.ammo != r.ammo || b.score != r.score || b.left != left || b.focused != r.slowed || b.exhausted != r.exhausted || b.loading != (r.reload > 0.0) || b.message != msg {
         b.dirty = true
     }
     if b.dirty {
@@ -317,36 +323,41 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round) {
         b.score = r.score
         b.left = left
         b.focused = r.slowed
+        b.exhausted = r.exhausted
         b.loading = r.reload > 0.0
         b.message = msg
-        b.plate(mut w, 0.0, DASH_Y, 2.26, 0.304, 0)
+        b.plate(mut w, -0.803 * side, DASH_Y, 1.86, 0.304, 0)
+        b.plate(mut w, -0.803 * side, DASH_Y + 0.143, 1.73, 0.014, 2, 0.011)
+        b.plate(mut w, 0.879 * side, DASH_Y, 0.43, 0.22, 0)
         let goal = if r.id == RANGE { "Ducks  ${r.bag}" } else if r.card.rule == ENDLESS { "Escaped  ${r.escaped}/5" } else { "${unit_label(r.card.rule)}  ${r.progress}/${r.card.goal}" }
         let score = if msg == 1 { "Hit again!" } else if msg > 1 { "+${r.award}" } else { "Score  ${r.score}" }
         let shots = if b.loading { "Reloading" } else { "Shots  ${r.ammo}/${r.gun.capacity}" }
         let sub = if r.card.timer > 0.0 { "${left}s left" } else if r.card.rule == ENDLESS { "${r.bag} ducks" } else { "${left} escaped" }
         if r.message != 0 {
-            b.plate(mut w, 0.0, DASH_Y + 0.25, 1.06, 0.16, 0)
-            b.line(mut w, hint(r.message), 0.0, DASH_Y + 0.25, 0.044, AMBER, 0.97)
+            b.plate(mut w, -0.45 * side, DASH_Y + 0.25, 1.06, 0.16, 0)
+            b.line(mut w, hint(r.message), -0.45 * side, DASH_Y + 0.25, 0.044, AMBER, 0.97)
         }
         let complete = r.id < STAGES && r.progress >= r.card.goal
-        b.line(mut w, goal, -0.802, DASH_Y + 0.045, 0.049, if complete { MINT } else { PAPER }, 0.55)
-        b.line(mut w, sub, -0.802, DASH_Y - 0.065, 0.037, DULL, 0.51)
-        b.line(mut w, score, -0.20, DASH_Y + 0.045, 0.049, AMBER, 0.53)
+        b.line(mut w, goal, -1.386 * side, DASH_Y + 0.045, 0.049, if complete { MINT } else { PAPER }, 0.55)
+        b.line(mut w, sub, -1.386 * side, DASH_Y - 0.065, 0.037, DULL, 0.51)
+        b.line(mut w, score, -0.225 * side, DASH_Y + 0.045, 0.049, AMBER, 0.53)
         let chain = if r.shield { "Shield   ${r.combo} streak" } else { "Streak   ${r.combo}" }
-        b.line(mut w, chain, -0.20, DASH_Y - 0.065, 0.037, if r.shield { MINT } else { PAPER }, 0.53)
-        b.line(mut w, shots, 0.36, DASH_Y + 0.045, 0.047, PAPER, 0.48)
-        b.plate(mut w, 0.36, DASH_Y - 0.063, 0.42, 0.046, 5, 0.023)
-        b.plate(mut w, 0.36, DASH_Y - 0.063, 0.42, 0.040, 6, 0.034)
-        b.button(mut w, "Pause", 0.879, DASH_Y, 0.38, PAUSE)
+        b.line(mut w, chain, -0.225 * side, DASH_Y - 0.065, 0.037, if r.shield { MINT } else { PAPER }, 0.53)
+        b.line(mut w, shots, gauge, DASH_Y + 0.045, 0.047, PAPER, 0.48)
+        b.line(mut w, "Focus", gauge - 0.149, DASH_Y - 0.065, 0.037, if r.exhausted { AMBER } else { MINT }, 0.17)
+        b.plate(mut w, gauge + 0.095, DASH_Y - 0.063, 0.26, 0.046, 5, 0.023)
+        b.plate(mut w, gauge + 0.095, DASH_Y - 0.063, 0.26, 0.040, 6, 0.034)
+        b.button(mut w, "Pause", 0.879 * side, DASH_Y, 0.38, PAUSE)
         b.dirty = false
     }
-    let fill = 0.42 * std.f32.max(0.008, r.focus / FOCUS_TIME)
-    set(mut w, b.plates[b.plates_used - 2], v(b.offset + 0.15 + fill * 0.5, DASH_Y - 0.063, BOARD_Z + 0.034), math.Quat.IDENTITY, v(fill, 0.040, 0.018))
+    let fill = 0.26 * std.f32.max(0.008, r.focus / FOCUS_TIME)
+    set(mut w, b.plates[b.plates_used - 2], v(b.offset + gauge - 0.035 + fill * 0.5, DASH_Y - 0.063, BOARD_Z + 0.034), math.Quat.IDENTITY, v(fill, 0.040, 0.018))
 }
 
-fn over_pause(aim: bxr.input.Pose, offset: f32) -> bool {
+fn over_pause(aim: bxr.input.Pose, offset: f32, hand: u32) -> bool {
     let p = panel_ray(aim)
-    (p.x - offset - 0.879).abs() < 0.19 && (p.y - DASH_Y).abs() < 0.084
+    let x = if hand == 1 { 0.879f32 } else { -0.879f32 }
+    (p.x - offset - x).abs() < 0.19 && (p.y - DASH_Y).abs() < 0.084
 }
 
 fn draw_board(mut g: Game, mut w: bxr.World, tap: bool) {
@@ -358,7 +369,7 @@ fn draw_board(mut g: Game, mut w: bxr.World, tap: bool) {
     }
     if phase == LODGE { g.board.hide(mut w); return }
     if phase == PLAY || phase == WRAP {
-        g.board.dashboard(mut w, g.run)
+        g.board.dashboard(mut w, g.run, g.hand)
         let _ = g.board.select(mut w, g.aim, g.tracked, false)
         return
     }

@@ -196,7 +196,7 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
             tap = true
             if g.board.page != 0 { g.board.reset() }
             else { let _ = g.command(mut w, if g.run.phase == PAUSED { RESUME } else { PAUSE }, 0) }
-        } else if fire && g.run.phase == PLAY && over_pause(g.aim, g.offset) {
+        } else if fire && g.run.phase == PLAY && over_pause(g.aim, g.offset, g.hand) {
             tap = true
             let _ = g.command(mut w, PAUSE, 0)
         }
