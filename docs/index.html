@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#081511">
-  <meta name="description" content="Take aim over 18 wild hunting grounds in Blood Hunt. Play 108 arcade duck hunts for free in your browser or on Meta Quest 3. Built in Blood XR.">
+  <meta name="description" content="Hunt ducks over 18 lakes, load 12 guns by hand in VR and face three legendary birds. Play all 108 hunts for free in your browser or on Meta Quest 3.">
   <meta property="og:title" content="Blood Hunt — Arcade duck hunting for web &amp; VR">
-  <meta property="og:description" content="108 levels. 12 weapons. 144 upgrades. Play for free on the web and in VR.">
+  <meta property="og:description" content="108 hunts over 18 lakes. Load 12 guns by hand in VR and face three legendary birds. Free in your browser and on Quest.">
   <meta property="og:image" content="https://nearbycoder.github.io/blood-hunt/assets/social.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Blood Hunt. A green-headed mallard flies across the sunset over Ember Marsh.">
+  <meta property="og:image:alt" content="Blood Hunt. A shotgun tracks a mallard across the sunset at Ember Marsh.">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://nearbycoder.github.io/blood-hunt/">
   <meta property="og:url" content="https://nearbycoder.github.io/blood-hunt/">
@@ -36,6 +36,7 @@
         <a class="brand" href="#play" aria-label="Blood Hunt home"><img src="assets/icon.svg" width="42" height="42" alt=""><span>Blood Hunt</span></a>
         <nav id="links" aria-label="Main navigation">
           <a href="#play" aria-current="location">Play</a>
+          <a href="#trailer">Trailer</a>
           <a href="#levels">Levels</a>
           <a href="#armory">Armory</a>
           <a href="#guide">How to play</a>
@@ -66,8 +67,32 @@
             <a href="#armory"><svg><use href="assets/icons.svg#shells"/></svg><strong>12</strong> Weapons</a>
             <a href="#armory"><svg><use href="assets/icons.svg#upgrade"/></svg><strong>144</strong> Upgrades</a>
           </div>
-          <a class="scroll" href="#levels" aria-label="Scroll to levels"><svg><use href="assets/icons.svg#down"/></svg></a>
+          <a class="scroll" href="#trailer" aria-label="Scroll to the trailer"><svg><use href="assets/icons.svg#down"/></svg></a>
           <a class="credit" href="https://github.com/nearbycoder/blood-xr" target="_blank" rel="noopener">Built with <svg><use href="assets/icons.svg#drop"/></svg><strong>Blood XR</strong></a>
+        </div>
+      </section>
+      <section class="reel chapter" id="trailer">
+        <div class="container">
+          <div class="eyebrow"><svg><use href="assets/icons.svg#play"/></svg>Trailer</div>
+          <div class="section-head"><h2>See a hunt</h2></div>
+          <video controls playsinline preload="none" poster="assets/shots/trailer.webp" width="1920" height="1080" aria-label="Blood Hunt trailer, 43 seconds">
+            <source src="assets/trailer.mp4" type="video/mp4">
+          </video>
+          <p class="reel-note">Recorded in the game, in a desktop browser and on an emulated Quest 3.</p>
+          <div class="shots">
+            <figure>
+              <img src="assets/shots/load.webp" width="1200" height="675" loading="lazy" alt="A gloved hand carries red shells from a table to an open shotgun.">
+              <figcaption><h3>Load by hand</h3><p>In VR, grab shells, drop them in the breech and flick the gun shut. The 12 weapons load in eight ways.</p></figcaption>
+            </figure>
+            <figure>
+              <img src="assets/shots/legend.webp" width="1200" height="675" loading="lazy" alt="The Moon Reaver, a dark bird with a crescent crown, flies with two reflections under a red moon.">
+              <figcaption><h3>Face three legends</h3><p>Each act ends with an armored bird. Every hit breaks one plate.</p></figcaption>
+            </figure>
+            <figure>
+              <img src="assets/shots/flock.webp" width="1200" height="675" loading="lazy" alt="Five ducks fly in a V past a jungle waterfall.">
+              <figcaption><h3>Read the sky</h3><p>Aim through fog and gusts, or catch a V with one shot. The fox's dares pay bonus coins.</p></figcaption>
+            </figure>
+          </div>
         </div>
       </section>
       <section class="grounds chapter" id="levels">
@@ -118,7 +143,7 @@
             <div class="instructions">
               <h3>Make every shot count.</h3>
               <p>Clear the target for one star. Shoot with at least 75% accuracy for another, and land five ducks in a row for the third.</p>
-              <p>Golden ducks pay extra. Crowns take two standard hits. Hold Focus to slow the flock. In later acts, blue crests refill Focus and red crests refill ammo.</p>
+              <p>Golden ducks pay extra. Crowns take two standard hits, and legends lose one plate of armor per hit. Hold Focus to slow the flock. In later acts, blue crests refill Focus and red crests refill ammo.</p>
               <p>Empty guns reload themselves. Shoot again while the bar is bright to finish early and win back Focus. In VR you load by hand: open the gun, fetch shells from the table and flick it shut. Look out for the fox's dares, which pay bonus coins.</p>
               <div class="actions">
                 <button class="btn primary" data-action="play"><svg><use href="assets/icons.svg#play"/></svg><span>Play now</span></button>

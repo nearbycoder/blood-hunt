@@ -24,7 +24,9 @@ fn draw_scene(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, hands: [bxr.int
     g.scene.fox.draw(mut w, g.run, g.p, g.clock, if g.run.phase == PAUSED && !g.vr && g.board.page != WARDROBE { 0.0 } else { f.dt }, g.board, g.width, g.vr, hands)
     g.scene.flock.draw(mut w, g.run, g.p.steady)
     let still = g.run.phase == PAUSED
+    if g.scene.fx.zone != g.run.zone || (g.changing && g.vr) { g.scene.fx.veil = 1.0; g.scene.fx.zone = g.run.zone }
     g.scene.kit.draw(mut w, g.p, g.run, f, g.aim, g.hand, g.tracked, f.dt)
     g.scene.fx.react(mut w, g.run, g.scene.kit, g.p.steady, g.vr)
     g.scene.fx.tick(mut w, g.run, f.head.pos, g.vr, g.p.steady, if still { 0.0 } else { f.dt })
+    g.scene.fx.lift(mut w, f.dt)
 }

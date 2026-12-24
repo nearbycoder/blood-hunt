@@ -139,3 +139,20 @@ test "weather never repeats back to back and a V keeps its spacing" {
         }
     }
 }
+
+test "the heaviest gun still needs one hit per plate against a legend" {
+    let w = bxr.World.new()
+    for act in 0..3u32 {
+        let r = hunting(7, act * 36 + 35)
+        r.phase = PLAY
+        r.boss = armour(act).to_i32()
+        r.birds[0] = Bird { state: FLYING, kind: CINDER + act, pos: v(0.0, 1.6, -7.0), hp: armour(act), duration: 9.0 }
+        for hit in 1..armour(act) {
+            r.cycle = 0.0
+            r.ammo = r.gun.capacity
+            r.birds[0].pos = v(0.0, 1.6, -7.0)
+            r.fire(mut w, v(0.0, 1.6, 0.0), v(0.0, 0.0, -1.0), false, 1, 7)
+            assert r.birds[0].state == FLYING && r.birds[0].hp == armour(act) - hit
+        }
+    }
+}

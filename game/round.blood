@@ -216,6 +216,10 @@ fn Round.reload_now(mut r: Round, mut w: bxr.World) {
     w.sound_near(RACK, 0.47, 1.08 / r.reload)
 }
 
+/// A heavy shot fells a crown at once. Legends give up one plate per hit, so
+/// the best gun in the armory can't end the fight before it starts.
+priv fn Round.force(r: Round, kind: u32) -> u32 { if kind >= CINDER { 1 } else { r.gun.damage } }
+
 priv fn Round.down(mut r: Round, idx: u64) -> u32 {
     let b = r.birds[idx]
     r.combo += 1
@@ -322,8 +326,8 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
         selected |= 1u32 << idx.to_u32()
         if r.birds[idx].kind == SUNLET || r.birds[idx].kind == MIRAGE {
             r.shatter(mut w, idx)
-        } else if r.birds[idx].hp > r.gun.damage {
-            r.birds[idx].hp -= r.gun.damage
+        } else if r.birds[idx].hp > r.force(r.birds[idx].kind) {
+            r.birds[idx].hp -= r.force(r.birds[idx].kind)
             r.birds[idx].flash = 0.22
             r.last_kind = r.birds[idx].kind
             r.cue(CUE_CHIP, r.birds[idx].pos, r.birds[idx].hp, r.last_kind)

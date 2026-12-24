@@ -130,7 +130,7 @@ fn Board.button(mut b: Board, mut w: bxr.World, label: str, x: f32, y: f32, widt
     let normal = if cmd == 0 { 8u64 } else { style }
     if cmd != 0 { b.keys.push(Key { cmd, value, x, y, width, height, tile: b.plates_used, normal }) }
     b.plate(mut w, x, y, width, height, normal, 0.025)
-    b.line(mut w, label, x, y, 0.045, if cmd == 0 { DULL } else { PAPER }, width - 0.06)
+    b.line(mut w, label, x, y, 0.051, if cmd == 0 { DULL } else { PAPER }, width - 0.06)
 }
 
 fn Board.sign(mut b: Board, mut w: bxr.World, tag: str, title: str) {
@@ -202,7 +202,7 @@ fn Board.finish(mut b: Board, mut w: bxr.World, r: Round, p: Profile) {
         b.line(mut w, "Legend escaped    Stars protected", 0.0, 1.69, 0.042, MINT)
     } else { b.line(mut w, "${r.accuracy()}% accuracy     Best streak  ${r.best}", 0.0, 1.722, 0.042) }
     let more = if r.dare_state == DARE_DONE { "Fox's dare done   +${dare_prize(r.id)}" } else { p.teaser() }
-    if r.boss == 0 && more.len() > 0 { b.line(mut w, more, 0.0, 1.622, 0.038, MINT) }
+    if r.boss == 0 && more.len() > 0 { b.line(mut w, more, 0.0, 1.622, 0.045, MINT) }
     let next = if r.won { r.id + 1 } else { r.id }
     let go = if !r.won { "Play again" } else if final_level { "Endless flight" } else if final_act_hunt { "Next act" } else { "Next level" }
     b.button(mut w, go, -0.492, 1.48, 0.924, BEGIN, next, 2)
@@ -396,7 +396,7 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round, hand: u32) {
             }
         } else if r.message != 0 {
             b.plate(mut w, -0.45 * side, DASH_Y + 0.271, 1.06, 0.16, 0)
-            b.line(mut w, hint(r.message), -0.45 * side, DASH_Y + 0.271, 0.044, AMBER, 0.97)
+            b.line(mut w, hint(r.message), -0.45 * side, DASH_Y + 0.271, 0.054, AMBER, 0.97)
         }
         if r.id == SCHOOL {
             b.plate(mut w, 0.0, 2.43, 1.86, 0.25, 0)
@@ -408,14 +408,14 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round, hand: u32) {
             let x = 0.879 * side
             b.plate(mut w, x, DASH_Y - 0.185, 0.43, 0.115, if r.dare_state == DARE_DONE { 1 } else { 0 })
             let words = if r.dare_state == DARE_DONE { "Dare done" } else if r.dare_state == DARE_LOST { "Dare missed" } else if need > 0 { "Dare  ${r.dare_count}/$need" } else { "Dare on" }
-            b.line(mut w, words, x, DASH_Y - 0.185, 0.034, if r.dare_state == DARE_DONE { MINT } else if r.dare_state == DARE_LOST { DULL } else { AMBER }, 0.40)
+            b.line(mut w, words, x, DASH_Y - 0.185, 0.044, if r.dare_state == DARE_DONE { MINT } else if r.dare_state == DARE_LOST { DULL } else { AMBER }, 0.40)
         }
         let complete = r.id < STAGES && r.progress >= r.card.goal
-        b.line(mut w, goal, -1.386 * side, DASH_Y + 0.045, 0.049, if complete { MINT } else { PAPER }, 0.55)
-        b.line(mut w, sub, -1.386 * side, DASH_Y - 0.065, 0.037, DULL, 0.51)
-        b.line(mut w, score, -0.225 * side, DASH_Y + 0.045, 0.049, AMBER, 0.53)
+        b.line(mut w, goal, -1.386 * side, DASH_Y + 0.045, 0.055, if complete { MINT } else { PAPER }, 0.55)
+        b.line(mut w, sub, -1.386 * side, DASH_Y - 0.065, 0.045, PAPER, 0.51)
+        b.line(mut w, score, -0.225 * side, DASH_Y + 0.045, 0.055, AMBER, 0.53)
         let chain = if r.shield { "Shield   ${r.combo} streak" } else { "Streak   ${r.combo}" }
-        b.line(mut w, chain, -0.225 * side, DASH_Y - 0.065, 0.037, if r.shield { MINT } else { PAPER }, 0.53)
+        b.line(mut w, chain, -0.225 * side, DASH_Y - 0.065, 0.045, if r.shield { MINT } else { PAPER }, 0.53)
         b.button(mut w, shots, gauge, DASH_Y + 0.068, 0.508, RELOAD, 0, 1, 0.124)
         let label = if r.slowed { "Focus on" } else if r.exhausted { "Resting" } else { "Focus" }
         b.button(mut w, label, gauge, DASH_Y - 0.068, 0.508, SLOW, 0, if r.slowed { 2 } else { 1 }, 0.124)
@@ -551,6 +551,6 @@ fn Board.legends(mut b: Board, mut w: bxr.World, p: Profile, trial: bool, weapon
         let value = (act * 6 + 5) * GUNS + weapon
         b.button(mut w, "Test fire", 0.661, y, 0.618, if trial { TEST_FIRE } else { 0 }, value)
     }
-    b.line(mut w, if trial { "Catch the bonus bird at the end of each act." } else { "Finish this hunt to practice." }, 0.0, 1.211, 0.039, AMBER)
+    b.line(mut w, if trial { "Catch the bonus bird at the end of each act." } else { "Finish this hunt to practice." }, 0.0, 1.211, 0.045, AMBER)
     b.button(mut w, "Back", 0.0, 1.038, 0.91, PAGE, LOG_BOOK, 2)
 }

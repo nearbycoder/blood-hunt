@@ -1,0 +1,325 @@
+/// The ground behind the blind: a grassy shoreline with trees, stone, crystal
+/// or ice, built as one mesh for each kind of country. Leaves sway in the shader.
+namespace hunt
+
+const LEAF: f32 = 5.0
+const SOIL: f32 = 6.0
+const SHORES: u32 = 11
+
+struct Kit {
+    puff: [bxr.geo.Mesh; 3]
+    stone: [bxr.geo.Mesh; 3]
+    shard: bxr.geo.Mesh
+    trunk: bxr.geo.Mesh
+    prism: bxr.geo.Mesh
+    husk: bxr.geo.Mesh
+}
+
+fn shore_kit() -> Kit {
+    Kit {
+        puff: [puff(11), puff(23), puff(37)]
+        stone: [boulder(5), boulder(9), boulder(14)]
+        shard: bxr.geo.cone(1.0, 1.0, 5).flat_shaded()
+        trunk: bxr.geo.cylinder(1.0, 1.0, 7)
+        prism: bxr.geo.cylinder(1.0, 1.0, 5).flat_shaded()
+        husk: bxr.geo.sphere(1.0, 6, 5)
+    }
+}
+
+/// A clump of leaves. The surface is lumpy but the shading stays round, so a
+/// crown of them reads as brushwork instead of facets.
+fn puff(seed: u32) -> bxr.geo.Mesh {
+    let m = bxr.geo.icosphere(1.0, 1)
+    for i in 0..m.vertex_count() {
+        let p = m.position(i)
+        let key = ((p.x + 2.0) * 97.0 + (p.y + 2.0) * 389.0 + (p.z + 2.0) * 1553.0).to_u32()
+        m.set_position(i, p.scale(0.80 + 0.36 * rand(seed, key % 65521, 3)))
+    }
+    m
+}
+
+priv fn boulder(seed: u32) -> bxr.geo.Mesh { bxr.geo.rock(seed, 1.0, 1).flat_shaded() }
+
+priv fn shade_of(c: u32, k: f32) -> u32 {
+    let r = std.f32.min(255.0, (c >> 16).to_f32() * k).to_u32()
+    let g = std.f32.min(255.0, ((c >> 8) & 255).to_f32() * k).to_u32()
+    let b = std.f32.min(255.0, (c & 255).to_f32() * k).to_u32()
+    (r << 16) | (g << 8) | b
+}
+
+/// Leaves cut from the edge of a crown, so its outline isn't a ball.
+priv fn sprigs(mut m: bxr.geo.Mesh, seed: u32, color: u32, at: math.Vec3, size: math.Vec3, count: u32) {
+    for i in 0..count {
+        let turn = rand(seed, i, 71) * std.f32.TAU
+        let lift = rand(seed, i, 72) * 1.7 - 0.6
+        let across = std.f32.sqrt(std.f32.max(0.05, 1.0 - lift * lift * 0.6))
+        let dir = v(std.f32.cos(turn) * across, lift, std.f32.sin(turn) * across).normalize_or_zero()
+        let base = at.add(v(dir.x * size.x, dir.y * size.y, dir.z * size.z).scale(0.82))
+        let side = dir.cross(v(0.0, 1.0, 0.2)).normalize_or_zero().scale(0.16 * size.x)
+        let tip = base.add(dir.scale(0.42 * size.x)).sub(v(0.0, 0.10 * size.y, 0.0))
+        facet(mut m, shade_of(color, 0.82 + 0.4 * rand(seed, i, 73)), base.sub(side), tip, base.add(side), LEAF)
+    }
+}
+
+/// Six ragged skirts that droop at the hem. Snow lies on every one.
+priv fn conifer(mut m: bxr.geo.Mesh, k: Kit, seed: u32, at: math.Vec3, h: f32, color: u32, snow: u32) {
+    piece(mut m, k.trunk, 0x3a2822, at.add(v(0.0, h * 0.22, 0.0)), v(0.045 * h, h * 0.5, 0.045 * h))
+    let points = 9u32
+    for tier in 0..6u32 {
+        let u = tier.to_f32() / 6.0
+        let low = h * (0.16 + 0.74 * u)
+        let high = h * std.f32.min(1.0, 0.44 + 0.70 * u)
+        let wide = h * 0.27 * (1.0 - 0.80 * u)
+        let spin = rand(seed, tier, 1) * 6.28
+        let top = at.add(v(0.0, high, 0.0))
+        let tone = shade_of(color, 0.80 + 0.40 * u)
+        for i in 0..points {
+            let a = spin + i.to_f32() * std.f32.TAU / points.to_f32()
+            let step = std.f32.TAU / points.to_f32()
+            let r = wide * (0.86 + 0.30 * rand(seed, tier * 16 + i, 2))
+            let hem = at.add(v(std.f32.cos(a) * r, low - 0.05 * h * rand(seed, tier * 16 + i, 4), std.f32.sin(a) * r))
+            let l = at.add(v(std.f32.cos(a - step * 0.5) * wide * 0.66, low + 0.045 * h, std.f32.sin(a - step * 0.5) * wide * 0.66))
+            let n = at.add(v(std.f32.cos(a + step * 0.5) * wide * 0.66, low + 0.045 * h, std.f32.sin(a + step * 0.5) * wide * 0.66))
+            leafy(mut m, tone, top, n, hem)
+            leafy(mut m, shade_of(tone, 0.90), top, hem, l)
+            if snow != 0 {
+                let up = v(0.0, 0.012 * h, 0.0)
+                leafy(mut m, snow, top.add(up), top.lerp(n, 0.70).add(up), top.lerp(hem, 0.80).add(up))
+                leafy(mut m, shade_of(snow, 0.90), top.add(up), top.lerp(hem, 0.80).add(up), top.lerp(l, 0.70).add(up))
+            }
+        }
+    }
+}
+
+/// One outward face with a soft upward normal.
+priv fn leafy(mut m: bxr.geo.Mesh, color: u32, a: math.Vec3, b: math.Vec3, c: math.Vec3) {
+    let n = b.sub(a).cross(c.sub(a)).normalize_or_zero()
+    if n.y < 0.0 { leafy(mut m, color, a, c, b); return }
+    let u = color.to_f32()
+    let i = m.vertex(a, n, u, LEAF)
+    let _ = m.vertex(b, n, u, LEAF)
+    let _ = m.vertex(c, n, u, LEAF)
+    m.triangle(i, i + 1, i + 2)
+}
+
+/// A forked trunk under a crown of clumps, dark below and bright on top.
+priv fn broadleaf(mut m: bxr.geo.Mesh, k: Kit, seed: u32, at: math.Vec3, h: f32, wide: f32, bark: u32, color: u32, accent: u32) {
+    let fork = at.add(v(0.10 * h * (rand(seed, 0, 5) - 0.5), h * 0.46, 0.0))
+    limb(mut m, k, bark, at, fork, 0.050 * h)
+    for i in 0..3u32 {
+        let a = rand(seed, i, 6) + i.to_f32() * 2.1
+        limb(mut m, k, bark, fork, at.add(v(std.f32.cos(a) * wide * 0.62, h * 0.72, std.f32.sin(a) * wide * 0.62)), 0.028 * h)
+    }
+    for i in 0..13u32 {
+        // Six around the skirt, five above them and two on top.
+        let ring = if i < 6 { 0.78f32 } else if i < 11 { 0.52 } else { 0.16 }
+        let a = i.to_f32() * (if i < 6 { 1.047f32 } else if i < 11 { 1.257 } else { 3.14 }) + rand(seed, i, 7) * 0.7
+        let y = if i < 6 { 0.56 + 0.12 * rand(seed, i, 8) } else if i < 11 { 0.77 + 0.09 * rand(seed, i, 8) } else { 0.96 + 0.05 * rand(seed, i, 8) }
+        let p = at.add(v(std.f32.cos(a) * ring * wide, y * h, std.f32.sin(a) * ring * wide))
+        let s = wide * (0.40 + 0.15 * rand(seed, i, 9))
+        let tone = shade_of(if accent != 0 && i % 3 == 1 { accent } else { color }, 0.78 + 0.42 * (y - 0.56) / 0.42)
+        let size = v(s, s * 0.92, s)
+        piece(mut m, k.puff[(i % 3).to_u64()], tone, p, size, ry(a), LEAF)
+        sprigs(mut m, seed + i * 7, tone, p, size, 8)
+    }
+}
+
+priv fn limb(mut m: bxr.geo.Mesh, k: Kit, color: u32, a: math.Vec3, b: math.Vec3, radius: f32) {
+    let span = b.sub(a)
+    piece(mut m, k.trunk, color, a.add(b).scale(0.5), v(radius, span.length(), radius), math.Quat.from_rotation_arc(math.Vec3.Y, span))
+}
+
+/// A leaning trunk in five bends with nine feathered fronds.
+priv fn palm(mut m: bxr.geo.Mesh, k: Kit, seed: u32, at: math.Vec3, h: f32) {
+    let lean = ry(rand(seed, 0, 1) * 6.28).mul_vec3(v(0.30 * h, 0.0, 0.0))
+    let last = at
+    for i in 1..=5u32 {
+        let u = i.to_f32() / 5.0
+        let p = at.add(v(lean.x * u * u, h * u, lean.z * u * u))
+        limb(mut m, k, if i % 2 == 0 { 0x8a5a34 } else { 0x9c6b3f }, last, p, 0.034 * h * (1.25 - 0.45 * u))
+        last = p
+    }
+    for i in 0..3u32 { piece(mut m, k.puff[0], 0x6d4527, last.add(ry(i.to_f32() * 2.1).mul_vec3(v(0.14, -0.10, 0.0))), math.Vec3.splat(0.13)) }
+    for i in 0..9u32 {
+        let turn = ry(i.to_f32() * 0.698 + rand(seed, i, 2) * 0.4)
+        let long = h * (0.44 + 0.12 * rand(seed, i, 3))
+        let rise = 0.10 + 0.30 * rand(seed, i, 4)
+        let tone = shade_of(0x2f8a4d, 0.80 + 0.45 * rand(seed, i, 5))
+        for j in 0..5u32 {
+            let a = j.to_f32() / 5.0
+            let b = (j + 1).to_f32() / 5.0
+            let p = turn.mul_vec3(v(long * a, long * (rise * a * 2.0 - 1.15 * a * a), 0.0))
+            let q = turn.mul_vec3(v(long * b, long * (rise * b * 2.0 - 1.15 * b * b), 0.0))
+            let fan = turn.mul_vec3(v(0.05 * long, -0.10 * long, 0.24 * long * (1.0 - 0.72 * b)))
+            let back = turn.mul_vec3(v(0.05 * long, -0.10 * long, -0.24 * long * (1.0 - 0.72 * b)))
+            facet(mut m, tone, last.add(p), last.add(q), last.add(q).add(fan), LEAF)
+            facet(mut m, shade_of(tone, 0.84), last.add(p), last.add(q).add(back), last.add(q), LEAF)
+        }
+    }
+}
+
+/// Banded stone, wider where the rock is hard.
+priv fn mesa(mut m: bxr.geo.Mesh, k: Kit, seed: u32, at: math.Vec3, h: f32) {
+    let bands = [0xa34e2cu32, 0xc86d3a, 0xe0935a, 0xb5582f, 0xd98148]
+    let y = 0.0f32
+    for i in 0..5u32 {
+        let part = h * (0.14 + 0.12 * rand(seed, i, 1))
+        let wide = h * (0.62 - 0.065 * i.to_f32()) * (0.86 + 0.28 * rand(seed, i, 2))
+        piece(mut m, k.stone[(i % 3).to_u64()], bands[((i + seed) % 5).to_u64()], at.add(v(0.12 * h * (rand(seed, i, 3) - 0.5), y + part * 0.4, 0.0)), v(wide, part * 1.05, wide * 0.92), ry(rand(seed, i, 4) * 6.0))
+        y += part * 0.86
+    }
+}
+
+/// Rock split by fire.
+priv fn vent(mut m: bxr.geo.Mesh, k: Kit, seed: u32, at: math.Vec3, h: f32) {
+    piece(mut m, k.stone[0], 0x2c242c, at.add(v(0.0, h * 0.34, 0.0)), v(h * 0.78, h * 0.72, h * 0.70), ry(rand(seed, 0, 1) * 6.0))
+    piece(mut m, k.stone[1], 0x3d3038, at.add(v(h * 0.34, h * 0.20, h * 0.18)), v(h * 0.50, h * 0.46, h * 0.52), ry(rand(seed, 0, 2) * 6.0))
+    for i in 0..4u32 {
+        let a = rand(seed, i, 3) * 6.28
+        let foot = at.add(v(std.f32.cos(a) * h * 0.74, 0.02, std.f32.sin(a) * h * 0.66))
+        let head = at.add(v(std.f32.cos(a + 0.3) * h * 0.30, h * 0.80, std.f32.sin(a + 0.3) * h * 0.28))
+        let mid = foot.lerp(head, 0.5).add(v(std.f32.cos(a), 0.3, std.f32.sin(a)).scale(h * 0.17))
+        rod_flat(mut m, k, if i % 2 == 0 { 0xff5a12 } else { 0xffa02e }, foot, mid, 0.022 * h)
+        rod_flat(mut m, k, 0xff5a12, mid, head, 0.016 * h)
+    }
+}
+
+priv fn rod_flat(mut m: bxr.geo.Mesh, k: Kit, color: u32, a: math.Vec3, b: math.Vec3, radius: f32) {
+    let span = b.sub(a)
+    piece(mut m, k.trunk, color, a.add(b).scale(0.5), v(radius, span.length(), radius), math.Quat.from_rotation_arc(math.Vec3.Y, span), FLAT)
+}
+
+/// A burst of crystal or a broken sheet of ice.
+priv fn cluster(mut m: bxr.geo.Mesh, k: Kit, seed: u32, at: math.Vec3, h: f32, ice: bool) {
+    for i in 0..6u32 {
+        let a = i.to_f32() * 1.05 + rand(seed, i, 1)
+        let long = h * (if i == 0 { if ice { 1.25 } else { 1.5 } } else { 0.55 + 0.65 * rand(seed, i, 2) })
+        let lean = if i == 0 { 0.08f32 } else { 0.42 + 0.22 * rand(seed, i, 3) }
+        let rot = ry(a).mul(rz(-lean))
+        let wide = long * (if ice { 0.20 } else { 0.17 })
+        let color = if ice { if i % 2 == 0 { 0xbfeaffu32 } else { 0x8fd0f2 } } else if i % 3 == 0 { 0x2ad6ff } else if i % 3 == 1 { 0x9a5cff } else { 0x6a7dff }
+        let up = rot.mul_vec3(math.Vec3.Y)
+        piece(mut m, k.prism, color, at.add(up.scale(long * 0.32)), v(wide, long * 0.64, wide), rot)
+        piece(mut m, k.shard, if ice { 0xf1fdff } else { 0x9ff4ff }, at.add(up.scale(long * 0.86)), v(wide, long * 0.44, wide), rot)
+    }
+}
+
+priv fn tuft(mut m: bxr.geo.Mesh, seed: u32, at: math.Vec3, h: f32, color: u32) {
+    for i in 0..7u32 {
+        let a = rand(seed, i, 1) * 6.28
+        let out = v(std.f32.cos(a), 0.0, std.f32.sin(a))
+        let base = at.add(out.scale(0.10 * h))
+        let side = v(-out.z, 0.0, out.x).scale(0.055 * h)
+        let tip = at.add(out.scale(0.44 * h)).add(v(0.0, h * (0.7 + 0.5 * rand(seed, i, 2)), 0.0))
+        facet(mut m, shade_of(color, 0.78 + 0.45 * rand(seed, i, 3)), base.sub(side), tip, base.add(side), LEAF)
+    }
+}
+
+/// How high the land stands behind the player. It meets the water in a curve
+/// that wanders in and out.
+priv fn land(seed: u32, a: f32, u: f32) -> math.Vec3 {
+    let edge = std.f32.min(1.0, std.f32.min(a - 0.80, 5.48 - a) * 1.5)
+    let near = 11.0 + 1.5 * std.f32.sin(a * 3.0 + seed.to_f32()) + 0.8 * std.f32.sin(a * 7.0) + 5.0 * (1.0 - edge)
+    let d = near + 15.0 * u * edge
+    let y = -0.16 + (0.34 * std.f32.sqrt(u) + (1.1 + 0.6 * std.f32.sin(a * 5.0 + 1.3 * seed.to_f32())) * u) * edge
+    v(std.f32.sin(a) * d, y, -std.f32.cos(a) * d)
+}
+
+fn bank(id: u32) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    let k = shore_kit()
+    // Pine, snow pine, canyon, bayou, dusk pine, ash, palm, blossom, crystal, ice, meadow.
+    let soil = [0x2b4a30u32, 0xdff2ff, 0xb9653a, 0x4d6b34, 0x77779f, 0x3a3038, 0xf2d291, 0x8a5a3c, 0x31306e, 0x9fd0ea, 0x5f8f3c]
+    let seed = id + 223
+    let ground = soil[id.to_u64()]
+    let across = 72u32
+    for i in 0..=across {
+        let a = 0.80 + 4.68 * i.to_f32() / across.to_f32()
+        for j in 0..=4u32 {
+            let u = [0.0f32, 0.05, 0.22, 0.55, 1.0][j.to_u64()]
+            let wet = if j == 0 { 0.60f32 } else { 0.92 + 0.16 * rand(seed, i * 5 + j, 40) }
+            let at = m.vertex(land(seed, a, u), v(0.0, 0.94, 0.0).add(v(rand(seed, i * 5 + j, 41) - 0.5, 0.0, rand(seed, i * 5 + j, 42) - 0.5)).normalize_or_zero(), shade_of(ground, wet).to_f32(), SOIL)
+            if i > 0 && j > 0 {
+                m.triangle(at - 6, at - 1, at)
+                m.triangle(at - 6, at, at - 5)
+            }
+        }
+    }
+    for i in 0..26u32 {
+        let a = 0.98 + 4.32 * (i.to_f32() + 0.7 * rand(seed, i, 0)) / 25.7
+        let shy = std.f32.min(1.0, std.f32.min(a - 0.84, 5.44 - a) * 1.1)
+        let deep = 0.14 + 0.62 * rand(seed, i, 10)
+        let at = land(seed, a, deep).sub(v(0.0, 0.08, 0.0))
+        let size = (0.55 + 0.45 * shy) * (0.80 + 0.42 * rand(seed, i, 11))
+        let s = seed * 31 + i * 101
+        match id {
+            0 => { conifer(mut m, k, s, at, 5.8 * size, if i % 4 == 0 { 0x1d5140 } else { 0x173f38 }, 0) }
+            1 => { conifer(mut m, k, s, at, 5.6 * size, 0x1f5570, 0xf0fbff) }
+            4 => { conifer(mut m, k, s, at, 5.6 * size, 0x26346a, 0xa9a5dd) }
+            2 => { if i % 3 == 2 { cactus(mut m, k, s, at, 2.2 * size) } else { mesa(mut m, k, s, at, 3.8 * size) } }
+            3 => { broadleaf(mut m, k, s, at, 5.4 * size, 2.0 * size, 0x4c3a2a, 0x47703a, 0x6c8f3e); moss(mut m, s, at, 5.4 * size, 2.0 * size) }
+            5 => { if i % 3 == 0 { snag(mut m, k, s, at, 3.6 * size) } else { vent(mut m, k, s, at, 2.3 * size) } }
+            6 => { palm(mut m, k, s, at, 5.0 * size) }
+            7 => { broadleaf(mut m, k, s, at, 4.6 * size, 2.0 * size, 0x4b2b24, 0xffb0ae, 0xffd7a6) }
+            8 => { cluster(mut m, k, s, at, 2.2 * size, false) }
+            9 => { cluster(mut m, k, s, at, 2.0 * size, true) }
+            _ => { broadleaf(mut m, k, s, at, 4.9 * size, 2.15 * size, 0x5a4028, 0x4f9440, 0x86b83f) }
+        }
+    }
+    // Stones and grass where the land meets the water.
+    let bare = id == 2 || id == 5 || id == 8 || id == 9
+    let snowy = id == 1 || id == 4 || id == 9
+    for i in 0..44u32 {
+        let a = 0.88 + 4.52 * (i.to_f32() + rand(seed, i, 20)) / 44.5
+        let at = land(seed, a, 0.02 + 0.16 * rand(seed, i, 21))
+        let size = 0.24 + 0.50 * rand(seed, i, 22)
+        if i % 3 == 0 || bare {
+            let color = if snowy { 0x9fb8d2u32 } else if id == 2 { 0xc47442 } else if id == 5 { 0x342a31 } else if id == 8 { 0x4a4690 } else { 0x6f716a }
+            piece(mut m, k.stone[(i % 3).to_u64()], shade_of(color, 0.82 + 0.34 * rand(seed, i, 23)), at, v(size, size * 0.72, size * 0.9), ry(rand(seed, i, 24) * 6.0))
+        }
+        if !bare && !snowy {
+            let color = match id { 6 => 0x74b04eu32, 7 => 0xb98046, 3 => 0x7f9a45, 10 => 0x86bb48, _ => 0x5d8245 }
+            for j in 0..3u32 { tuft(mut m, seed + i * 9 + j, land(seed, a + 0.035 * j.to_f32(), 0.03 + 0.20 * rand(seed, i * 3 + j, 25)), 0.45 + 0.45 * rand(seed, i * 3 + j, 26), color) }
+        }
+    }
+    m
+}
+
+priv fn cactus(mut m: bxr.geo.Mesh, k: Kit, seed: u32, at: math.Vec3, h: f32) {
+    let green = 0x4f7f45u32
+    let r = 0.095 * h
+    limb(mut m, k, green, at, at.add(v(0.0, h, 0.0)), r)
+    piece(mut m, k.puff[0], green, at.add(v(0.0, h, 0.0)), math.Vec3.splat(r * 1.1))
+    let turn = ry(rand(seed, 0, 1) * 6.28)
+    for i in 0..2u32 {
+        let side = if i == 0 { 1.0f32 } else { -1.0f32 }
+        let y = h * (0.38 + 0.18 * rand(seed, i, 2))
+        let elbow = at.add(turn.mul_vec3(v(0.26 * h * side, y, 0.0)))
+        let tip = elbow.add(v(0.0, h * (0.24 + 0.14 * rand(seed, i, 3)), 0.0))
+        limb(mut m, k, green, at.add(v(0.0, y, 0.0)), elbow, r * 0.72)
+        limb(mut m, k, green, elbow.sub(v(0.0, r * 0.6, 0.0)), tip, r * 0.72)
+        piece(mut m, k.puff[1], green, tip, math.Vec3.splat(r * 0.80))
+    }
+}
+
+/// A burned trunk with a few bare arms.
+priv fn snag(mut m: bxr.geo.Mesh, k: Kit, seed: u32, at: math.Vec3, h: f32) {
+    let top = at.add(v(0.12 * h, h, 0.05 * h))
+    limb(mut m, k, 0x1d181b, at, top, 0.045 * h)
+    for i in 0..5u32 {
+        let from = at.lerp(top, 0.42 + 0.12 * i.to_f32())
+        let turn = ry(rand(seed, i, 1) * 6.28)
+        limb(mut m, k, 0x272023, from, from.add(turn.mul_vec3(v(0.26 * h, 0.20 * h, 0.0))), 0.016 * h)
+    }
+}
+
+/// Curtains of moss under a bayou crown.
+priv fn moss(mut m: bxr.geo.Mesh, seed: u32, at: math.Vec3, h: f32, wide: f32) {
+    for i in 0..16u32 {
+        let a = i.to_f32() * 0.393 + rand(seed, i, 61)
+        let r = wide * (0.55 + 0.45 * rand(seed, i, 62))
+        let top = at.add(v(std.f32.cos(a) * r, h * 0.62, std.f32.sin(a) * r))
+        let side = v(-std.f32.sin(a), 0.0, std.f32.cos(a)).scale(0.11 * wide)
+        facet(mut m, if i % 2 == 0 { 0x8a9a58 } else { 0x6f8450 }, top.sub(side), top.add(side), top.sub(v(0.0, h * (0.16 + 0.20 * rand(seed, i, 63)), 0.0)), LEAF)
+    }
+}

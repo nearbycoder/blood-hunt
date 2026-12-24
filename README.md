@@ -2,11 +2,11 @@
 
 # Blood Hunt
 
-[**Play in your browser or on Meta Quest**](https://nearbycoder.github.io/blood-hunt/) · [Pick a level](https://nearbycoder.github.io/blood-hunt/#levels) · [Visit the armory](https://nearbycoder.github.io/blood-hunt/#armory) · [Try a legendary bird](https://nearbycoder.github.io/blood-hunt/#legends)
+[**Play in your browser or on Meta Quest**](https://nearbycoder.github.io/blood-hunt/) · [Watch the trailer](https://nearbycoder.github.io/blood-hunt/#trailer) · [Pick a level](https://nearbycoder.github.io/blood-hunt/#levels) · [Visit the armory](https://nearbycoder.github.io/blood-hunt/#armory) · [Try a legendary bird](https://nearbycoder.github.io/blood-hunt/#legends)
 
 A first-person arcade duck shooter written in [Blood](https://blood-lang.org) with [Blood XR](https://github.com/nearbycoder/blood-xr). Keep your streak alive across **108 hunts in 18 locations** while a curious fox watches from the dock. Try any of the 12 weapons for free, then spend your winnings on 144 permanent upgrades.
 
-[![Two mallards above Ember Marsh in the playable browser game](assets/gameplay.webp)](https://nearbycoder.github.io/blood-hunt/)
+[![Five ducks fly in a V past a waterfall in the browser game](assets/gameplay.webp)](https://nearbycoder.github.io/blood-hunt/)
 
 ## Play
 
@@ -65,7 +65,7 @@ Riptide restores double Focus on catches. Sunstrike awards 50% more points for p
 
 ### Legendary birds
 
-Meet the goal on level 36, 72 or 108 and finish the flock to summon a bonus bird. Your gun and Focus refill before it appears. Cinderwing throws embers and dives at the dock, the Sun King hides behind circling suns and the Moon Reaver splits into reflections. Keep firing until its armor runs out. You keep your clear and the stars you earned even if the bird escapes.
+Meet the goal on level 36, 72 or 108 and finish the flock to summon a bonus bird. Your gun and Focus refill before it appears. Every hit breaks one plate of armor, whichever weapon you use. Cinderwing throws embers and dives at the dock, the Sun King hides behind circling suns and the Moon Reaver splits into reflections. Keep firing until its armor runs out. You keep your clear and the stars you earned even if the bird escapes.
 
 | Bird | Route | Armor | Extra coins |
 | --- | --- | --- | --- |
@@ -81,7 +81,7 @@ Your spotter points at the next launch, hops after a catch, droops when a streak
 
 ### Play without Wi-Fi
 
-Open the [field guide](https://nearbycoder.github.io/blood-hunt/#guide) or **Settings**. Choose **Play offline → Download** and wait for **Ready offline**. The download is about 14 MB and includes every lake, the campaign, weapons and audio. Use the same URL in the same browser to play offline. On a headset, download inside the headset browser first.
+Open the [field guide](https://nearbycoder.github.io/blood-hunt/#guide) or **Settings**. Choose **Play offline → Download** and wait for **Ready offline**. The download is about 15 MB and includes every lake, the campaign, weapons and audio. The trailer needs a connection. Use the same URL in the same browser to play offline. On a headset, download inside the headset browser first.
 
 The browser can clear downloaded files if space runs low. You can also choose **Ready offline → Remove files** to delete the download and keep your save. Game updates wait until you close all game tabs. If an update is interrupted, your last complete version remains available.
 
@@ -118,6 +118,7 @@ npm run test:web
 
 - `npm run build` compiles the Blood sources in a fresh compiler database and checks that the result has no host imports before replacing `docs/hunt.wasm`. It also regenerates `docs/offline-files.js`. For a website-only change, run `node tools/offline.mjs` to refresh the offline inventory. Check it with `node tools/offline.mjs --check`.
 - Run `node tools/portraits.mjs` after changing the fox or legendary birds to render all nine portraits in Chrome.
+- `node tools/trailer.mjs` plays the game in Chrome, films it frame by frame and cuts `docs/assets/trailer.mp4`. It needs FFmpeg. Add a work folder and `cut` to edit existing footage again.
 - `npm test` runs the native Blood tests, rebuilds the module and runs the WebAssembly suite. It clears the full campaign twice, once with projected pointer input and once with a fixed seated head pose and alternating left and right controllers. It also exercises all 144 upgrades, all 216 practice combinations and migration from the 36-level release.
 - `npm run test:web` needs Google Chrome. Playwright drives mouse and multitouch play, the three-wave finale, purchases, reloads, save transfers, audio, graphics fallback and [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) Quest 3 emulation. Use `SOFTWARE=1 npm run test:web` for SwiftShader or `HUNT_URL=https://nearbycoder.github.io/blood-hunt/ npm run test:web` against a deployment. The tests use disposable browser contexts.
 - For additional browser coverage, run `npx playwright-core install firefox webkit`, then `HUNT_BROWSER=firefox npm run test:flat` and `HUNT_BROWSER=webkit npm run test:flat`. Both suites use a temporary profile. The Chromium suite also covers simultaneous touches and headset controls.
@@ -131,9 +132,10 @@ npm run test:web
 | --- | --- |
 | Level goals, flight rules, weapons, upgrades | [Catalog](game/catalog.blood), [profile](game/profile.blood) |
 | Simulation, scoring, focus, reloads | [Round](game/round.blood), [gun handling](game/handling.blood), [dares and weather](game/dares.blood), [First steps](game/lesson.blood), [flight paths](game/flights.blood), [legendary encounters](game/legends.blood) |
-| 3D world and procedural models | [Scene](game/scene.blood), [marsh](game/marsh.blood), [birds](game/birds.blood), [weapons](game/arms.blood), [recoil and moving parts](game/kit.blood), [feathers and scores](game/effects.blood), [relics](game/relics.blood), [fox](game/spotter.blood), [accessories](game/finery.blood) |
+| 3D world and procedural models | [Scene](game/scene.blood), [marsh and light](game/marsh.blood), [shoreline plants and rocks](game/shore.blood), [birds](game/birds.blood), [weapons](game/arms.blood), [recoil and moving parts](game/kit.blood), [feathers and scores](game/effects.blood), [relics](game/relics.blood), [fox](game/spotter.blood), [accessories](game/finery.blood) |
 | Headset interactions and menus | [Game](game/game.blood), [hands and shell table](game/hands.blood), [board](game/board.blood) |
 | WebAssembly boundary and saved data | [Exports](game/exports.blood), [bridge](game/bridge.blood), [browser wrapper](docs/js/game.js) |
+| Trailer | [Capture and edit](tools/trailer.mjs), [finished video](docs/assets/trailer.mp4) |
 | Website, accessible menus and input | [HTML](docs/index.html), [site](docs/js/main.js), [views](docs/js/view.js), [runtime](docs/js/runtime.js) |
 | Offline play and release inventory | [Controls](docs/js/offline.js), [worker](docs/worker.js), [build tool](tools/offline.mjs) |
 | Blood XR and custom drawing | [Engine notes](vendor/blood-xr/README.md), [renderer](docs/host/gl/renderer.js), [game shaders](docs/host/gl/hunt.js) |

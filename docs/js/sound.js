@@ -5,6 +5,8 @@ const effects = ['blast', 'rack', 'duck', 'hit', 'splash', 'victory', 'defeat', 
   'break-open', 'shell-in', 'break-shut', 'pump', 'clip-out', 'clip-in', 'bolt', 'lever', 'latch', 'fill', 'ding', 'fumble',
   'yip', 'whine', 'purr', 'roar', 'chime', 'snap', 'wings', 'coins',
   'gun-0', 'gun-1', 'gun-2', 'gun-3', 'gun-4', 'gun-5', 'gun-6', 'gun-7'];
+// Loud enough to carry across the water.
+const loud = new Set(['blast','roar','ray','gust','pulse',...effects.filter(name => name.startsWith('gun-'))]);
 const tracks = ['trail', 'frontier', 'legends'];
 
 // Recordings, plus the foley built by tools/foley.py. Blood emits a cue, volume, playback rate
@@ -31,6 +33,27 @@ export class Sound {
       guard.attack.value = .002;
       guard.release.value = .16;
       this.output.connect(guard).connect(this.context.destination);
+      // Shots roll back off the far shore: two dull taps, one from each side,
+      // feeding a longer tail where the walls are close.
+      this.echo = this.context.createGain();
+      this.echo.gain.value = .34;
+      this.tail = this.context.createGain();
+      this.tail.gain.value = .22;
+      for (const [time,pan] of [[.27,-.6],[.43,.65]]) {
+        const delay = this.context.createDelay(1);
+        delay.delayTime.value = time;
+        const air = this.context.createBiquadFilter();
+        air.type = 'lowpass';
+        air.frequency.value = 1500;
+        this.echo.connect(delay).connect(air);
+        air.connect(this.tail);
+        this.tail.connect(delay);
+        if (this.context.createStereoPanner) {
+          const side = this.context.createStereoPanner();
+          side.pan.value = pan;
+          air.connect(side).connect(this.output);
+        } else air.connect(this.output);
+      }
       // The score opens up as a streak climbs and goes under water in Focus.
       this.tone = this.context.createBiquadFilter();
       this.tone.type = 'lowpass';
@@ -74,11 +97,12 @@ export class Sound {
     }
   }
 
-  source(buffer, volume, rate, pan, loop = false) {
+  source(buffer, volume, rate, pan, loop = false, echo = false) {
     const ctx = this.context;
     const channel = ctx.createGain();
     channel.gain.value = volume;
     channel.connect(loop && this.tone ? this.tone : this.output);
+    if (echo && this.echo) channel.connect(this.echo);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = rate;
@@ -95,8 +119,17 @@ export class Sound {
 
   play(id, volume = .45, rate = 1, pan = 0) {
     if (!this.context || this.muted || this.hidden) return;
-    const buffer = this.buffers.get(effects[id-64]);
-    if (buffer) this.source(buffer, volume, rate, pan);
+    const name = effects[id-64];
+    const buffer = this.buffers.get(name);
+    if (!buffer) return;
+    this.source(buffer, volume, rate, pan, false, loud.has(name));
+    // Let a legend's cry and the last bell stand clear of the score.
+    const score = this.beds.get('score');
+    if (score && (name === 'roar' || name === 'chime')) {
+      const now = this.context.currentTime;
+      score.gain.setTargetAtTime(.04, now, .05);
+      score.gain.setTargetAtTime(score.target ?? .18, now + .9, .5);
+    }
   }
 
   update(h, hidden = false) {
@@ -108,6 +141,8 @@ export class Sound {
     this.streak = h.phase === PHASE.play ? h.hud[10] : 0;
     this.legend = h.phase === PHASE.play && h.hud[39] > 0;
     this.hidden = hidden;
+    // Canyon, waterfall and cavern walls hold a shot for longer.
+    if (this.tail) this.tail.gain.value = [2,10,14].includes(h.hud[2]) ? .27 : .12;
     if (!this.started) this.loadEffects();
     if (this.context && this.active && !this.muted && this.music && !hidden) {
       const track = tracks[Math.floor(h.hud[2] / 6)];

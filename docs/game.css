@@ -222,3 +222,6 @@ kbd{font:700 14px/1 var(--caps);letter-spacing:.05em;padding:3px 6px 4px;border:
 .dare-won{color:#7debc9}
 @media(max-height:545px){.card .teaser{margin:0 0 6px;font-size:14px}.dare{margin-top:.3em}.wager{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.legend-card{animation:none}}
+
+/* A legend's plate and the news about it never share a line. */
+#hud:has(.legend-boss:not([hidden])) .callout{margin-bottom:86px}

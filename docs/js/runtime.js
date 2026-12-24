@@ -99,6 +99,7 @@ export class Runtime {
   show() {
     document.body.classList.add('playing');
     $('#site').inert = true;
+    $('#trailer video').pause();
     this.screen.hidden = false;
     this.hud.leave();
     const panel = this.hud.overlay;
@@ -225,6 +226,7 @@ export class Runtime {
   async enterVR() {
     if (this.xr || this.pending) return;
     this.pending = true;
+    $('#trailer video').pause();
     const {x} = this.h;
     this.audio.unlock();
     cancelAnimationFrame(this.raf);

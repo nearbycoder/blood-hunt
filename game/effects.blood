@@ -42,6 +42,9 @@ struct Effects {
     /// How far the evening has darkened for a legend.
     gloom: f32 = 0.0
     mist: f32 = 0.0
+    /// A new ground opens from black, once its painting is there.
+    veil: f32 = 1.0
+    zone: u32 = 99
 }
 
 fn make_effects(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Effects {
@@ -61,13 +64,14 @@ fn make_effects(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Effects {
     }
     let plume_id = w.mesh(plume)
     let spark = w.mesh(bxr.geo.icosphere(1.0, 0))
-    let puff = w.mesh(bxr.geo.icosphere(1.0, 1))
+    let cloud = bxr.geo.Mesh.new()
+    piece(mut cloud, puff(11), 0xffffff, math.Vec3.ZERO, math.Vec3.ONE)
+    let curl = w.mesh(cloud)
     let light = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, color: v(1.0, 1.0, 1.0) })
-    let smoke = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, color: v(1.0, 1.0, 1.0), opacity: 0.30, flags: bxr.abi.MATF_BLEND })
     let pool: Vec<bxr.Entity> = []
     let motes: Vec<Mote> = []
     for i in 0..MOTES {
-        let e = if i < PLUMES { w.spawn(plume_id, ink, math.Vec3.ZERO) } else if i < PLUMES + SPARKS { w.spawn(spark, light, math.Vec3.ZERO) } else { w.spawn(puff, smoke, math.Vec3.ZERO) }
+        let e = if i < PLUMES { w.spawn(plume_id, ink, math.Vec3.ZERO) } else if i < PLUMES + SPARKS { w.spawn(spark, light, math.Vec3.ZERO) } else { w.spawn(curl, ink, math.Vec3.ZERO) }
         w.set_shown(e, false)
         pool.push(e)
         motes.push(Mote {})
@@ -86,7 +90,7 @@ fn make_effects(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Effects {
     title.show(mut w, false)
     under.show(mut w, false)
     hint.show(mut w, false)
-    let hoop = w.mesh(bxr.geo.ring(0.90, 1.0, 40))
+    let hoop = w.mesh(bxr.geo.ring(0.965, 1.0, 48))
     let ring = w.spawn(hoop, light, math.Vec3.ZERO)
     w.set_shown(ring, false)
     Effects { pool, motes, tags, title, under, hint, ring }
@@ -240,7 +244,7 @@ fn Effects.tick(mut e: Effects, mut w: bxr.World, r: Round, eye: math.Vec3, vr: 
             let s = m.size * (1.0 - k)
             set(mut w, e.pool[i], m.pos, math.Quat.from_rotation_arc(math.Vec3.Y, if run > 0.01 { m.vel } else { math.Vec3.Y }), v(s * 0.62, s * (1.0 + run * 0.28), s * 0.62))
         } else {
-            let s = m.size * (0.5 + 1.7 * std.f32.sqrt(k)) * (1.0 - k * k)
+            let s = m.size * (0.45 + 1.1 * std.f32.sqrt(k)) * (1.0 - k)
             set(mut w, e.pool[i], m.pos, angles(a, m.turn, 0.0), math.Vec3.splat(s))
         }
     }
@@ -280,13 +284,17 @@ fn Effects.tick(mut e: Effects, mut w: bxr.World, r: Round, eye: math.Vec3, vr: 
     if ringing {
         let k = e.ring_age / 0.55
         w.set_color(e.ring, tint(0xffe3a0))
-        let s = 0.5 + 6.5 * (1.0 - (1.0 - k) * (1.0 - k))
+        let s = 0.4 + 3.8 * (1.0 - (1.0 - k) * (1.0 - k))
         set(mut w, e.ring, e.ring_at, bxr.ui.facing(e.ring_at, eye).mul(rx(1.5707963)), v(s, 1.0, s))
     }
     // The light drops as a legend comes, and climbs back when it is over.
     let deep: f32 = if r.boss > 0 && (r.phase == PLAY || r.phase == PAUSED) { if r.drama < ARRIVAL { 0.52 } else { 0.30 } } else if r.slowed { 0.14 } else { 0.0 }
     e.gloom = smooth_to(e.gloom, if steady { deep * 0.4 } else { deep }, 3.4, dt)
-    // Read by the painted shaders: gloom, mist, then the colour of the mist.
+    // Read by the painted shaders: gloom, mist, then the opening fade.
     e.mist = smooth_to(e.mist, if r.twist == FOG && r.phase != LODGE { 1.0 } else { 0.0 }, 1.6, dt)
-    w.env.sky_ground = v(e.gloom, e.mist, 0.0)
+}
+
+fn Effects.lift(mut e: Effects, mut w: bxr.World, dt: f32) {
+    w.env.sky_ground = v(e.gloom, e.mist, ease(e.veil))
+    e.veil = std.f32.max(0.0, e.veil - dt * 1.7)
 }

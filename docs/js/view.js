@@ -351,7 +351,7 @@ export function offlinePanel(mode) {
     available:['Play offline','Keep all 108 hunts, scenery and audio in this browser. The full download takes about 14 MB.'],
     saving:['Downloading…','Keep this tab open while the game checks and saves every file. You can play while it downloads.'],
     ready:['Ready offline','Open this site on this device to play without Wi-Fi. Updates finish installing after you close your game tabs.'],
-    retry:['Download interrupted','Check your connection and available storage. Try again to save the full 14 MB game.'],
+    retry:['Download interrupted','Check your connection and available storage. Try again to save the full 15 MB game.'],
     confirm:['Remove files?','You’ll need a connection to play again. Your progress, purchases and records stay on this device.'],
     removing:['Removing…','Clearing game files from this browser. Your progress stays on this device.'],
   }[mode];

@@ -27,7 +27,7 @@ const offline = new Offline(mode=>{
 
 function showOfflineLinks(mode) {
   const ready=mode==='ready';
-  const label=ready?'Ready offline':mode==='saving'?'Downloading…':mode==='removing'?'Removing…':'Play offline · 14 MB';
+  const label=ready?'Ready offline':mode==='saving'?'Downloading…':mode==='removing'?'Removing…':'Play offline · 15 MB';
   for (const button of $$('.offline-link')) {
     button.hidden=mode==='hidden';
     button.dataset.mode=mode;
@@ -402,6 +402,8 @@ async function init() {
 }
 
 const ready = init().catch(fail);
+// The trailer stays out of the offline download.
+$('#trailer source').addEventListener('error',()=>notice('Go online to watch the trailer'));
 $('#nav-toggle').addEventListener('click',()=>menu(!nav.classList.contains('expanded')));
 document.addEventListener('change', e => {
   if (e.target.matches('.range-select')) {

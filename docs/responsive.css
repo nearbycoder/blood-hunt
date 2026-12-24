@@ -11,6 +11,7 @@
   .btn.big,.btn.big.primary{min-width:0;padding:0 24px}
 }
 @media (max-width:900px){
+  .shots{grid-template-columns:1fr;gap:32px}
   :root{--nav:68px;--side:4vw}
   .nav-tools{gap:5px}
   #nav .repo{padding:10px 7px;border:none}

@@ -57,7 +57,7 @@ try {
       h.action('skip');
       const sky=await createImageBitmap(await (await fetch('/assets/art/'+ZONES[zone]+'.webp')).blob());
       r.setTexture(2,sky);
-      const last=[96,78,97][act];
+      const last=[96,78,88][act];
       for(let i=0;i<=last;i++) {
         if (i===last) h.action('pause');
         flatView(x.input,aspect);

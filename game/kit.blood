@@ -288,6 +288,9 @@ fn Arsenal.draw(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, f: bxr.i
     }
 
     a.muzzle = pose.point(v(0.0, 0.0, -len * scale))
+    let warm = if r.fired > 0 && !p.steady { std.f32.max(0.0, 1.0 - a.since / 0.09) } else { 0.0 }
+    let hue = match id { 8 => v(0.25, 0.9, 1.0), 11 => v(1.0, 0.25, 0.5), _ => v(1.0, 0.70, 0.34) }
+    w.env.lamp = bxr.Lamp { pos: a.muzzle, reach: 3.4, color: hue.scale(0.85 * warm * hold.flash) }
     // The flash lives for a couple of frames and never repeats exactly.
     let bright = a.since < 0.055 && r.fired > 0 && !p.steady
     w.set_shown(a.flash, bright)

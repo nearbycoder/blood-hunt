@@ -84,6 +84,15 @@ svg{width:1.2em;height:1.2em;display:block;stroke:currentColor;stroke-width:2;st
 .scroll{position:absolute;left:calc(50vw - var(--inset));transform:translateX(-50%);display:grid;place-items:center;width:44px;height:44px;border-radius:100%;border:1px solid #fff4de63;background:#05131048}
 .scroll:hover{background:#07110f98;border-color:var(--paper)}
 .scroll svg{width:24px;height:24px}
+/* Trailer */
+.reel{background:#081410}
+.reel video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:5px;background:#04100c}
+.reel .reel-note{font-size:16px;color:var(--muted);margin-top:14px}
+.shots{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(18px,2vw,34px);margin-top:clamp(28px,3vw,48px)}
+.shots figure{margin:0}
+.shots img{display:block;width:100%;height:auto;border-radius:5px}
+.shots h3{margin-top:18px}
+.shots p{font-size:clamp(16px,1.15vw,19px);line-height:1.5;margin-top:8px}
 /* Campaign and field guide */
 .chapter{position:relative;isolation:isolate;padding:clamp(60px,7.2vw,125px) var(--inset);background:#0b1b15}
 .chapter:after,.card:after,#dialog-content:after{content:"";position:absolute;inset:0;background:url(assets/grain.svg);opacity:.072;pointer-events:none;z-index:-1}
