@@ -9,7 +9,7 @@ The OpenGame Game UI Database was used for reference. References included the ti
 ## Fonts and audio
 
 - The page uses [Barlow](docs/assets/fonts/Barlow-OFL.txt) and [Barlow Condensed](docs/assets/fonts/BarlowCondensed-OFL.txt). The headset uses the [B612 atlas](docs/assets/font/OFL.txt) from Blood XR. All three fonts carry the SIL Open Font License.
-- The eleven [MP3 files](docs/assets/sound) are original Sound plugin generations. The browser decodes and plays the clips locally. They include a marsh ambience loop, a music loop, the quack, shot, reload, hit and splash effects, two results cues, a purchase sound and a short transition.
+- The eighteen [MP3 files](docs/assets/sound) are original Sound plugin generations. The browser decodes and plays the clips locally. Each act has its own instrumental loop. They share a marsh ambience bed, quack, reload, hit and splash effects, two results cues, a purchase sound and a short transition. The four relics have distinct fire sounds. A chime marks ammo and Focus pickups. The new loops have a short tail fade and the effects have trimmed lead-ins and level adjustments.
 - The [icon](docs/assets/icon.svg) and [interface symbols](docs/assets/icons.svg) are SVG. The GitHub mark identifies the source link.
 
 ## Illustration prompts

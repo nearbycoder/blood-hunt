@@ -12,6 +12,11 @@ const RACK: u32 = 65
 const QUACK: u32 = 66
 const HIT: u32 = 67
 const WATER: u32 = 68
+const SQUIRT: u32 = 73
+const RAY: u32 = 74
+const GUST: u32 = 75
+const PULSE: u32 = 76
+const REFILL: u32 = 77
 const FOCUS_TIME: f32 = 3.3
 
 const CLEARED: u32 = 1
@@ -179,11 +184,14 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
     r.cycle = r.gun.cycle
     r.recoil = 1.0
     r.buffered = 0.0
-    let pitch: f32 = match gun_id { 1 => 0.88, 2 => 1.14, 3 => 1.33, 4 => 1.52, 5 => 0.78, 6 => 1.20, 7 => 0.71, 8 => 1.64, 9 => 1.25, 10 => 0.65, 11 => 0.82, _ => 1.0 }
-    w.sound_near(SHOT, if r.gun.auto { 0.30 } else { 0.49 }, pitch + rand(r.seed, r.fired, 7) * 0.07)
-    w.haptic(hand, 0.56, 65.0)
+    let cue = match gun_id { 8 => SQUIRT, 9 => RAY, 10 => GUST, 11 => PULSE, _ => SHOT }
+    let pitch: f32 = match gun_id { 1 => 0.88, 2 => 1.14, 3 => 1.33, 4 => 1.52, 5 => 0.78, 6 => 1.20, 7 => 0.71, _ => 1.0 }
+    let volume: f32 = if gun_id == 8 { 0.51 } else if gun_id == 11 { 0.22 } else if r.gun.auto { 0.30 } else { 0.49 }
+    w.sound_near(cue, volume, pitch + rand(r.seed, r.fired, 7) * 0.07)
+    w.haptic(hand, if r.gun.auto { 0.36 } else { 0.56 }, if r.gun.auto { 38.0 } else { 65.0 })
     let spread = r.gun.spread + (if help { 0.020 } else { 0.0 })
     let selected = 0u32
+    let refill = false
     let before = r.bag
     let needed = r.progress < r.card.goal
     r.award = 0
@@ -202,6 +210,7 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
             r.birds[idx].flash = 0.22
             r.last_kind = KING
         } else {
+            if r.birds[idx].kind == FROST || r.birds[idx].kind == FIREBIRD { refill = true }
             let points = r.down(idx)
             r.award += points
         }
@@ -227,6 +236,7 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
             r.spawn = std.f32.min(r.spawn, if r.ammo == 0 { 0.78 } else { 0.58 })
         }
         r.marker = 0.38
+        if refill { w.sound_near(REFILL, 0.36, 1.0) }
         w.sound_near(HIT, 0.60, 0.94 + std.num.min(r.combo, 12).to_f32() * 0.035)
     }
     if r.ammo == 0 { r.reload_now(mut w) }
