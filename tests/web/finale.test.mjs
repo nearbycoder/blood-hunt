@@ -33,9 +33,17 @@ test('play the three waves of Blood Moon, save the last stars and continue to En
   assert.deepEqual([...waves],[13,14,15]);
   assert.match(await page.innerText('.result-card h2'),/campaign complete/i);
   assert.equal(await page.locator('.result-card .lit').count(),3);
+  assert.match(await page.innerText('.result-card .bounty'),/moon reaver caught.*300/is);
   const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('blood-hunt/v2')));
   assert.ok(save[171]>0 && save[1]>profile[1] && save[11]>profile[11]);
   assert.equal(save.slice(172).reduce((a,b)=>a+b),324);
+  assert.equal(save[14],4,'Moon Reaver is recorded');
+  for (const [width,height] of [[320,568],[568,320],[812,375],[1280,760]]) {
+    await page.setViewportSize({width,height});
+    assert.ok(await page.locator('#overlay').evaluate(el=>
+      el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight
+    ),'all finale actions fit at '+width+' × '+height);
+  }
   await act('endless','#overlay');
   await live();
   assert.deepEqual(await page.evaluate(()=>[...hunt.hud.slice(1,3)]),[108,17]);

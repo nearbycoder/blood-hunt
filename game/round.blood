@@ -36,6 +36,8 @@ const FIRE_WAVE: u32 = 14
 const KING_WAVE: u32 = 15
 const SHIELDED: u32 = 16
 const SAVED_STREAK: u32 = 17
+const LEGEND_CAUGHT: u32 = 18
+const LEGEND_GONE: u32 = 19
 
 fn hint(id: u32) -> str {
     match id {
@@ -56,6 +58,8 @@ fn hint(id: u32) -> str {
         KING_WAVE => "3 / 3   Last stand"
         SHIELDED => "Streak shield ready"
         SAVED_STREAK => "Streak saved!"
+        LEGEND_CAUGHT => "Legend caught!"
+        LEGEND_GONE => "Legend escaped"
         _ => ""
     }
 }
@@ -101,6 +105,9 @@ struct Round {
     won: bool = false
     medals: u32 = 0
     unlocked: u32 = 0
+    // Positive armour while flying. CAUGHT or GONE once the bonus ends.
+    boss: i32 = 0
+    banked: u32 = 0
     payout: u32 = 0
     record: bool = false
 }
@@ -129,6 +136,10 @@ fn Round.accuracy(r: Round) -> u32 {
     if r.fired == 0 { 0 } else { (r.connected * 100 + r.fired / 2) / r.fired }
 }
 
+fn Round.rating(r: Round) -> u32 {
+    1 + bit(r.accuracy() >= 75) + bit(r.best >= 5)
+}
+
 fn Round.reload_now(mut r: Round, mut w: bxr.World) {
     if r.phase != PLAY || r.reload > 0.0 || r.ammo == r.gun.capacity { return }
     r.reload = r.gun.reload
@@ -142,7 +153,8 @@ priv fn Round.down(mut r: Round, idx: u64) -> u32 {
     r.best = std.num.max(r.best, r.combo)
     r.bag += 1
     if b.kind == GOLDEN { r.golds += 1 }
-    let base: u32 = match b.kind { GOLDEN => 300, KING => 400, TEAL => 150, FROST => 200, FIREBIRD => 250, _ => 100 }
+    if b.kind >= CINDER { r.boss = CAUGHT }
+    let base: u32 = match b.kind { CINDER | SUN | MOON => 800, GOLDEN => 300, KING => 400, TEAL => 150, FROST => 200, FIREBIRD => 250, _ => 100 }
     // Sunstrike rewards a narrower, single-target shot with 50% more points.
     let points = if r.weapon == 9 { base + base / 2 } else { base }
     let bonus = points * std.num.min(5u32, 1 + (r.combo - 1) / 3)
@@ -227,7 +239,11 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
         if r.birds[idx].hp > r.gun.damage {
             r.birds[idx].hp -= r.gun.damage
             r.birds[idx].flash = 0.22
-            r.last_kind = KING
+            r.last_kind = r.birds[idx].kind
+            if r.last_kind >= CINDER {
+                r.boss = r.birds[idx].hp.to_i32()
+                w.sound_near(REFILL, 0.39, 0.78 + 0.09 * (armour(r.zone / 6) - r.birds[idx].hp).to_f32())
+            }
         } else {
             if r.birds[idx].kind == FROST || r.birds[idx].kind == FIREBIRD { refill = true }
             let points = r.down(idx)
@@ -241,7 +257,9 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
     } else {
         r.connected += 1
         let caught = r.bag - before
-        if caught >= 2 { r.announce(caught) }
+        if r.last_kind >= CINDER {
+            if caught > 0 { r.announce(LEGEND_CAUGHT) }
+        } else if caught >= 2 { r.announce(caught) }
         else if caught == 0 { r.announce(ONE_MORE) }
         else if needed && r.progress >= r.card.goal && r.card.rule != ENDLESS { r.announce(CLEARED) }
         else if r.last_kind == GOLDEN && r.card.rule == OVERTIME { r.announce(EXTRA_TIME) }
@@ -316,7 +334,8 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
         r.birds[i].fly(if old == FLYING { world_dt } else { dt })
         if old == FALLING && r.birds[i].state == SPLASH { w.sound(WATER, r.birds[i].pos, 0.46, 1.1) }
         if old == FLYING && r.birds[i].state == FREE && r.phase == PLAY && !(r.card.rule == ENDLESS && r.escaped >= 5) {
-            if r.message == 0 { r.announce(FLEW_AWAY) }
+            if r.birds[i].kind >= CINDER { r.boss = GONE; r.announce(LEGEND_GONE) }
+            else if r.message == 0 { r.announce(FLEW_AWAY) }
             r.escaped += 1
             r.break_streak()
         }
@@ -325,12 +344,19 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
     if r.phase == WRAP { r.ready -= dt; return }
     let timed = r.card.timer > 0.0
     if timed { r.clock = std.f32.max(0.0, r.clock - dt) }
-    if (timed && r.clock <= 0.0) || (r.card.rule == ENDLESS && r.escaped >= 5)
-        || (r.card.flock > 0 && r.launched == r.card.flock && r.live() == 0) {
+    let complete = r.card.flock > 0 && r.launched == r.card.flock && r.live() == 0
+    let finale = complete && r.id < STAGES && (r.id + 1) % 36 == 0 && r.progress >= r.card.goal
+    let preview = r.id == RANGE && (r.zone + 1) % 6 == 0 && r.launched == 0
+    if r.boss == 0 && (finale || preview) {
+        r.summon(mut w, width)
+        return
+    }
+    if (timed && r.clock <= 0.0) || (r.card.rule == ENDLESS && r.escaped >= 5) || complete {
         r.phase = WRAP
         r.ready = 0.85
         return
     }
+    if r.boss > 0 { return }
     r.spawn -= world_dt
     if r.spawn <= 0.0 && (r.card.flock == 0 || r.launched < r.card.flock) {
         r.send_wave(mut w, width)
@@ -356,7 +382,7 @@ fn Round.settle(mut r: Round, mut p: Profile) {
         r.record = r.score > p.records[idx]
         p.records[idx] = std.num.max(p.records[idx], r.score)
         if r.won {
-            r.medals = 1 + bit(r.accuracy() >= 75) + bit(r.best >= 5)
+            r.medals = std.num.max(r.banked, r.rating())
             let old = p.earned()
             p.stars[idx] = std.num.max(p.stars[idx], r.medals)
             let now = p.earned()
@@ -364,6 +390,10 @@ fn Round.settle(mut r: Round, mut p: Profile) {
         }
     }
     r.payout = r.bag * 7 + r.golds * 12 + r.medals * 18 + (if r.won { 35 + 10 * r.zone } else { 0 })
+    if r.boss == CAUGHT {
+        p.legends |= 1u32 << (r.zone / 6)
+        r.payout += bounty(r.zone / 6)
+    }
     p.coins = std.num.min(9999999u32, p.coins + r.payout)
     p.revision += 1
 }

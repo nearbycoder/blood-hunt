@@ -1,0 +1,124 @@
+/// Clear the regular flock at the end of an act to call a legendary bird.
+/// The same birds open practice in their home ground, with no permanent prize.
+namespace hunt
+
+const CINDER: u32 = 7
+const SUN: u32 = 8
+const MOON: u32 = 9
+const CAUGHT: i32 = -1
+const GONE: i32 = -2
+
+fn legend_name(act: u32) -> str {
+    match act {
+        0 => "Cinderwing"
+        1 => "Sun King"
+        _ => "Moon Reaver"
+    }
+}
+
+fn armour(act: u32) -> u32 { 3 + 2 * act }
+fn bounty(act: u32) -> u32 { 100 * (act + 1) }
+
+fn Round.summon(mut r: Round, mut w: bxr.World, width: f32) {
+    let act = r.zone / 6
+    let hp = armour(act)
+    if r.id != RANGE { r.banked = r.rating() }
+    r.boss = hp.to_i32()
+    r.reload = 0.0
+    r.ammo = r.gun.capacity
+    r.focus = FOCUS_TIME
+    r.exhausted = false
+    r.buffered = 0.0
+    r.marker = 0.0
+    r.message = 0
+    r.spawn = 0.45
+    let boss = Bird {
+        state: FLYING
+        kind: CINDER + act
+        hp
+        size: 1.62
+        depth: 10.2
+        side: if r.seed % 2 == 0 { 1.0 } else { -1.0 }
+        span: width * 0.91
+        duration: 6.6 + 0.77 * act.to_f32()
+        phase: rand(r.seed, act, 22) * std.f32.TAU
+    }
+    boss.pos = boss.path(0.0)
+    let slot = 0u64
+    for i in 0..SLOTS {
+        if r.birds[i].state == FREE { slot = i; break }
+    }
+    r.birds[slot] = boss
+    w.sound_near(SWISH, 0.50, 0.67)
+    w.sound(QUACK, boss.pos, 0.64, 0.67)
+}
+
+// Keep each route in the seated field. A broad sweeping dive, a loop around
+// the sun, then a crossing figure eight which comes closer on the second pass.
+fn Bird.legend_path(b: Bird, t: f32) -> math.Vec3 {
+    let a = t * std.f32.TAU
+    let x = -0.80 * std.f32.cos(a * 1.33)
+    let y = 0.24 + 0.107 * std.f32.sin(a * 2.5)
+    let d = b.depth + 0.82 * std.f32.cos(a * 2.0)
+    if b.kind == SUN {
+        x = -0.78 * std.f32.cos(a * 1.65)
+        y = 0.208 + 0.14 * std.f32.sin(a * 1.65)
+        d -= 1.3 * std.f32.sin(a)
+    } else if b.kind == MOON {
+        x = -0.80 * std.f32.cos(a * 1.72)
+        y = 0.213 + 0.14 * std.f32.sin(a * 3.44)
+        d += 1.12 * std.f32.sin(a)
+    }
+    let away = ease((t - 0.89) / 0.11)
+    d += 10.0 * away
+    let height = 1.49 + (y + away * 0.44) * d
+    v(b.side * b.span * x * d, 0.36 + (height - 0.36) * ease(t / 0.108), -d)
+}
+/// A plume of coals, a radiant sun disk and a crescent of ice. Keep the
+/// ornamentation on the head mesh so the largest encounter adds no draw calls.
+fn regalia(mut m: bxr.geo.Mesh, t: Tools, kind: u32) {
+    let trim = if kind == MOON { 0xbaf4ffu32 } else { 0xffc94cu32 }
+    let stone = if kind == MOON { 0xf7135bu32 } else if kind == SUN { 0x00cbbeu32 } else { 0xff4305u32 }
+    // Twin cheek feathers, a bright gorget and long split tail streamers.
+    for i in 0..2u64 {
+        let s = if i == 0 { -1.0f32 } else { 1.0f32 }
+        piece(mut m, t.bead, trim, v(0.313, 0.192, s*0.156), v(0.156, 0.029, 0.033), rz(-0.31), METAL)
+        piece(mut m, t.bead, trim, v(0.26, -0.077, s*0.181), v(0.15, 0.044, 0.046), rz(-0.44), METAL)
+        piece(mut m, t.spike, stone, v(-0.642, 0.129, s*0.092), v(0.085, 0.75, 0.064), angles(0.16*s, 0.0, 1.27), FLAT)
+        piece(mut m, t.spike, trim, v(-0.583, 0.064, s*0.164), v(0.065, 0.61, 0.047), angles(0.31*s, 0.0, 1.53), METAL)
+    }
+    if kind == CINDER {
+        for i in 0..5u64 {
+            let x = i.to_f32() - 2.0
+            let point = v(0.28 + 0.097*x, 0.46 - 0.034*x.abs(), 0.0)
+            let size = 0.56 - 0.09*x.abs()
+            let q = rz(0.61 - x*0.18)
+            piece(mut m, t.spike, 0xff2806, point, v(0.126, size, 0.11), q, FLAT)
+            piece(mut m, t.spike, 0xffd430, point.add(v(0.013, -0.038, 0.0)), v(0.080, size*0.69, 0.125), q, FLAT)
+        }
+    } else if kind == SUN {
+        let mid = v(0.362, 0.525, 0.0)
+        piece(mut m, t.rod, 0xe97b00, mid, v(0.177, 0.062, 0.177), rx(1.571), METAL)
+        piece(mut m, t.rod, 0xfff08f, mid, v(0.141, 0.079, 0.141), rx(1.571), FLAT)
+        for i in 0..11u64 {
+            let q = rz(i.to_f32() * std.f32.TAU / 11.0)
+            let centre = mid.add(q.mul_vec3(v(0.0, 0.214, 0.0)))
+            piece(mut m, t.spike, trim, centre, v(0.052, 0.15, 0.039), q, FLAT)
+        }
+        piece(mut m, t.bead, stone, mid, v(0.074, 0.104, 0.08), math.Quat.IDENTITY, METAL)
+    } else {
+        let mid = v(0.427, 0.572, 0.0)
+        // Open crescent with tapering tips and a single floating ruby.
+        for i in 0..14u64 {
+            let a = 0.62 + i.to_f32() * 0.36
+            let b = a + 0.36
+            let p = v(0.216 * std.f32.sin(a), 0.216 * std.f32.cos(a), 0.0)
+            let q = v(0.216 * std.f32.sin(b), 0.216 * std.f32.cos(b), 0.0)
+            let f = 0.012 + 0.043 * std.f32.sin((i.to_f32() + 0.5) * 0.224)
+            rod(mut m, t, trim, mid.add(p), mid.add(q), f, FLAT)
+            piece(mut m, t.bead, trim, mid.add(p), math.Vec3.splat(f), math.Quat.IDENTITY, FLAT)
+        }
+        piece(mut m, t.bead, stone, mid, v(0.086, 0.136, 0.089), math.Quat.IDENTITY, METAL)
+        piece(mut m, t.spike, 0xff7294, mid.add(v(0.0, 0.103, 0.0)), v(0.061, 0.16, 0.055), math.Quat.IDENTITY, FLAT)
+    }
+}

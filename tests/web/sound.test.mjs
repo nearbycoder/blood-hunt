@@ -49,3 +49,23 @@ test('the browser decodes all clips, crossfades one act at a time and honors mut
   });
   assert.deepEqual(mix,[5,0,.24,0,5]);
 });
+test('a saved mute skips audio downloads until the player turns sound on', async t=>{
+  const profile=Array(280).fill(0);
+  profile.splice(0,8,2,0,1,0,0,1,0,1);
+  const {page,act,live}=await open(t,{profile});
+  const requests=[];
+  page.on('request',request=>{
+    if (request.url().endsWith('.mp3')) requests.push(request.url());
+  });
+  await act('play','.hero');
+  await live();
+  assert.equal(requests.length,0);
+  const trail=page.waitForResponse(r=>r.url().endsWith('/trail.mp3'));
+  const effect=page.waitForResponse(r=>r.url().endsWith('/blast.mp3'));
+  await act('sound','#hud');
+  await Promise.all([trail,effect]);
+  assert.equal(new Set(requests).size,16);
+  await act('sound','#hud');
+  await act('sound','#hud');
+  assert.equal(requests.length,16);
+});

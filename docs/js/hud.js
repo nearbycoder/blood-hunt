@@ -42,6 +42,7 @@ export class Hud {
       </div>
       <div class="popups">${'<span hidden></span>'.repeat(12)}</div>
       <div class="reticle" aria-hidden="true"><i></i><b></b></div>
+      <div class="legend-boss" hidden><div></div><span></span></div>
       <div class="callout" hidden></div>`;
     this.el = {};
     for (const id of ['stage','count','out-of','remaining','points','gun-name','ammo-count','ammo-max']) this.el[id] = $('#' + id);
@@ -55,6 +56,9 @@ export class Hud {
     this.shells = $('.shells');
     this.streak = $('.streak');
     this.note = $('.callout');
+    this.encounter = $('.legend-boss');
+    this.armour = $('.legend-boss span');
+    this.legendName = $('.legend-boss div');
     this.dock = $('.move-controls');
     for (const [i, button] of $$('button',this.dock).entries()) {
       button.addEventListener('pointerdown', e => {
@@ -147,10 +151,17 @@ export class Hud {
       tag.style.opacity = Math.min(1, (.78-age)*3.8);
       set(tag, '+' + number(d[j+9]));
     }
-    const note = d[32] ? h.messages[d[32]] :
+    this.encounter.hidden = d[39] <= 0;
+    if (!this.encounter.hidden) {
+      const legend = h.legends[Math.floor(d[2]/6)];
+      set(this.legendName, (trial?'Practice':'Bonus') + ' · ' + legend.name);
+      if (this.armour.childElementCount!==legend.armour) this.armour.innerHTML='<i></i>'.repeat(legend.armour);
+      for (let i=0;i<legend.armour;i++) this.armour.children[i].classList.toggle('lit',i<d[39]);
+    }
+    const note = d[39]>0 ? '' : d[32] ? h.messages[d[32]] :
       d[1] === 0 && d[26] === 0 && !ready ? (c.touch ? 'Tap a duck to shoot' : 'Aim and click to shoot') : '';
     this.note.hidden = !note;
-    this.note.classList.toggle('bonus', !!d[32] && d[32] !== 7 && d[32] !== 12);
+    this.note.classList.toggle('bonus', !!d[32] && d[32] !== 7 && d[32] !== 12 && d[32] !== 19);
     if (note) set(this.note, note);
     $('.target',node).classList.toggle('met',!endless && !trial && d[7] >= card.goal);
   }

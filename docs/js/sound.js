@@ -21,9 +21,17 @@ export class Sound {
       } catch { return; }
       this.output = this.context.createGain();
       this.output.connect(this.context.destination);
-      for (const name of [...effects, 'marsh']) this.load(name);
     }
+    this.loadEffects();
     if (this.context.state !== 'running') this.context.resume().catch(() => {});
+  }
+
+  // The gesture that enters VR can be the only chance to unlock Web Audio.
+  // Delay the actual downloads until sound is enabled, including in-world.
+  loadEffects() {
+    if (this.started || this.muted || this.hidden || !this.context) return;
+    this.started = true;
+    for (const name of [...effects, 'marsh']) this.load(name);
   }
 
   async load(name, request) {
@@ -83,6 +91,7 @@ export class Sound {
     this.soft = h.phase === PHASE.pause || h.phase === PHASE.results;
     this.focus = h.hud[20] === 1;
     this.hidden = hidden;
+    if (!this.started) this.loadEffects();
     if (this.context && this.active && !this.muted && this.music && !hidden) {
       const track = tracks[Math.floor(h.hud[2] / 6)];
       if (this.track !== track) {

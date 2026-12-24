@@ -122,9 +122,10 @@ fn make_spotter(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Spotter {
     }
 }
 
-fn Spotter.draw(mut a: Spotter, mut w: bxr.World, r: Round, p: Profile, t: f32, dt: f32, board: Board) {
+fn Spotter.draw(mut a: Spotter, mut w: bxr.World, r: Round, p: Profile, t: f32, dt: f32, board: Board, width: f32) {
     let preview = board.page == WARDROBE && (r.phase == PAUSED || r.phase == FINISHED)
-    let size = if preview { 0.525f32 } else { 1.0f32 }
+    let fit = unit((width - 0.22) / 0.30)
+    let size = if preview { 0.525f32 } else { 0.77 + 0.23 * fit }
     if preview { a.pose_time += dt } else { a.pose_time = 0.0 }
     if r.fired == 0 { a.perk = 0.0; a.miss = 0.0 }
     if r.bag > a.bag { a.perk = 1.27 }
@@ -134,7 +135,7 @@ fn Spotter.draw(mut a: Spotter, mut w: bxr.World, r: Round, p: Profile, t: f32, 
     a.perk = std.f32.max(0.0, a.perk - dt)
     a.miss = std.f32.max(0.0, a.miss - dt)
     let side = if p.lefty { -1.0f32 } else { 1.0f32 }
-    let root = if preview { v(board.offset, 1.422, BOARD_Z + 0.235) } else { v(-1.10 * side, 0.51, -2.815) }
+    let root = if preview { v(board.offset, 1.422, BOARD_Z + 0.235) } else { v(-std.f32.min(1.10, width * 2.26) * side, 0.51, -2.815) }
     w.set_shown(a.perch, !preview)
     if !preview { w.set_pos(a.perch, v(root.x, 0.0, root.z)) }
     let head = 0.57f32

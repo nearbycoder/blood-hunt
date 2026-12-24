@@ -82,6 +82,7 @@ test('win every level with the starting gun via desktop and portrait projections
     assert.equal(d[21],1, h.current.name + ' ' + d[7] + '/' + h.current.goal);
     assert.equal(d[2],Math.floor(level/6));
     assert.equal(d[22],3, h.current.name+' medals');
+    assert.equal(d[39],(level+1)%36===0 ? -1 : 0,'the act boss is caught on the final level only');
     assert.equal(h.best(level),d[9]);
     assert.equal(h.stars(level),d[22]);
     assert.equal(d[38],({2:1,35:2,71:3,107:5})[level] || 0,'only new fox rewards are announced');
@@ -91,6 +92,7 @@ test('win every level with the starting gun via desktop and portrait projections
     assert.equal(h.save[1],balance,'awarded once');
   }
   assert.equal(saves,ENDLESS);
+  assert.equal(h.save[14],7,'all three legends are in the collection');
   assert.equal(h.hud[31],ENDLESS);
   const copy = boot();
   copy.restore([...h.save]);
@@ -229,12 +231,16 @@ test('a field test can borrow any weapon without changing the profile', () => {
     assert.equal(h.hud[28],trial%h.guns.length);
     assert.equal(h.hud[12],h.info(3,trial%h.guns.length)[1]);
     h.action('skip');
+    tick(h);
+    const legend=h.legends.find(b=>b.zone===h.hud[2]);
+    assert.equal(h.hud[39],legend?.armour ?? 0);
     for (let i=0;i<240 && h.phase!==PHASE.results;i++) {
       const point=target(h);
       tick(h,{dt:.1,keys:point?4:0,point:point || [0,0]});
     }
     assert.equal(h.phase,PHASE.results);
     assert.ok(h.hud[8]>0);
+    assert.equal(h.hud[39],legend ? -1 : 0,'every gun can catch each bonus bird');
     assert.equal(h.hud[23],0);
     assert.deepEqual(h.save,initial);
   }

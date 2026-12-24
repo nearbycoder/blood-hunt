@@ -104,6 +104,7 @@ fn launch(run: Round, width: f32) -> Bird {
 }
 
 fn Bird.path(b: Bird, t: f32) -> math.Vec3 {
+    if b.kind >= CINDER { return b.legend_path(t) }
     let arc = std.f32.sin(t * std.f32.PI)
     let a = b.phase + t * std.f32.TAU
     let x = (t * 2.0 - 1.0) * 0.90

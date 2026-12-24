@@ -86,8 +86,36 @@ test('a returning player can preview all looks, pin a favourite and restore auto
   await page.reload();
   await page.waitForSelector('html[data-loaded]');
   await act('log','.campaign-heading');
-  assert.match(await page.innerText('dialog .fox-link'),/ranger cap/i);
+  assert.match(await page.innerText('dialog [data-action="fox"]'),/ranger cap/i);
   await act('fox','dialog');
   await page.tap('.dress [data-n="0"]');
   assert.match(await page.innerText('.portrait'),/pilot goggles/i);
+});
+test('on a small phone the legend gallery opens a free encounter above dock controls',async t=>{
+  const profile=campaign(1);
+  const {page,act,live,shot}=await open(t,{width:320,height:568,phone:true,profile});
+  await act('log','.campaign-heading');
+  await act('legends','dialog');
+  assert.equal(await page.locator('dialog .trophies button').count(),3);
+  assert.ok(await page.locator('dialog').evaluate(d=>d.scrollWidth<=d.clientWidth));
+  await page.tap('dialog [data-action="legend"][data-n="2"]');
+  await live();
+  await page.waitForSelector('.legend-boss');
+  assert.equal(await page.locator('.legend-boss .lit').count(),7);
+  const armor=await page.locator('.legend-boss').boundingBox();
+  const dock=await page.locator('.move-controls').boundingBox();
+  assert.ok(armor.y+armor.height<dock.y && armor.x>=0 && armor.x+armor.width<=320);
+  await shot();
+  await page.waitForFunction(()=>hunt.hud[39]<7 && hunt.hud[39]>0);
+  assert.deepEqual(await page.evaluate(()=>[...hunt.save]),profile);
+});
+test('the published field guide offers a one-click Cinderwing flight to a new player',async t=>{
+  const {page,live}=await open(t);
+  await page.goto(new URL('#legends',page.url()).href);
+  const button=page.locator('#legends [data-action="legend"]').first();
+  await page.waitForFunction(()=>document.querySelector('#legends img').naturalWidth===768);
+  assert.match(await button.innerText(),/cinderwing/i);
+  await button.click();
+  await live();
+  assert.deepEqual(await page.evaluate(()=>[hunt.hud[2],hunt.hud[39],hunt.save[14]]),[5,3,0]);
 });

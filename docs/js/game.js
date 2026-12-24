@@ -36,7 +36,11 @@ export class Hunt {
     this.guns = Array.from({ length: 12 }, (_, i) => this.label(3, i));
     this.looks = Array.from({ length: 6 }, (_, i) => ({ name: this.label(9,i), goal: this.label(10,i) }));
     this.mods = Array.from({ length: 4 }, (_, i) => this.label(4, i));
-    this.messages = Array.from({ length: 18 }, (_, i) => this.label(5,i));
+    this.legends = Array.from({ length: 3 }, (_, i) => {
+      const [armour, bounty] = this.info(11,i);
+      return { name: this.label(11,i), armour, bounty, zone: i*6+5 };
+    });
+    this.messages = Array.from({ length: 20 }, (_, i) => this.label(5,i));
     this.revision = -1;
     this.read();
   }

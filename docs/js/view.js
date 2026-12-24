@@ -166,7 +166,8 @@ export function headset(h, available, message) {
 
 export function intro(h, touch) {
   const { hud, current } = h;
-  const instruction = current.instruction || (touch ? 'Tap to shoot · Tap Focus to slow time' : 'Click to shoot · Hold Shift to slow time');
+  const legend = hud[1]===RANGE && hud[2]%6===5 ? h.legends[Math.floor(hud[2]/6)] : undefined;
+  const instruction = legend ? `First up · ${legend.name} · ${legend.armour} armor` : current.instruction || (touch ? 'Tap to shoot · Tap Focus to slow time' : 'Click to shoot · Hold Shift to slow time');
   return `<div class="brief">
     <div class="eyebrow">${icon('pin')}${levelTitle(hud[1], h.zones[hud[2]])}</div>
     <h2>${hud[1]===RANGE ? h.guns[hud[28]] : current.name}</h2><h3>${objective(current)}</h3>
@@ -214,19 +215,25 @@ export function results(h) {
   const reason = actEnd ? last ? 'All 108 hunts cleared' : `Up next · ${chapters[(d[1]+1)/36]}` : endless ? `${d[8]} ducks · ${d[6]} escaped` : won ?
     `${d[7]} / ${h.current.goal} · ${h.rules[h.current.rule]}` : `${d[7]} / ${h.current.goal} · ${objective(h.current)}`;
   return `<div class="card result-card" role="group" aria-label="Hunt results">
-    <div class="eyebrow">${levelTitle(d[1],h.zones[d[2]])}</div>
-    <h2>${title}</h2>
-    ${won ? stars(d[22]) : ''}
-    <p>${reason}</p>
-    ${d[38] ? foxLink(h,true) : ''}
-    <div class="tally">
-      <div><strong>${number(d[9])}</strong>${d[25] ? 'New best' : 'Score'}</div>
-      <div><strong>${d[24]}%</strong>Accuracy</div>
-      <div><strong>${d[11]}</strong>Best streak</div>
-      <div><strong>${coin(d[23])}</strong>Coins won</div>
+    <div class="result-title">
+      <div class="eyebrow">${levelTitle(d[1],h.zones[d[2]])}</div>
+      <h2>${title}</h2>
+      ${won ? stars(d[22]) : ''}
+      <p>${reason}</p>
+      ${d[39]===-1 ? `<div class="bounty">${icon('star')} ${h.legends[Math.floor(d[2]/6)].name} caught · +${coin(h.legends[Math.floor(d[2]/6)].bounty)}</div>` :
+        d[39]===-2 ? '<p class="flew">Legend escaped · Stars protected</p>' : ''}
+      ${d[38] ? foxLink(h,true) : ''}
     </div>
-    <div class="actions">${main}${btn('shop','Armory','gun')}</div>
-    <div class="minor-actions">${won ? btn('retry','Replay','restart','link') : ''}${btn('levels','Levels','levels','link')}${btn('home','Home','home','link')}</div>
+    <div class="result-stats">
+      <div class="tally">
+        <div><strong>${number(d[9])}</strong>${d[25] ? 'New best' : 'Score'}</div>
+        <div><strong>${d[24]}%</strong>Accuracy</div>
+        <div><strong>${d[11]}</strong>Best streak</div>
+        <div><strong>${coin(d[23])}</strong>Coins won</div>
+      </div>
+      <div class="actions">${main}${btn('shop','Armory','gun')}</div>
+      <div class="minor-actions">${won ? btn('retry','Replay','restart','link') : ''}${btn('levels','Levels','levels','link')}${btn('home','Home','home','link')}</div>
+    </div>
   </div>`;
 }
 
@@ -251,7 +258,13 @@ export function logbook(h, backup) {
       <div><strong>${number(h.save[10])}</strong>Endless</div>
       <div><strong>${summary(h.save).weapons} / ${h.guns.length}</strong>Guns</div>
     </div>
-    ${foxLink(h)}
+    <div class="log-links">
+      ${foxLink(h)}
+      <button data-action="legends" class="fox-link">
+        <img src="assets/art/legend-2.webp" alt="">
+        <span><small>Legends</small>${h.legends.filter((_,i)=>h.save[14] & (1<<i)).length} / 3 caught</span>${icon('next')}
+      </button>
+    </div>
     <h3>Transfer progress</h3>
     <p>Open the link on Quest or another device. Anyone with the link gets a copy of your save.</p>
     <input type="text" class="save-url" aria-label="Save link" readonly hidden>
@@ -296,4 +309,26 @@ export function wardrobe(h, id) {
       ${btn('style','Wear newest','','ghost',`data-n="0" ${auto ? 'disabled':''}`)}
     </div>
     ${h.phase===PHASE.home ? btn('log','Hunt log','prev','link open-log') : btn('close','Back to results','prev','link open-log')}`;
+}
+export function legends(h) {
+  return `<div class="eyebrow">${icon('star')} Hunt log</div>
+    <h2 id="dialog-title">Legends</h2>
+    <p>Catch a legend after clearing an act finale to earn its bounty. Practice here for free with your equipped weapon.</p>
+    <div class="trophies">${legendCards(h)}</div>
+    <div class="actions">${btn('log','Hunt log','prev')}${btn('close','Done','check','primary')}</div>`;
+}
+
+export function legendCards(h) {
+  return h.legends.map((bird,i)=>{
+    const caught=!!(h.save[14] & (1<<i));
+    return `<button data-action="legend" data-n="${i}" title="Test fire at ${h.zones[bird.zone]}">
+      <img src="assets/art/legend-${i}.webp" loading="lazy" width="768" height="416" alt="">
+      <span>
+        <small>${caught?icon('check')+' Caught · ':''}Level ${(i+1)*36}</small>
+        <strong>${bird.name}</strong>
+        <span>${bird.armour} armor · ${coin(bird.bounty)}</span>
+      </span>
+      <b>${icon('target')} Test fire</b>
+    </button>`;
+  }).join('');
 }

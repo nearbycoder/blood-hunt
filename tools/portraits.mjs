@@ -48,10 +48,43 @@ try {
       screens.push(canvas.toDataURL('image/webp',.93).split(',')[1]);
       sky.close();
     }
+    // Use the first bird at each practice ground and move the camera
+    // with it for the portrait. The flight, joint poses and lighting come
+    // from normal gameplay.
+    for (const [act,{zone}] of h.legends.entries()) {
+      h.action('home');
+      h.action('practice',zone*h.guns.length);
+      h.action('skip');
+      const sky=await createImageBitmap(await (await fetch('/assets/art/'+ZONES[zone]+'.webp')).blob());
+      r.setTexture(2,sky);
+      const last=[96,78,97][act];
+      for(let i=0;i<=last;i++) {
+        if (i===last) h.action('pause');
+        flatView(x.input,aspect);
+        x.input[0]=i/60; x.input[1]=1/60;
+        const [px,py,pz]=h.hud.slice(42,45);
+        const top=py+.42, back=pz+4.15;
+        x.input.set([px,top,back,0,0,0,1],IN_HEAD);
+        x.input.set([1,0,0,0, 0,1,0,0, 0,0,1,0, -px,-top,-back,1],IN_VIEWS);
+        x.input[IN_VIEWS+16]=2.18/aspect;
+        x.input[IN_VIEWS+21]=2.18;
+        x.frame();
+        x.sync(r);
+        h.read();
+      }
+      if (h.hud[39]!==h.legends[act].armour) throw Error('Legend did not arrive');
+      await r.ready();
+      r.begin(x);
+      r.drawFlat(x);
+      if (r.gl.getError()) throw Error('Cannot render legend');
+      screens.push(canvas.toDataURL('image/webp',.93).split(',')[1]);
+      sky.close();
+    }
     return screens;
   });
   for (const [i,data] of portraits.entries()) {
-    const file = new URL(`../docs/assets/art/fox-${i}.webp`,import.meta.url);
+    const name = i<6 ? 'fox-'+i : 'legend-'+(i-6);
+    const file = new URL(`../docs/assets/art/${name}.webp`,import.meta.url);
     await writeFile(file,Buffer.from(data,'base64'));
     console.log(file.pathname);
   }

@@ -81,6 +81,7 @@ test('all 108 levels are winnable seated with either controller, within the forw
   t.diagnostic(`${frames} simulated frames at 90 Hz. Aim to ${maxYaw.toFixed(1)}° sideways and ${maxPitch.toFixed(1)}° vertically.`);
   t.diagnostic(`Peak ${maxInstances} instances and ${maxDraws} draws. Wasm MiB per ground ${memory.map(n=>(n/1048576).toFixed(1)).join(', ')}`);
   assert.equal(hud[31],ENDLESS);
+  assert.equal(h.save[14],7,'the seated route catches all three legends');
   assert.ok(maxYaw<42 && maxPitch<32,'a seated player can aim forward throughout');
   assert.ok(maxInstances<x.maxInstances);
   assert.ok(memory.at(-1)-memory[0]<4*1024*1024,'bounded memory after warming up the HUD');

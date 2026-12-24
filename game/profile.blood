@@ -23,6 +23,7 @@ struct Profile {
     streak: u32 = 0
     // Zero selects the best earned look, 1..LOOKS pins a favourite.
     hat: u32 = 0
+    legends: u32 = 0
     ranks: [u32; 48] = [0u32; 48]
     records: [u32; 108] = [0u32; 108]
     stars: [u32; 108] = [0u32; 108]
@@ -94,7 +95,7 @@ fn Profile.save(p: Profile, mut out: [u32]) {
     out[11] = p.lifetime
     out[12] = p.streak
     out[13] = p.hat
-    out[14] = 0
+    out[14] = p.legends
     out[15] = 0
     for i in 0..p.ranks.len() { out[16 + i] = p.ranks[i] }
     for i in 0..STAGES.to_u64() {
@@ -129,6 +130,7 @@ fn Profile.restore(mut p: Profile, data: [u32]) {
         p.records[i] = if i < levels { std.num.min(data[records + i], 99999999) } else { 0 }
         p.stars[i] = if i < levels { std.num.min(data[stars + i], 3) } else { 0 }
     }
+    p.legends = if legacy { 0 } else { data[14] & 7 }
     p.hat = if legacy || data[13] > p.earned() + 1 { 0 } else { data[13] }
     p.revision += 1
 }

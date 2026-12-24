@@ -43,6 +43,7 @@ export function unpack(hash) {
   const words=text.split('.').map(n=>n ? parseInt(n,36) : 0);
   if (words.length!==COUNT || words[0]!==2 || words.some(n=>n>0xffffffff)) return null;
   if (words[1]>9999999 || words[2]>4095 || !(words[2]&1) || words[3]>=12 || !(words[2]&(1<<words[3]))) return null;
+  if (words[13]>6 || words[14]>7) return null;
   if (words.slice(16,64).some(n=>n>3) || words.slice(STARS).some(n=>n>3)) return null;
   return pack(words)===hash ? words : null;
 }

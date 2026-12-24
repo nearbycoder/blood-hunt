@@ -120,6 +120,7 @@ test('Quest jumps to a later act and tries its scenery without preload or lost t
   assert.deepEqual(await page.evaluate(()=>lakes.map(b=>Boolean(b.width))),[false,true]);
   assert.equal(await page.evaluate(()=>hunt.hud[1]),109);
   assert.equal(await page.evaluate(()=>hunt.hud[2]),17);
+  assert.equal(await page.evaluate(()=>hunt.hud[39]),7,'Moon Reaver has full armor');
   assert.equal(await page.evaluate(()=>hunt.hud[28]),0);
 });
 test('Quest previews locked fox gear, equips a cap and switches back to the newest look',async t=>{
@@ -129,7 +130,7 @@ test('Quest previews locked fox gear, equips a cap and switches back to the newe
   const {page,select,click}=await quest(t,{profile});
   const status=()=>page.evaluate(()=>[hunt.save[1],hunt.save[13],hunt.hud[36],hunt.hud[37]]);
   await select(.66,1.025); // Hunt log
-  await select(-.492,1.074); // Fox gear
+  await select(-.66,1.074); // Fox gear
   await select(.74,1.66); // Outlaw hat is locked
   await select(-.66,1.074);
   assert.deepEqual(await status(),[128,0,2,2]);
@@ -142,4 +143,17 @@ test('Quest previews locked fox gear, equips a cap and switches back to the newe
   await click('b-button');
   await select(-.492,1.65);
   await page.waitForFunction(()=>hunt.phase===2);
+});
+test('the Quest hunt log can start a legendary practice flight and track armor hits',async t=>{
+  const {page,select,click,aim,hold,live}=await quest(t);
+  await select(.66,1.025);
+  await select(0,1.074);
+  await select(.66,1.38);
+  await live();
+  await hold('squeeze',true);
+  await page.waitForFunction(()=>hunt.hud[45]>.87 && hunt.hud[39]===7);
+  await aim(...await page.evaluate(()=>[...hunt.hud.slice(42,45)]));
+  await click();
+  assert.equal(await page.evaluate(()=>hunt.hud[39]),6);
+  assert.equal(await page.evaluate(()=>hunt.save[14]),0);
 });

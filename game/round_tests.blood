@@ -37,6 +37,7 @@ test "all campaign challenges are achievable with the starting gun" {
         assert p.coins == paid
     }
     assert p.completed() == STAGES
+    assert p.legends == 7
 }
 
 test "unattended hunts finish without granting unlocks" {
@@ -192,4 +193,42 @@ test "arcade relic perks and three-wave finale scoring" {
     assert moon.progress == 5
     aimed_shot(mut moon, mut w, FIREBIRD)
     assert moon.progress == 8 && moon.bag == 4 && moon.ammo == moon.gun.capacity
+}
+test "a legend pays its bounty once and missing never costs a clear or stars" {
+    let w = bxr.World.new()
+    for i in 0..3u64 {
+        let act = i.to_u32()
+        for win in 0..2u64 {
+            let p = Profile {}
+            let r = start(p, act * 36 + 35, 171, 0)
+            r.phase = PLAY
+            r.launched = r.card.flock
+            r.progress = r.card.goal
+            r.best = 5
+            r.fired = 8
+            r.connected = 6
+            r.focus = 0.0
+            r.ammo = 0
+            r.advance(mut w, 0.01, false, 0.65)
+            assert r.boss == armour(act).to_i32() && r.banked == 3
+            assert r.ammo == r.gun.capacity && r.focus == FOCUS_TIME
+            let eye = v(0.0, 1.6, 0.0)
+            for _ in 0..110u64 {
+                w.begin()
+                r.advance(mut w, 0.1, false, 0.65)
+                let ray = if win == 1 { r.birds[0].pos.sub(eye).normalize_or_zero() } else { math.Vec3.Z }
+                r.fire(mut w, eye, ray, false, 1, 0)
+                r.settle(mut p)
+            }
+            assert r.phase == FINISHED && r.won && r.medals == 3
+            let regular = 3 * 18 + 35 + 10 * r.zone
+            if win == 1 {
+                assert r.boss == CAUGHT && p.legends == (1u32 << act)
+                assert p.coins == regular + 7 + bounty(act)
+            } else {
+                assert r.boss == GONE && p.legends == 0
+                assert r.accuracy() < 75 && p.coins == regular
+            }
+        }
+    }
 }

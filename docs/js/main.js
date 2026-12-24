@@ -2,7 +2,7 @@ import { supportedModes } from '../host/xr/session.js';
 import { Hunt, ENDLESS, RANGE, SAVE, LEGACY_SAVE, PHASE } from './game.js';
 import { Runtime } from './runtime.js';
 import { LINK, pack, unpack, summary, previous, applySave } from './progress.js';
-import { $, $$, icon, number, tool, btn, acts, regions, missions, armory, settings, headset, bindings, logbook, review, wardrobe } from './view.js';
+import { $, $$, icon, number, tool, btn, acts, regions, missions, armory, settings, headset, bindings, logbook, review, wardrobe, legends, legendCards } from './view.js';
 
 const LIVE = 'https://nearbycoder.github.io/blood-hunt/';
 const modal = $('#modal');
@@ -119,6 +119,7 @@ function refreshProfile() {
   }
   weapon = hunt.save[3];
   $('#acts').innerHTML = acts(hunt);
+  $('#legends .trophies').innerHTML = legendCards(hunt);
   delete strip.dataset.act;
   showZone(hunt.next / 6 | 0,true,false);
   showArmory();
@@ -246,6 +247,11 @@ async function handle(trigger) {
     case 'next': play(hunt.hud[1]+1); break;
     case 'act': showZone(Math.max(6*id,Math.min(6*id+5,Math.floor(hunt.next/6)))); break;
     case 'zone': showZone(id); break;
+    case 'legends': dialog('legends',legends(hunt)); break;
+    case 'legend':
+      practiceZone = hunt.legends[id].zone;
+      play(RANGE,hunt.save[3],practiceZone);
+      break;
     case 'visit':
       practiceZone = zone;
       play(RANGE,hunt.save[3],zone);
@@ -353,7 +359,7 @@ async function init() {
   refreshProfile();
   readLink();
   addEventListener('hashchange',readLink);
-  if (location.hash && links.some(a => a.hash === location.hash)) $(location.hash).scrollIntoView({behavior:'instant'});
+  if (location.hash === '#legends' || links.some(a => a.hash === location.hash)) $(location.hash).scrollIntoView({behavior:'instant'});
   updateNav();
   document.documentElement.dataset.loaded = 'true';
   const updateXR = async () => { runtime.canVR = (await supportedModes()).vr; };
