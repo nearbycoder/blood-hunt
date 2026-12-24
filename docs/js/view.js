@@ -1,4 +1,5 @@
-import { ENDLESS, RANGE, ZONES } from './game.js';
+import { ENDLESS, PHASE, RANGE, ZONES } from './game.js';
+import { summary } from './progress.js';
 
 export const $ = (selector, node = document) => node.querySelector(selector);
 export const $$ = (selector, node = document) => Array.from(node.querySelectorAll(selector));
@@ -156,6 +157,7 @@ export function headset(h, available, message) {
     <p>${message || (available ? 'Face forward and sit comfortably. Point either controller at the flock and squeeze the trigger.' :
       'Open this link in Meta Quest Browser, then choose Enter VR. You can also play the full game here with a mouse or touch.')}</p>
     ${available ? '' : `<button class="copy" data-action="copy"><span>nearbycoder.github.io/blood-hunt/</span>${icon('copy')}</button>`}
+    ${h.phase===PHASE.home && (h.save[11] || h.save[1] || h.hud[31]) ? btn('log','Transfer progress','book','link open-log') : ''}
     ${settings(h, true)}
     <div class="actions">${available ? btn('launch-vr', 'Enter VR', 'vr', 'primary') : btn('play', 'Play in browser', 'play', 'primary')}
     ${btn('close','Back')}</div>
@@ -225,4 +227,41 @@ export function results(h) {
     <div class="actions">${main}${btn('shop','Armory','gun')}</div>
     <div class="minor-actions">${won ? btn('retry','Replay','restart','link') : ''}${btn('levels','Levels','levels','link')}${btn('home','Home','home','link')}</div>
   </div>`;
+}
+
+function snapshot(h, words, label) {
+  const {cleared, stars:total, zone} = summary(words);
+  return `<section class="snapshot">
+    <img src="assets/art/${ZONES[zone]}.webp" alt="" style="object-position:${focal[zone]}% center">
+    <div><small>${label} · ${cleared} / ${ENDLESS} cleared</small>
+      <h3>${h.zones[zone]}</h3>
+      <div>${icon('star')} ${total} ${coin(words[1])} ${icon('gun')} ${h.guns[words[3]]}</div>
+    </div>
+  </section>`;
+}
+
+export function logbook(h, backup) {
+  return `<div class="eyebrow">${icon('book')} Campaign</div>
+    <h2 id="dialog-title">Hunt log</h2>
+    ${snapshot(h,h.save,'This device')}
+    <div class="tally records">
+      <div><strong>${number(h.save[11])}</strong>Ducks</div>
+      <div><strong>${number(h.save[12])}</strong>Best streak</div>
+      <div><strong>${number(h.save[10])}</strong>Endless</div>
+      <div><strong>${summary(h.save).weapons} / ${h.guns.length}</strong>Guns</div>
+    </div>
+    <h3>Transfer progress</h3>
+    <p>Open the link on Quest or another device. Anyone with the link gets a copy of your save.</p>
+    <input type="text" class="save-url" aria-label="Save link" readonly hidden>
+    <div class="actions">${btn('copy-save','Copy save link','copy','primary')}${btn('close','Done','check')}</div>
+    ${backup ? btn('backup','Review previous save','restart','link open-log') : ''}`;
+}
+
+export function review(h, words, backup) {
+  return `<div class="eyebrow">${icon('book')} Hunt log</div>
+    <h2 id="dialog-title">Use this save?</h2>
+    ${snapshot(h,words,backup?'Previous save':'From link')}
+    ${snapshot(h,h.save,'This device')}
+    <p>Replace this device’s progress and keep its settings. Undo from the hunt log.</p>
+    <div class="actions">${btn('accept-save','Use save','check','primary')}${btn('close','Cancel')}</div>`;
 }

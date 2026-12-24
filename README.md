@@ -40,7 +40,13 @@ The entire game runs on a static website. Open the [game](https://nearbycoder.gi
 
 Riptide restores double Focus on catches. Sunstrike awards 50% more points for precise, single-target play. Cyclone has the widest spread. Blood Moon returns a shell for every third catch in an unbroken streak.
 
-Your progress and settings stay in this browser's local storage under `blood-hunt/v2`. The game imports original `blood-hunt/v1` saves automatically and keeps the old data intact. There are no accounts, analytics or payments. A different browser or headset has its own save.
+### Continue on Quest or another device
+
+Open [Hunting grounds](https://nearbycoder.github.io/blood-hunt/#levels) and choose **Hunt log** beside the star total to see your records. Choose **Copy save link** and open it on the other device. Compare the two saves, then choose **Use save** to bring over levels, stars, coins, scores, weapons and upgrades. Movement, aim assist, handedness, effects and audio stay local. To undo, choose **Hunt log → Review previous save**.
+
+Each link holds a snapshot. Anyone with it can play from that point, and later changes stay on the device where you play. The link stores the save in a URL fragment that the game reads locally and removes from the address bar. No account, analytics, payments or save server are involved.
+
+Progress lives in the browser's local storage under `blood-hunt/v2`. The game imports original `blood-hunt/v1` saves automatically and keeps the old data intact.
 
 ## Run locally
 
@@ -67,7 +73,7 @@ npm run test:web
 
 - `npm run build` compiles the Blood sources and checks that the result has no host imports before replacing `docs/hunt.wasm`.
 - `npm test` runs the native Blood tests, rebuilds the module and runs the WebAssembly suite. It clears the full campaign twice, once with projected pointer input and once with a fixed seated head pose and alternating left and right controllers. It also exercises all 144 upgrades, all 216 practice combinations and migration from the 36-level release.
-- `npm run test:web` needs Google Chrome. Playwright drives mouse and multitouch play, purchases, reloads, audio, graphics fallback and [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) Quest 3 emulation. Use `SOFTWARE=1 npm run test:web` for SwiftShader or `HUNT_URL=https://nearbycoder.github.io/blood-hunt/ npm run test:web` against a deployment. The tests use disposable browser contexts.
+- `npm run test:web` needs Google Chrome. Playwright drives mouse and multitouch play, the three-wave finale, purchases, reloads, save transfers, audio, graphics fallback and [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) Quest 3 emulation. Use `SOFTWARE=1 npm run test:web` for SwiftShader or `HUNT_URL=https://nearbycoder.github.io/blood-hunt/ npm run test:web` against a deployment. The tests use disposable browser contexts.
 - Emulation checks interaction and rendering paths. Use a physical headset to assess comfort, controller feel and sustained frame rate. The game asks for 90 Hz and uses Blood XR's adaptive resolution and foveation support.
 
 ## Where to change things

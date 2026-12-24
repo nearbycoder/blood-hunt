@@ -1,0 +1,71 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {open} from './browser.mjs';
+import {pack} from '../../docs/js/progress.js';
+
+function campaign(clears) {
+  const save=Array(280).fill(0);
+  save.splice(0,13,2,clears*125,4095,9,1,0,1,1,1,0,20900,clears*20,21);
+  save.fill(2,16,64);
+  save.fill(2910,64,64+clears);
+  save.fill(3,172,172+clears);
+  return save;
+}
+
+test('a save link transfers progress with confirmation, preserves local preferences and can be undone',async t=>{
+  const source=campaign(72);
+  const {page,act}=await open(t,{profile:source,phone:true,width:320,height:568});
+  // Do not overwrite the machine clipboard during automated tests.
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:{writeText:text=>{window.copied=text;}}}));
+  await act('vr','.hero');
+  await act('log','dialog');
+  await act('copy-save','dialog');
+  const exported=await page.evaluate(()=>window.copied);
+  assert.equal(new URL(exported).hash,pack(source));
+  const local=campaign(4);
+  local.splice(4,6,0,1,0,0,0,1);
+  local[3]=1;
+  await page.evaluate(words=>localStorage.setItem('blood-hunt/v2',JSON.stringify(words)),local);
+  const check=async expected=>assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('blood-hunt/v2'))),expected);
+  await page.goto('about:blank');
+  await page.goto(exported);
+  await page.waitForSelector('dialog .snapshot');
+  assert.ok(!new URL(page.url()).hash);
+  assert.match(await page.locator('.snapshot').first().textContent(),/72 \/ 108 cleared/);
+  assert.match(await page.locator('.snapshot').last().textContent(),/4 \/ 108 cleared/);
+  assert.ok(await page.locator('dialog').evaluate(d=>d.scrollWidth<=d.clientWidth));
+  await check(local);
+  await act('close','dialog');
+  await check(local);
+  await page.goto(exported);
+  await page.waitForSelector('dialog .snapshot');
+  await act('accept-save','dialog');
+  const expected=source.slice();
+  expected.splice(4,6,...local.slice(4,10));
+  await check(expected);
+  await page.reload();
+  await page.waitForSelector('html[data-loaded]');
+  assert.equal(await page.locator('#star-total').innerText(),'216 / 324');
+  assert.equal(await page.getAttribute('#acts [aria-pressed=true]','data-n'),'2');
+  assert.match(await page.locator('.hero [data-action="play"]').innerText(),/continue/i);
+  await act('log','.campaign-heading');
+  await act('backup','dialog');
+  await act('accept-save','dialog');
+  await check(local);
+  assert.equal(await page.locator('#star-total').innerText(),'12 / 324');
+  await page.goto(exported.slice(0,-3));
+  await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Incomplete'));
+  await check(local);
+  assert.equal(await page.isVisible('dialog'),false);
+});
+
+test('a denied clipboard leaves a selectable link in the hunt log',async t=>{
+  const {page,act}=await open(t);
+  await page.evaluate(()=>Object.defineProperty(navigator,'clipboard',{value:undefined}));
+  await act('log','.campaign-heading');
+  await act('copy-save','dialog');
+  const input=page.locator('.save-url');
+  assert.ok(await input.isVisible());
+  assert.match(await input.inputValue(),/#save=/);
+  assert.ok(await input.evaluate(n=>n.selectionStart===0 && n.selectionEnd===n.value.length));
+});

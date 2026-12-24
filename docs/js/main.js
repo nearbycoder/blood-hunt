@@ -1,7 +1,8 @@
 import { supportedModes } from '../host/xr/session.js';
 import { Hunt, ENDLESS, RANGE, SAVE, LEGACY_SAVE, PHASE } from './game.js';
 import { Runtime } from './runtime.js';
-import { $, $$, icon, number, tool, btn, acts, regions, missions, armory, settings, headset, bindings } from './view.js';
+import { LINK, pack, unpack, summary, previous, applySave } from './progress.js';
+import { $, $$, icon, number, tool, btn, acts, regions, missions, armory, settings, headset, bindings, logbook, review } from './view.js';
 
 const LIVE = 'https://nearbycoder.github.io/blood-hunt/';
 const modal = $('#modal');
@@ -12,7 +13,7 @@ const links = $$('#links a');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let tab = matchMedia('(pointer:coarse)').matches ? 1 : 0;
 let zone = 0, weapon = 0, practiceZone = 0, lastFocus, notifyTimer, dialogType = '';
-let runtime;
+let runtime, offered;
 export let hunt;
 
 function updateNav() {
@@ -109,13 +110,23 @@ function showArmory() {
   }
 }
 
-function returnHome() {
+function refreshProfile() {
+  const {stars,cleared} = summary(hunt.save);
+  $('#star-total').textContent = stars + ' / ' + ENDLESS * 3;
+  for (const label of $$('[data-action="play"] span',$('#site'))) {
+    label.textContent = cleared === ENDLESS ? 'Replay' : cleared ? 'Continue' : 'Play now';
+    label.parentElement.title = 'Level ' + (hunt.next+1) + ' · ' + hunt.stages[hunt.next].name;
+  }
   weapon = hunt.save[3];
   $('#acts').innerHTML = acts(hunt);
   delete strip.dataset.act;
   showZone(hunt.next / 6 | 0,true,false);
   showArmory();
   showAudio();
+}
+
+function returnHome() {
+  refreshProfile();
   if (lastFocus?.isConnected) lastFocus.focus({preventScroll:true});
   else $('.hero [data-action="play"]').focus({preventScroll:true});
 }
@@ -154,6 +165,39 @@ async function copy() {
     selection.addRange(range);
     notice('Link selected. Use your copy command.');
   }
+}
+
+async function copySave() {
+  const url = new URL('./', location.href);
+  url.hash = pack(hunt.save);
+  try {
+    await navigator.clipboard.writeText(url.href);
+    notice('Save link copied');
+  } catch {
+    const input = $('.save-url',content);
+    if (!input) return;
+    input.hidden = false;
+    input.value = url.href;
+    input.select();
+    notice('Copy the selected save link');
+  }
+}
+
+function offerSave(words, backup = false) {
+  if (!words) { notice('Incomplete save link. Copy a fresh link from the hunt log.'); return; }
+  if (hunt.phase !== PHASE.home || runtime.pending) {
+    notice('Return to the main menu before opening a save link');
+    return;
+  }
+  offered = words;
+  dialog('review',review(hunt,words,backup));
+}
+
+function readLink() {
+  if (!location.hash.startsWith(LINK)) return;
+  const words = unpack(location.hash);
+  history.replaceState(history.state,'',location.pathname+location.search);
+  offerSave(words);
 }
 
 function setPref(name, on) {
@@ -219,6 +263,18 @@ async function handle(trigger) {
       catch (error) { await vrDialog(error.message); }
       break;
     case 'copy': await copy(); break;
+    case 'log':
+      if (hunt.phase === PHASE.home) dialog('log',logbook(hunt,previous()));
+      break;
+    case 'copy-save': await copySave(); break;
+    case 'backup': offerSave(previous(),true); break;
+    case 'accept-save':
+      if (dialogType !== 'review' || !offered) break;
+      if (!applySave(hunt,offered)) { notice('Enable browser storage to transfer saves'); break; }
+      modal.close();
+      refreshProfile();
+      notice('Progress restored. Settings unchanged.');
+      break;
     case 'exit-vr': await runtime.xr?.end(); break;
     case 'sound': setPref('audio',!hunt.save[6]); break;
     case 'toggle': setPref(pref,trigger.getAttribute('aria-checked') !== 'true'); break;
@@ -284,12 +340,9 @@ async function init() {
     catch { notice('Progress will last until you close this tab'); }
   };
   runtime = new Runtime(hunt,returnHome,fail);
-  showAudio();
-  weapon = hunt.save[3];
-  $('#acts').innerHTML = acts(hunt);
-  delete strip.dataset.act;
-  showZone(Math.floor(hunt.next/6),true,false);
-  showArmory();
+  refreshProfile();
+  readLink();
+  addEventListener('hashchange',readLink);
   if (location.hash && links.some(a => a.hash === location.hash)) $(location.hash).scrollIntoView({behavior:'instant'});
   updateNav();
   document.documentElement.dataset.loaded = 'true';
@@ -325,6 +378,8 @@ document.addEventListener('keydown',e => {
   if (e.code === 'Escape' && nav.classList.contains('expanded')) menu(false);
 });
 modal.addEventListener('close',()=> {
+  if (modal.open) return;
+  offered = null;
   document.body.appendChild($('#notice'));
   dialogType = '';
 });

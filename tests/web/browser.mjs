@@ -5,7 +5,7 @@ import {serve} from '../../tools/serve.mjs';
 
 const iwer = new URL('../../node_modules/iwer/build/iwer.min.js',import.meta.url);
 
-export async function open(t,{width=1280,height=760,phone=false,headset=false,noGL=false,watchGrounds=false}={}) {
+export async function open(t,{width=1280,height=760,phone=false,headset=false,noGL=false,watchGrounds=false,profile=null}={}) {
   const server = process.env.HUNT_URL ? null : await serve();
   const url = process.env.HUNT_URL || 'http://127.0.0.1:' + server.address().port + '/blood-hunt/';
   const args = ['--enable-unsafe-swiftshader'];
@@ -25,6 +25,10 @@ export async function open(t,{width=1280,height=760,phone=false,headset=false,no
   page.on('pageerror',err=>errors.push(err.message));
   page.on('response',r=>{ if (r.status() >= 400) errors.push(r.status()+' '+r.url()); });
   page.on('console',m=>{ if (m.type()==='error' && !noGL) errors.push(m.text()); });
+  if (profile) await page.addInitScript(({origin,profile})=>{
+    if (location.origin===origin && localStorage.getItem('blood-hunt/v2')===null)
+      localStorage.setItem('blood-hunt/v2',JSON.stringify(profile));
+  },{origin:new URL(url).origin,profile});
   if (noGL) await page.addInitScript(() => {
     const context = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(mode,...args) {

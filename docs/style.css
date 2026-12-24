@@ -256,3 +256,54 @@ noscript{position:fixed;z-index:10;bottom:1rem;left:1rem;right:1rem;background:v
   .range-bar .btn svg{display:none}
   .range-bar .btn{padding:0 10px}
 }
+/* The hunt log and its two save previews. */
+.campaign-heading,.log-button,.snapshot,.snapshot>div>div{display:flex;align-items:center}
+.campaign-heading{justify-content:space-between}
+.log-button{min-height:44px;gap:6px;margin:-10px 0;font:700 18px/1 var(--caps);letter-spacing:.04em;text-transform:uppercase}
+.log-button:hover,.log-button svg:first-child,.log-button span{color:var(--gold)}
+.log-button span{padding-right:14px;margin-right:8px;border-right:1px solid var(--line)}
+.log-button svg:last-child{width:1em}
+.snapshot{gap:16px;border-radius:5px;overflow:hidden;border:1px solid var(--line);background:#081810;margin-bottom:14px}
+.snapshot:has(+.snapshot){border-color:var(--gold)}
+.snapshot img{width:30%;height:114px;object-fit:cover;align-self:stretch}
+.snapshot h3{font-size:27px;margin:5px 0 10px}
+.snapshot>div{padding:10px 8px 10px 0}
+.snapshot small{font:700 15px/1.1 var(--caps);text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.snapshot>div>div{font:700 17px/1 var(--caps);gap:5px}
+.snapshot .coins{font:inherit;margin-inline:9px}
+.snapshot svg{color:var(--gold);width:1em;height:1em}
+.records{text-align:center}
+.tally.records strong{font-size:26px}
+.tally.records>div{font-size:14px;letter-spacing:.022em}
+#dialog-content h3+p{margin-top:8px;font-size:16px}
+.save-url{background:var(--dark);border:1px solid var(--gold);border-radius:4px;font-size:16px;padding:10px;margin-top:16px;width:100%}
+.btn.open-log{padding:0;min-height:44px;margin-top:12px;font-size:16px}
+.headset .open-log+.options{margin-top:10px}
+@media(max-width:520px){
+  .log-button{font-size:15px;gap:4px}
+  .log-button span{padding-right:8px;margin-right:4px}
+  .snapshot{gap:10px}
+  .snapshot img{width:22%;height:103px}
+  .snapshot h3{font-size:23px}
+  .snapshot .coins{margin-inline:4px}
+  .snapshot>div>div{font-size:15px}
+  .snapshot small{font-size:14px}
+  .tally.records strong{font-size:clamp(17px,5.4vw,22px)}
+  .tally.records>div{font-size:12px;letter-spacing:0}
+}
+@media(max-width:359px){
+  .snapshot img{width:17%}
+  #dialog-content .actions .btn{padding:0 11px;font-size:16px}
+  .log-button{letter-spacing:0}
+}
+@media(max-height:640px){
+  #dialog-content:has(.snapshot){padding-block:16px}
+  #dialog-content:has(.snapshot) h2{margin:3px 0 12px;font-size:34px}
+  #dialog-content:has(.snapshot) .actions{margin-top:14px}
+  #dialog-content .snapshot img{height:88px}
+  #dialog-content .tally.records{margin:14px 0;padding:13px 0}
+  #dialog-content:has(.snapshot) h3+p{margin-top:6px;font-size:15px}
+}
+@media(max-width:359px){
+  .tally.records>div{font-size:11px}
+}
