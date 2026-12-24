@@ -16,13 +16,13 @@ The entire game runs on a static website. Open the [game](https://nearbycoder.gi
 | --- | --- | --- | --- |
 | Shoot | Point and click, or arrow keys and Space | Tap a duck | Point and pull either trigger, or pinch |
 | Automatic fire | Hold the button | Hold and drag | Hold the trigger |
-| Focus | Hold Shift or right-click | Tap Focus | Hold either grip |
-| Reload | R | Tap the shells | A or X |
+| Focus | Hold Shift or right-click | Tap Focus | Hold either grip or point at Focus and pinch |
+| Reload | R | Tap the shells | A or X, or point at Shots and pinch |
 | Pause | Escape or P | Pause button | B, Y or point at Pause |
 | Move along the dock | A and D | Left and right buttons | Left thumbstick |
 | Recenter | Turn dock movement off | Turn dock movement off | Click either thumbstick |
 
-**Dock movement** is off by default. The settings also include left-handed play, aim assist, reduced effects, music and a master sound switch. Hand tracking supports aiming, shooting and selecting menus. Controllers provide the full set of shortcuts.
+**Dock movement** is off by default. The settings also include left-handed play, aim assist, reduced effects, music and a master sound switch. Hand tracking supports aiming, shooting, Focus, reloads and menus. Controllers provide the full set of shortcuts.
 
 - Choose **Test fire** in the armory to try any weapon, including locked ones. Pick any hunting ground for a 20-second practice run. Your coins, equipment and records stay the same.
 - Each hunting ground has six levels. Clear one to open the next. In **Endless flight**, five escapes end the run.

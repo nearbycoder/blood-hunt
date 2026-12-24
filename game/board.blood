@@ -12,6 +12,7 @@ const PAGE: u32 = 100
 const PREVIEW: u32 = 101
 const REGION: u32 = 102
 const BROWSE: u32 = 103
+const SLOW: u32 = 104
 const STORE: u32 = 1
 const OPTIONS: u32 = 2
 const SELECT_LEVEL: u32 = 3
@@ -210,14 +211,15 @@ fn Board.help(mut b: Board, mut w: bxr.World) {
     b.sign(mut w, "BLOOD HUNT", "Field guide")
     let lines = [
         "Point and pull the trigger, or pinch to shoot.",
-        "Hold either grip to slow time. A or X reloads.",
+        "Grip slows time. A or X reloads.",
+        "Or aim at Focus or Shots, then pinch.",
         "Press B or Y to pause. Click a stick to recenter.",
         "Gold pays more. Crowns need two standard hits.",
         "Blue crests give Focus. Red crests refill ammo.",
         "Win, hit 75% accuracy and build a streak of five."
     ]
     for i in 0..lines.len() {
-        b.line(mut w, lines[i], 0.0, 1.848 - i.to_f32() * 0.114, 0.042, if i < 3 { PAPER } else { AMBER })
+        b.line(mut w, lines[i], 0.0, 1.848 - i.to_f32() * 0.10, 0.042, if i < 4 { PAPER } else { AMBER })
     }
     b.back(mut w)
 }
@@ -300,7 +302,7 @@ fn Board.select(mut b: Board, mut w: bxr.World, aim: bxr.input.Pose, tracking: b
     let key = Key {}
     for i in 0..b.keys.len() {
         let k = b.keys[i]
-        let over = shown && (p.x - b.offset - k.x).abs() < k.width * 0.5 && (p.y - k.y).abs() < k.height * 0.5
+        let over = shown && k.contains(p, b.offset)
         if over { key = k }
         w.set_material(b.plates[k.tile], b.paint[if over { 3 } else { k.normal }])
     }
@@ -337,16 +339,16 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round, hand: u32) {
         b.exhausted = r.exhausted
         b.loading = r.reload > 0.0
         b.message = msg
-        b.plate(mut w, -0.803 * side, DASH_Y, 1.86, 0.304, 0)
-        b.plate(mut w, -0.803 * side, DASH_Y + 0.143, 1.73, 0.014, 2, 0.011)
+        b.plate(mut w, -0.803 * side, DASH_Y, 1.86, 0.34, 0)
+        b.plate(mut w, -0.803 * side, DASH_Y + 0.16, 1.73, 0.014, 2, 0.011)
         b.plate(mut w, 0.879 * side, DASH_Y, 0.43, 0.22, 0)
         let goal = if r.id == RANGE { "Ducks  ${r.bag}" } else if r.card.rule == ENDLESS { "Escaped  ${r.escaped}/5" } else { "${unit_label(r.card.rule)}  ${r.progress}/${r.card.goal}" }
         let score = if msg == 1 { "Hit again!" } else if msg > 1 { "+${r.award}" } else { "Score  ${r.score}" }
         let shots = if b.loading { "Reloading" } else { "Shots  ${r.ammo}/${r.gun.capacity}" }
         let sub = if r.card.timer > 0.0 { "${left}s left" } else if r.card.rule == ENDLESS { "${r.bag} ducks" } else { "${left} escaped" }
         if r.message != 0 {
-            b.plate(mut w, -0.45 * side, DASH_Y + 0.25, 1.06, 0.16, 0)
-            b.line(mut w, hint(r.message), -0.45 * side, DASH_Y + 0.25, 0.044, AMBER, 0.97)
+            b.plate(mut w, -0.45 * side, DASH_Y + 0.271, 1.06, 0.16, 0)
+            b.line(mut w, hint(r.message), -0.45 * side, DASH_Y + 0.271, 0.044, AMBER, 0.97)
         }
         let complete = r.id < STAGES && r.progress >= r.card.goal
         b.line(mut w, goal, -1.386 * side, DASH_Y + 0.045, 0.049, if complete { MINT } else { PAPER }, 0.55)
@@ -354,21 +356,31 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round, hand: u32) {
         b.line(mut w, score, -0.225 * side, DASH_Y + 0.045, 0.049, AMBER, 0.53)
         let chain = if r.shield { "Shield   ${r.combo} streak" } else { "Streak   ${r.combo}" }
         b.line(mut w, chain, -0.225 * side, DASH_Y - 0.065, 0.037, if r.shield { MINT } else { PAPER }, 0.53)
-        b.line(mut w, shots, gauge, DASH_Y + 0.045, 0.047, PAPER, 0.48)
-        b.line(mut w, "Focus", gauge - 0.149, DASH_Y - 0.065, 0.037, if r.exhausted { AMBER } else { MINT }, 0.17)
-        b.plate(mut w, gauge + 0.095, DASH_Y - 0.063, 0.26, 0.046, 5, 0.023)
-        b.plate(mut w, gauge + 0.095, DASH_Y - 0.063, 0.26, 0.040, 6, 0.034)
+        b.button(mut w, shots, gauge, DASH_Y + 0.068, 0.508, RELOAD, 0, 1, 0.124)
+        let label = if r.slowed { "Focus on" } else if r.exhausted { "Resting" } else { "Focus" }
+        b.button(mut w, label, gauge, DASH_Y - 0.068, 0.508, SLOW, 0, if r.slowed { 2 } else { 1 }, 0.124)
+        b.plate(mut w, gauge, DASH_Y - 0.14, 0.49, 0.019, 5, 0.024)
+        b.plate(mut w, gauge, DASH_Y - 0.14, 0.49, 0.019, 6, 0.044)
         b.button(mut w, "Pause", 0.879 * side, DASH_Y, 0.38, PAUSE)
         b.dirty = false
     }
-    let fill = 0.26 * std.f32.max(0.008, r.focus / FOCUS_TIME)
-    set(mut w, b.plates[b.plates_used - 2], v(b.offset + gauge - 0.035 + fill * 0.5, DASH_Y - 0.063, BOARD_Z + 0.034), math.Quat.IDENTITY, v(fill, 0.040, 0.018))
+    let fill = 0.49 * std.f32.max(0.008, r.focus / FOCUS_TIME)
+    set(mut w, b.plates[b.plates_used - 2], v(b.offset + gauge - 0.245 + fill * 0.5, DASH_Y - 0.14, BOARD_Z + 0.044), math.Quat.IDENTITY, v(fill, 0.019, 0.018))
 }
 
-fn over_pause(aim: bxr.input.Pose, offset: f32, hand: u32) -> bool {
+fn Key.contains(k: Key, p: math.Vec3, offset: f32) -> bool {
+    (p.x - offset - k.x).abs() < k.width * 0.5 && (p.y - k.y).abs() < k.height * 0.5
+}
+
+// Hit the buttons as they appeared in the last rendered frame, even if the
+// player switches hands or is moving along the dock on this frame.
+fn Board.control(b: Board, aim: bxr.input.Pose) -> u32 {
+    if b.phase != PLAY { return 0 }
     let p = panel_ray(aim)
-    let x = if hand == 1 { 0.879f32 } else { -0.879f32 }
-    (p.x - offset - x).abs() < 0.19 && (p.y - DASH_Y).abs() < 0.084
+    for i in 0..b.keys.len() {
+        if b.keys[i].contains(p, b.offset) { return b.keys[i].cmd }
+    }
+    0
 }
 
 fn draw_board(mut g: Game, mut w: bxr.World, tap: bool) {

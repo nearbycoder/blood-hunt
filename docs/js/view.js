@@ -129,7 +129,7 @@ export function armory(h, selected, practiceZone) {
 const controls = [
   [['Aim & shoot','Move + click'], ['Focus','Hold Shift or right-click'], ['Reload','R or empty the gun'], ['Move on dock','A / D when enabled'], ['Pause','Esc or P']],
   [['Aim & shoot','Tap a duck'], ['Automatic fire','Hold and drag'], ['Slow time','Tap Focus'], ['Reload','Tap the shells'], ['Pause','Tap Ⅱ']],
-  [['Aim & shoot','Point + trigger or pinch'], ['Focus','Hold either grip'], ['Reload','A / X or empty the gun'], ['Pause','B / Y or aim at Pause'], ['Recenter','Click either stick'], ['Move on dock','Left stick when enabled']],
+  [['Aim & shoot','Point + trigger or pinch'], ['Focus','Grip or pinch Focus'], ['Reload','A / X or pinch Shots'], ['Pause','B / Y or aim at Pause'], ['Recenter','Click either stick'], ['Move on dock','Left stick when enabled']],
 ];
 export function bindings(tab) {
   return `<div class="tabs" role="group" aria-label="Control scheme">${['Mouse','Touch','Quest'].map((label, i) =>

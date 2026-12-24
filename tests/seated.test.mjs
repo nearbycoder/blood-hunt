@@ -100,3 +100,20 @@ test('the in-world Pause button and readout follow the active hand',()=>{
     assert.equal(h.hud[26],0,'pausing cannot cost a shot');
   }
 });
+test('a held pinch on either dashboard control never fires an automatic weapon',()=>{
+  const h=new Hunt(Experience.of(module));
+  assert.ok(h.action('practice',11));
+  h.action('skip');
+  const frame=(i,aim,press)=>{
+    inputFrame(h.x.input,i/90,1,aim,press);
+    h.x.frame(); h.read();
+  };
+  for(let i=0;i<200;i++){
+    const point=i<95 ? [-.803,.652,-2.179] : [-.803,.788,-2.179];
+    frame(i,point,(i>=30 && i<95) || i>=140);
+    if(i===75) assert.equal(h.hud[20],1);
+  }
+  assert.equal(h.hud[26],0);
+  for(let i=200;i<255;i++) frame(i,[0,2,-8],i>=239);
+  assert.ok(h.hud[26]>0);
+});

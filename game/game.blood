@@ -33,6 +33,8 @@ pub struct Game {
     aim: bxr.input.Pose = bxr.input.Pose.IDENTITY
     hand: u32 = 1
     tracked: bool = false
+    latch: bool = false
+    panel_press: bool = false
     untracked: f32 = 0.0
     vr: bool = false
     changing: bool = false
@@ -150,6 +152,8 @@ fn calibrate(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         g.recenter = true
         g.tracker = bxr.input.Tracker.new()
         g.last = 0
+        g.panel_press = false
+        g.latch = false
     }
     if g.recenter {
         w.rig = bxr.input.Rig {}
@@ -202,10 +206,22 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
             tap = true
             if g.board.page != 0 { g.board.reset() }
             else { let _ = g.command(mut w, if g.run.phase == PAUSED { RESUME } else { PAUSE }, 0) }
-        } else if fire && g.run.phase == PLAY && over_pause(g.aim, g.offset, g.hand) {
-            tap = true
-            let _ = g.command(mut w, PAUSE, 0)
+        } else if fire && g.run.phase == PLAY {
+            let cmd = g.board.control(g.aim)
+            if cmd != 0 {
+                tap = true
+                g.run.buffered = 0.0
+                w.haptic(g.hand, 0.22, 32.0)
+                if cmd == SLOW { g.latch = !g.latch }
+                else { let _ = g.command(mut w, cmd, 0) }
+            }
         }
+        // A held menu press must not fire an automatic weapon on resume.
+        if !held { g.panel_press = false }
+        else if tap || g.run.phase != PLAY { g.panel_press = true }
+        if g.panel_press { held = false }
+        if g.run.phase != PLAY || g.run.exhausted { g.latch = false }
+        focus = focus || g.latch
         if (pressed & bxr.abi.BTN_PRIMARY) != 0 { g.run.reload_now(mut w) }
         if (pressed & bxr.abi.BTN_STICK) != 0 { g.recenter = true }
     } else {
