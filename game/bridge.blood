@@ -38,6 +38,11 @@ pub fn bxr_label(group: u32, index: u32, mut out: [u8]) -> u32 {
         9 => look_name(index)
         10 => look_goal(index)
         11 => legend_name(index)
+        12 => stage_note(index)
+        13 => lesson_text(index % 100, index / 100)
+        14 => twist_name(twist(index))
+        15 => legend_tip(index)
+        16 => action_name(action_of(index))
         _ => hint(index)
     }
     let bytes: [u8] = label
@@ -102,7 +107,8 @@ priv fn write_status(r: Round, p: Profile, mut out: [f32]) {
     out[11] = r.best.to_f32()
     out[12] = r.ammo.to_f32()
     out[13] = r.gun.capacity.to_f32()
-    out[14] = r.reload / r.gun.reload
+    // An open gun reads as a reload in progress, however it is being loaded.
+    out[14] = if r.open { std.f32.max(0.02, 1.0 - r.loading()) } else { r.reload / r.gun.reload }
     out[15] = r.recoil
     out[16] = r.marker
     out[17] = r.award.to_f32()
@@ -142,4 +148,58 @@ priv fn write_status(r: Round, p: Profile, mut out: [f32]) {
         out[at + 8] = b.hit_at.z
         out[at + 9] = b.reward.to_f32()
     }
+}
+
+/// State added for hands-on loading, the lesson and dares. Kept apart from the
+/// HUD block so older layouts never shift.
+@export("bxr_more")
+pub fn bxr_more(h: u64, mut out: [f32]) {
+    if out.len() < 32 { return }
+    let (lease, s) = open(h)
+    let r = s.game.run
+    out[0] = bit(r.manual).to_f32()
+    out[1] = bit(r.open).to_f32()
+    out[2] = r.opened
+    out[3] = r.loading()
+    out[4] = r.fed.to_f32()
+    out[5] = r.dare.to_f32()
+    out[6] = r.dare_state.to_f32()
+    out[7] = r.dare_count.to_f32()
+    out[8] = dare_need(r.id, r.dare).to_f32()
+    out[9] = (if r.dare == 0 { 0u32 } else { dare_prize(r.id) }).to_f32()
+    out[10] = r.twist.to_f32()
+    out[11] = r.lesson.to_f32()
+    out[12] = r.cleans.to_f32()
+    out[13] = bit(r.braced).to_f32()
+    out[14] = bit(r.handful).to_f32()
+    out[15] = bit(s.game.p.taught).to_f32()
+    out[16] = bit(s.game.p.quickload).to_f32()
+    for i in 0..3u64 { out[17 + i] = s.game.p.table[i].to_f32() }
+    out[20] = s.game.p.dares.to_f32()
+    out[21] = bit(r.tried).to_f32()
+    out[22] = SWEET_FROM
+    out[23] = SWEET_TO
+    out[24] = r.drama
+    out[25] = bit(r.raging).to_f32()
+    let tray = tray_at(s.game.p, s.game.hand, s.game.offset)
+    let breech = breech_of(s.game.scene.kit, r.weapon)
+    out[26] = tray.x
+    out[27] = tray.y
+    out[28] = tray.z
+    out[29] = breech.x
+    out[30] = breech.y
+    out[31] = breech.z
+    close(move lease, move s)
+}
+
+/// 0 the fox's dare on this hunt, 1 the next thing worth playing for.
+@export("bxr_words")
+pub fn bxr_words(h: u64, which: u32, mut out: [u8]) -> u32 {
+    let (lease, s) = open(h)
+    let words = if which == 0 { dare_text(s.game.run.id, s.game.run.dare) } else { s.game.p.teaser() }
+    let bytes: [u8] = words
+    let n = std.num.min(bytes.len(), out.len())
+    for i in 0..n { out[i] = bytes[i] }
+    close(move lease, move s)
+    n.to_u32()
 }

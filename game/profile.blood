@@ -24,6 +24,12 @@ struct Profile {
     // Zero selects the best earned look, 1..LOOKS pins a favourite.
     hat: u32 = 0
     legends: u32 = 0
+    /// Device choices for the headset, kept out of save links.
+    taught: bool = false
+    quickload: bool = false
+    /// Where the shell table stands, in 3 cm steps from its first position.
+    table: [i32; 3] = [0i32; 3]
+    dares: u32 = 0
     ranks: [u32; 48] = [0u32; 48]
     records: [u32; 108] = [0u32; 108]
     stars: [u32; 108] = [0u32; 108]
@@ -96,7 +102,7 @@ fn Profile.save(p: Profile, mut out: [u32]) {
     out[12] = p.streak
     out[13] = p.hat
     out[14] = p.legends
-    out[15] = 0
+    out[15] = p.extras()
     for i in 0..p.ranks.len() { out[16 + i] = p.ranks[i] }
     for i in 0..STAGES.to_u64() {
         out[RECORDS_AT + i] = p.records[i]
@@ -131,6 +137,7 @@ fn Profile.restore(mut p: Profile, data: [u32]) {
         p.stars[i] = if i < levels { std.num.min(data[stars + i], 3) } else { 0 }
     }
     p.legends = if legacy { 0 } else { data[14] & 7 }
+    p.unpack_extras(if legacy { 0 } else { data[15] })
     p.hat = if legacy || data[13] > p.earned() + 1 { 0 } else { data[13] }
     p.revision += 1
 }
@@ -161,6 +168,25 @@ fn Profile.dress(mut p: Profile, value: u32) -> bool {
     true
 }
 
+/// The nearest thing worth playing one more hunt for.
+fn Profile.teaser(p: Profile) -> str {
+    let cost = 9999999u32
+    let gun = GUNS
+    for i in 0..GUNS {
+        if p.owns(i) { continue }
+        let price = base_gun(i).price
+        if price < cost { cost = price; gun = i }
+    }
+    if gun < GUNS && p.coins >= cost { return "You can afford the ${weapon_name(gun)}" }
+    if gun < GUNS && cost - p.coins <= 150 { return "${cost - p.coins} coins to the ${weapon_name(gun)}" }
+    let n = p.completed()
+    let left = if n < 36 { 36 - n } else if n < 72 { 72 - n } else if n < STAGES { STAGES - n } else { 0 }
+    if left > 0 && left <= 6 { return if left == 1 { "One hunt to a legend" } else { "$left hunts to a legend" } }
+    if p.total() < 9 { return "${9 - p.total()} stars to the fox's new cap" }
+    if gun < GUNS { return "${cost - p.coins} coins to the ${weapon_name(gun)}" }
+    ""
+}
+
 fn look_name(id: u32) -> str {
     match id {
         1 => "Ranger cap"
@@ -181,4 +207,22 @@ fn look_goal(id: u32) -> str {
         5 => "Earn all 324 stars"
         _ => "Your first look"
     }
+}
+
+// Word 15 was always zero before the hands-on update. The low half holds this
+// device's table and reload choices, the high half counts dares.
+priv fn nudge(n: i32) -> u32 { if n == 0 { 0 } else { (n + 8).to_u32() & 15 } }
+priv fn unnudge(n: u32) -> i32 { if n == 0 { 0 } else { std.num.max(-7i32, (n & 15).to_i32() - 8) } }
+
+fn Profile.extras(p: Profile) -> u32 {
+    let out = bit(p.taught) | (bit(p.quickload) << 1)
+    for i in 0..3u64 { out |= nudge(p.table[i]) << (3 + 4 * i.to_u32()) }
+    out | (p.dares << 16)
+}
+
+fn Profile.unpack_extras(mut p: Profile, n: u32) {
+    p.taught = (n & 1) != 0
+    p.quickload = (n & 2) != 0
+    for i in 0..3u64 { p.table[i] = unnudge((n >> (3 + 4 * i.to_u32())) & 15) }
+    p.dares = n >> 16
 }

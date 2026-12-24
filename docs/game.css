@@ -202,3 +202,23 @@ kbd{font:700 14px/1 var(--caps);letter-spacing:.05em;padding:3px 6px 4px;border:
   .result-title .bounty>svg{display:none}
   .result-stats .actions .btn:not(.big),.result-stats .link{font-size:15px}
 }
+
+.reload-meter em{position:absolute;inset:0 22% 0 52%;background:#ffd76a4d;border-inline:2px solid #ffe08f}
+.reload-meter.sweet em{background:#ffe08fb8}
+.reload-meter.sweet b{color:#2a1002;text-shadow:none}
+.reload-meter.spent em{opacity:.25}
+.dare{margin-top:.55em;width:max-content;padding:.24em .6em .3em;font:700 .78em/1.1 var(--caps);letter-spacing:.07em;color:var(--gold);background:#06130ec2;border:1px solid #ffc0596b;border-radius:3px;transform:skewX(-5deg)}
+.dare.done{color:#0c2317;background:#7debc9;border-color:#cffff0;text-shadow:none}
+.dare.lost{color:#b9b9a4;border-color:#b9b9a44d;text-decoration:line-through}
+.legend-card{position:absolute;top:17%;left:50%;transform:translateX(-50%);display:grid;gap:.1em;text-align:center;white-space:nowrap;animation:legend 2.7s ease-out both}
+.legend-card strong{font:900 clamp(46px,8.4vw,148px)/.9 var(--caps);letter-spacing:.01em;color:#ffdd8f;text-shadow:0 5px 0 #46100a,0 0 34px #ff4a1c99;transform:skewX(-6deg)}
+.legend-card span{font-size:clamp(16px,1.7vw,27px);letter-spacing:.05em}
+@keyframes legend{0%{opacity:0;transform:translateX(-50%) scale(1.5);filter:blur(9px)}14%{opacity:1;transform:translateX(-50%) scale(1);filter:none}84%{opacity:1;transform:translateX(-50%) scale(1.03)}100%{opacity:0;transform:translateX(-50%) scale(1.07)}}
+.callout.lesson{bottom:auto;top:15%;font-size:1.22em;background:#06130eeb;border-color:var(--gold);white-space:normal;width:max-content;max-width:min(88vw,720px);text-align:center;line-height:1.2;transform:translateX(-50%)}
+.wager,.teaser{color:var(--gold)}
+.wager{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap}
+.wager svg{width:1em;height:1em}
+.card .teaser{margin:0 0 14px;font-weight:600}
+.dare-won{color:#7debc9}
+@media(max-height:545px){.card .teaser{margin:0 0 6px;font-size:14px}.dare{margin-top:.3em}.wager{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.legend-card{animation:none}}

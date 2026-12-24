@@ -1,0 +1,116 @@
+/// First steps. Each instruction waits for the player to do it, however long
+/// that takes. Nobody is timed and nothing can be failed.
+namespace hunt
+
+const LEARN_SHOOT: u32 = 0
+const LEARN_EMPTY: u32 = 1
+const LEARN_GRIP: u32 = 2
+const LEARN_LOAD: u32 = 3
+const LEARN_SHUT: u32 = 4
+const LEARN_BRACE: u32 = 5
+const LEARN_TIMING: u32 = 6
+const LEARN_FOCUS: u32 = 7
+const LEARN_DUCK: u32 = 8
+const LEARNED: u32 = 9
+
+/// How the player is holding the game: mouse, touch, controllers, bare hands.
+const BY_MOUSE: u32 = 0
+const BY_TOUCH: u32 = 1
+const BY_CONTROLLER: u32 = 2
+const BY_HAND: u32 = 3
+
+fn lesson_text(step: u32, way: u32) -> str {
+    match step {
+        LEARN_SHOOT => match way {
+            BY_MOUSE => "Aim at the wooden duck and click"
+            BY_TOUCH => "Tap the wooden duck"
+            BY_CONTROLLER => "Point at the wooden duck. Pull the trigger"
+            _ => "Point at the wooden duck and pinch"
+        }
+        LEARN_EMPTY => "Good shot! Fire once more to empty the gun"
+        LEARN_GRIP => if way == BY_HAND { "Reach for the shell table with your free hand and pinch" } else { "Reach for the shell table with your free hand. Squeeze the grip" }
+        LEARN_LOAD => "Bring the shells to the open breech"
+        LEARN_SHUT => "Flick the gun up to snap it shut"
+        LEARN_BRACE => if way == BY_HAND { "Pinch under the barrels to steady them" } else { "Grip under the barrels with your free hand to steady them" }
+        LEARN_TIMING => match way {
+            BY_TOUCH => "Reloading. Tap again while the bar is bright"
+            BY_MOUSE => "Reloading. Click again while the bar is bright"
+            _ => "Reloading. Shoot again while it glows to finish early"
+        }
+        LEARN_FOCUS => match way {
+            BY_MOUSE => "Hold Shift to slow the flock"
+            BY_TOUCH => "Tap Focus to slow the flock"
+            BY_CONTROLLER => "Squeeze your gun hand's grip to slow the flock"
+            _ => "Point at Focus on the sign and pinch"
+        }
+        LEARN_DUCK => "Here comes a real one!"
+        _ => "You're ready. Happy hunting!"
+    }
+}
+
+priv fn Round.next_step(mut r: Round, mut w: bxr.World, to: u32) {
+    r.lesson = to
+    r.lesson_time = 0.0
+    w.sound_near(if to == LEARNED { VICTORY } else { DING }, 0.42, 1.0)
+    w.sound_near(YIP, 0.40, 1.0 + 0.03 * to.to_f32())
+    r.cue(CUE_STEP, math.Vec3.ZERO, 0, 1)
+}
+
+priv fn Round.float_decoy(mut r: Round, x: f32) {
+    r.birds[0] = Bird { state: FLYING, kind: DECOY, hp: 1, size: 1.25, depth: 6.6, span: x, duration: 1000000.0 }
+    r.birds[0].pos = r.birds[0].path(0.0)
+}
+
+fn Round.teach(mut r: Round, mut w: bxr.World, dt: f32, width: f32) {
+    r.lesson_time += dt
+    let settled = r.lesson_time > 0.45
+    match r.lesson {
+        LEARN_SHOOT => {
+            if r.live() == 0 && r.bag == 0 { r.float_decoy(std.f32.min(0.9, width * 1.6)) }
+            if r.bag > 0 { r.next_step(mut w, LEARN_EMPTY) }
+        }
+        LEARN_EMPTY => {
+            if r.live() == 0 && settled { r.float_decoy(-std.f32.min(0.9, width * 1.6)) }
+            if r.open { r.next_step(mut w, LEARN_GRIP) }
+            else if r.reload > 0.0 { r.next_step(mut w, LEARN_TIMING) }
+        }
+        LEARN_GRIP => {
+            if r.handful { r.next_step(mut w, LEARN_LOAD) }
+            if !r.open { r.next_step(mut w, LEARN_FOCUS) }
+        }
+        LEARN_LOAD => {
+            if !r.open { r.next_step(mut w, LEARN_BRACE) }
+            else if r.fed > 0 { r.next_step(mut w, LEARN_SHUT) }
+        }
+        LEARN_SHUT => { if !r.open { r.next_step(mut w, LEARN_BRACE) } }
+        LEARN_BRACE => {
+            if !r.manual { r.next_step(mut w, LEARN_FOCUS) }
+            else if r.braced && settled { r.next_step(mut w, LEARN_FOCUS) }
+            else if !r.braced && r.lesson_time < 0.5 { r.lesson_time = 0.0 }
+        }
+        LEARN_TIMING => { if r.reload == 0.0 && settled { r.next_step(mut w, LEARN_FOCUS) } }
+        LEARN_FOCUS => {
+            if r.slowed { r.lesson_time += dt } else { r.lesson_time = 0.0 }
+            if r.lesson_time > 1.0 { r.next_step(mut w, LEARN_DUCK); r.focus = FOCUS_TIME; r.exhausted = false; r.bag = 0; r.dismiss_decoys() }
+        }
+        LEARN_DUCK => {
+            if r.bag > 0 && r.live() == 0 { r.next_step(mut w, LEARNED); r.cue(CUE_WON, math.Vec3.ZERO, 3, 0) }
+            else if r.live() == 0 && r.lesson_time > 0.9 {
+                let b = launch(r, width)
+                b.kind = MALLARD
+                b.hp = 1
+                b.size = 1.15
+                r.birds[0] = b
+                r.launched += 1
+                r.lesson_time = 0.0
+                w.sound(QUACK, b.pos, 0.35, 1.0)
+                r.cue(CUE_LAUNCH, b.pos, 1, MALLARD)
+            }
+        }
+        _ => { if r.lesson_time > 1.7 { r.phase = WRAP; r.ready = 0.2 } }
+    }
+}
+
+priv fn Round.dismiss_decoys(mut r: Round) {
+    for i in 0..SLOTS { if r.birds[i].kind == DECOY && r.birds[i].state == FLYING { r.birds[i].state = FREE } }
+}

@@ -22,7 +22,7 @@ test('the browser decodes all clips, crossfades one act at a time and honors mut
     sound.unlock();
     sound.update(profile);
   });
-  await page.waitForFunction(()=>sound.buffers.size===14 && sound.beds.size===2);
+  await page.waitForFunction(()=>sound.buffers.size===42 && sound.beds.size===2);
   assert.equal(await page.evaluate(()=>sound.track),'trail');
   for (const [zone,name] of [[7,'frontier'],[17,'legends']]) {
     const count=await page.evaluate(zone=>{
@@ -64,8 +64,8 @@ test('a saved mute skips audio downloads until the player turns sound on', async
   const effect=page.waitForResponse(r=>r.url().endsWith('/blast.mp3'));
   await act('sound','#hud');
   await Promise.all([trail,effect]);
-  assert.equal(new Set(requests).size,16);
+  assert.equal(new Set(requests).size,44);
   await act('sound','#hud');
   await act('sound','#hud');
-  assert.equal(requests.length,16);
+  assert.equal(requests.length,44);
 });

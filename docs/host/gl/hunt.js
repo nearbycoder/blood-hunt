@@ -48,6 +48,14 @@ vec3 srgb(vec3 linear) {
   return max(1.055 * pow(max(linear, vec3(0.0)), vec3(0.41666667)) - 0.055, vec3(0.0));
 }
 
+// e_ground.x darkens the evening for a legend. e_ground.y rolls a mist across
+// the water that thickens with distance.
+vec3 mood(vec3 c, float far) {
+  float grey = dot(c, vec3(0.30, 0.55, 0.15));
+  c = mix(c, mix(vec3(grey), vec3(0.10,0.05,0.16), 0.30) * 0.62, e_ground.x);
+  return mix(c, vec3(0.72,0.77,0.78), e_ground.y * far);
+}
+
 // A broad band of top light, a narrow rim of warm sky and an inky edge.
 // Finish 1 is blued steel or brass, 2 wood, 3 unshaded, 4 plumage.
 vec3 ink() {
@@ -92,7 +100,8 @@ highp float panorama(highp float u) {
 
 void main() {
 #if SHADE == 96
-  color = vec4(ink(),1);
+  float reach = length(ray);
+  color = vec4(mood(ink(), 0.90 * smoothstep(3.6, 13.0, reach)),1);
 #elif SHADE == 97
   // Roll the last strip of the painting into the upper sky. The artwork
   // ends at a different elevation at each lake. Never stretch its last row.
@@ -102,7 +111,7 @@ void main() {
   vec3 sky = texture(u_texture, vec2(panorama(uv.x), y)).rgb;
   vec3 zenith = m_color.rgb * mix(1.0, 0.48, smoothstep(0.70, 1.52, uv.y));
   sky = mix(sky, zenith, smoothstep(0.0, 0.32, top));
-  color = vec4(srgb(sky),1);
+  color = vec4(mood(srgb(sky), 0.93 * (1.0 - smoothstep(0.10, 0.62, uv.y))),1);
 #elif SHADE == 98
   // Lake ripples are anchored in metres, so leaning or walking changes the view.
   highp vec3 d = normalize(ray);
@@ -118,10 +127,10 @@ void main() {
   lake = mix(lake, m_color.rgb, depth * 0.78);
   lake *= 1.0 + 0.10 * wave * fade;
   lake += m_emissive.rgb * smoothstep(1.21,1.36,wave) * fade * (0.15 + dot(lake,vec3(0.30,0.49,0.21)));
-  color = vec4(srgb(lake),1);
+  color = vec4(mood(srgb(lake), 0.90 * smoothstep(5.0, 22.0, length(ray))),1);
 #elif SHADE == 99
   if (gl_FrontFacing) discard;
-  color = vec4(0.025,0.043,0.053,1.0);
+  color = vec4(mood(vec3(0.025,0.043,0.053), 0.90 * smoothstep(3.6, 13.0, length(ray))),1.0);
 #endif
 }`;
 

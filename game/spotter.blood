@@ -1,5 +1,6 @@
-/// A red fox sits on a tackle box, watches the birds and looks back on a hit.
-/// Its head, blinking eyes and wagging brush move about separate pivots.
+/// A red fox sits on a tackle box. It looks to where the next bird will rise,
+/// hops for a catch, droops for a lost streak, hides from a legend and comes
+/// over for a scratch between hunts. Its head, eyes and brush move separately.
 namespace hunt
 
 const RUSSET: u32 = 0xd44717
@@ -17,11 +18,23 @@ struct Spotter {
     perch: bxr.Entity
     turn: f32 = 0.38
     look: f32 = -0.25
+    tilt: f32 = 0.0
     perk: f32 = 0.0
     miss: f32 = 0.0
     fired: u32 = 0
     bag: u32 = 0
     pose_time: f32 = 0.0
+    crate: bxr.Entity
+    /// 0 on its box by the water, 1 beside the player.
+    trip: f32 = 0.0
+    rest: f32 = 0.0
+    jump: f32 = 0.0
+    glad: f32 = 0.0
+    sad: f32 = 0.0
+    fear: f32 = 0.0
+    pet: f32 = 0.0
+    purr: f32 = 0.0
+    dance: f32 = 0.0
 }
 
 priv fn fox_body(t: Tools) -> bxr.geo.Mesh {
@@ -119,53 +132,144 @@ fn make_spotter(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Spotter {
         eyes: w.spawn(eyes, ink, math.Vec3.ZERO)
         brush: joint(mut w, tail, ink, line)
         perch: w.spawn(box_id, ink, math.Vec3.ZERO)
+        crate: w.spawn(box_id, ink, math.Vec3.ZERO)
     }
 }
 
-fn Spotter.draw(mut a: Spotter, mut w: bxr.World, r: Round, p: Profile, t: f32, dt: f32, board: Board, width: f32) {
-    let preview = board.page == WARDROBE && (r.phase == PAUSED || r.phase == FINISHED)
+fn Spotter.feel(mut a: Spotter, mut w: bxr.World, r: Round, at: math.Vec3) {
+    for i in 0..r.cue_count {
+        let c = r.cues[i]
+        match c.kind {
+            CUE_HIT => {
+                a.perk = 1.27
+                a.sad = 0.0
+                if c.bird >= GOLDEN || r.combo % 5 == 0 { a.jump = 0.52; a.glad = 1.3 }
+            }
+            CUE_MISS => { a.miss = 0.86 }
+            CUE_STEP => { a.jump = 0.52; w.sound(YIP, at, 0.42, 1.0 + 0.05 * c.value.to_f32()) }
+            CUE_BROKE => { a.sad = 1.8; w.sound(WHINE, at, 0.46, 1.0) }
+            CUE_DARE => { a.glad = 1.6; a.jump = 0.52; w.sound(YIP, at, 0.5, 1.25) }
+            CUE_LEGEND => { a.fear = 1.0; w.sound(WHINE, at, 0.5, 1.22) }
+            CUE_CAUGHT | CUE_WON => { a.dance = 2.4; a.fear = 0.0; w.sound(YIP, at, 0.55, 1.12) }
+            CUE_LAUNCH => { a.jump = std.f32.max(a.jump, 0.16) }
+            _ => {}
+        }
+    }
+}
+
+fn Spotter.draw(mut a: Spotter, mut w: bxr.World, r: Round, p: Profile, t: f32, dt: f32, board: Board, width: f32, vr: bool, hands: [bxr.interact.Actor; 2]) {
+    let menu = r.phase == PAUSED || r.phase == FINISHED
+    let preview = board.page == WARDROBE && menu
     let fit = unit((width - 0.22) / 0.30)
     let size = if preview { 0.525f32 } else { 0.77 + 0.23 * fit }
     if preview { a.pose_time += dt } else { a.pose_time = 0.0 }
-    if r.fired == 0 { a.perk = 0.0; a.miss = 0.0 }
-    if r.bag > a.bag { a.perk = 1.27 }
-    else if r.fired > a.fired && r.marker < 0.0 { a.miss = 0.86 }
+    if r.phase == READY { a.perk = 0.0; a.miss = 0.0; a.sad = 0.0; a.fear = 0.0; a.dance = 0.0 }
+    let side = if p.lefty { -1.0f32 } else { 1.0f32 }
+    let home = v(-std.f32.min(1.10, width * 2.26) * side, 0.51, -2.815)
+    let near = v(board.offset - 0.66 * side, 0.51, -0.98)
+    // Between hunts it comes over to sit with you, and leaps back to work.
+    a.rest = if vr && menu { a.rest + dt } else { 0.0 }
+    let to: f32 = if a.rest > 0.7 { 1.0 } else { 0.0 }
+    let was = a.trip
+    a.trip += std.f32.clamp(to - a.trip, -dt * 1.5, dt * 1.5)
+    if was == 0.0 && a.trip > 0.0 { w.sound(YIP, home, 0.4, 1.05) }
+    let travelling = a.trip > 0.0 && a.trip < 1.0
+    a.feel(mut w, r, home)
     a.fired = r.fired
     a.bag = r.bag
     a.perk = std.f32.max(0.0, a.perk - dt)
     a.miss = std.f32.max(0.0, a.miss - dt)
-    let side = if p.lefty { -1.0f32 } else { 1.0f32 }
-    let root = if preview { v(board.offset, 1.422, BOARD_Z + 0.235) } else { v(-std.f32.min(1.10, width * 2.26) * side, 0.51, -2.815) }
+    a.jump = std.f32.max(0.0, a.jump - dt)
+    a.glad = std.f32.max(0.0, a.glad - dt)
+    a.sad = std.f32.max(0.0, a.sad - dt)
+    a.dance = std.f32.max(0.0, a.dance - dt)
+    // Hides until the legend has shown itself, then peers over the box.
+    let scare: f32 = if r.boss > 0 && r.drama < 3.2 { 1.0 } else if r.boss > 0 { 0.35 } else { 0.0 }
+    a.fear = smooth_to(a.fear, if p.steady { scare * 0.5 } else { scare }, 9.0, dt)
+    if a.dance > 0.0 && a.jump <= 0.0 { a.jump = 0.46 }
+
+    let hop: f32 = 0.0
+    if a.jump > 0.0 && !p.steady { hop = 0.17 * std.f32.sin(unit(a.jump / 0.52) * std.f32.PI) }
+    let k = ease(a.trip)
+    let root = if preview { v(board.offset, 1.422, BOARD_Z + 0.235) }
+        else { home.lerp(near, k).add(v(0.0, hop + (if travelling { 0.75 * std.f32.sin(k * std.f32.PI) } else { 0.0 }), 0.0)) }
     w.set_shown(a.perch, !preview)
-    if !preview { w.set_pos(a.perch, v(root.x, 0.0, root.z)) }
+    w.set_shown(a.crate, vr && r.phase != LODGE)
+    w.set_pos(a.perch, v(home.x, 0.0, home.z))
+    w.set_pos(a.crate, v(near.x, 0.0, near.z))
+    w.set_rot(a.crate, ry(0.3 * side))
     let head = 0.57f32
     let up = -0.21f32
-    if a.perk <= 0.0 && !p.steady {
+    let tilt = 0.0f32
+    let seen = false
+    if a.perk <= 0.0 && !p.steady && a.dance <= 0.0 {
         for i in 0..SLOTS {
             let b = r.birds[i]
-            if b.state == FLYING {
+            if b.state == FLYING && b.kind != DECOY {
                 head = std.f32.clamp(1.7 - 0.42 * side * b.pos.x / (root.z - b.pos.z), 0.8, 2.18)
                 up = -std.f32.clamp((b.pos.y - 1.0) * 0.085, -0.11, 0.41)
+                seen = true
                 break
             }
         }
+        // It hears the next bird before you see it.
+        if !seen && r.phase == PLAY && r.card.rule != LESSON && r.spawn < 0.75 && (r.card.flock == 0 || r.launched < r.card.flock) && r.boss == 0 {
+            let b = launch(r, width)
+            head = std.f32.clamp(1.7 - 0.42 * side * b.pos.x / (root.z - b.pos.z), 0.8, 2.18)
+            up = 0.10
+            seen = true
+        }
+        // An empty gun gets a pointed look back at whoever is holding it.
+        if (r.open && r.fed == 0) || (r.ammo == 0 && r.reload > 0.0) {
+            head = 0.36
+            up = -0.24
+            tilt = 0.34
+        }
     }
-    let k = std.f32.min(1.0, 8.4 * dt)
-    a.turn += k * (head - a.turn)
-    a.look += k * (up - a.look)
-    let wags = if p.steady { 0.0 } else { std.f32.min(1.0, a.perk * 2.0) }
-    let joy = wags * std.f32.sin(a.perk * 13.0)
+    if a.sad > 0.0 { up = 0.42; head = 0.75; tilt = 0.12 }
+    // A hand in the fur.
+    let skull_at = root.add(v(0.0, 0.57 * size, 0.06))
+    a.pet = std.f32.max(0.0, a.pet - dt)
+    if vr && a.trip >= 1.0 {
+        for i in 0..2u64 {
+            if !hands[i].active { continue }
+            let reach = hands[i].grip.pos.sub(skull_at)
+            if reach.length() < 0.24 {
+                if a.pet <= 0.0 { a.purr = 0.0 }
+                a.pet = 0.45
+                a.purr -= dt
+                if a.purr <= 0.0 { a.purr = 1.55; w.sound(PURR, skull_at, 0.55, 1.0) }
+                w.haptic(i.to_u32(), 0.10 + 0.05 * std.f32.sin(t * 40.0), 18.0)
+                tilt = std.f32.clamp(reach.x * 2.2, -0.42, 0.42)
+                up = -0.30
+            }
+        }
+    }
+    if a.trip > 0.5 && a.pet <= 0.0 { head = 0.10; up = -0.30; tilt = 0.09 * std.f32.sin(t * 0.9) }
+    let rate = std.f32.min(1.0, 8.4 * dt)
+    a.turn += rate * (head - a.turn)
+    a.look += rate * (up - a.look)
+    a.tilt += rate * (tilt - a.tilt)
+    let wags = if p.steady { 0.0 } else { std.f32.min(1.0, std.f32.max(a.perk, std.f32.max(a.glad, std.f32.max(a.dance, a.pet * 2.0))) * 2.0) }
+    let joy = wags * std.f32.sin((a.perk + a.glad + a.dance) * 13.0 + (if a.pet > 0.0 { t * 11.0 } else { 0.0 }))
     let excited = if p.steady { 0.0 } else { a.miss * std.f32.sin(a.miss * 4.0) }
     let breath = 0.007 * std.f32.sin(t * 3.4) + joy * 0.011
-    let collar = ry(1.04 * side)
-    let neck = angles(a.turn * side, a.look + joy * 0.11, (0.05 + excited * 0.68) * side)
+    let spin = if a.dance > 0.0 && !p.steady { ease((2.4 - a.dance) / 0.9) * std.f32.TAU } else { 0.0 }
+    let collar = ry((1.04 - 0.55 * k) * side + spin)
+    let neck = angles(a.turn * side + spin, a.look + joy * 0.11, (0.05 + excited * 0.68 + a.tilt) * side)
     if preview {
         let turn = if p.steady { 0.23f32 } else { 0.49 * std.f32.sin(a.pose_time * 1.55) }
         collar = ry(0.76 * side + turn * 0.54)
         neck = angles(turn, 0.04, -0.05)
     }
-    let skull = root.add(collar.mul_vec3(v(0.0, 0.53 + breath, 0.062).scale(size)))
-    a.torso.place(mut w, root, collar, size, 0.0)
+    // Stretch in the air, squash on landing and behind the box.
+    let low = 1.0 - 0.52 * a.fear - 0.10 * unit(a.sad)
+    let air = 1.0 + 0.34 * hop
+    let body = v(size * (1.0 + 0.16 * a.fear), size * low * air, size * (1.0 + 0.10 * a.fear))
+    let shiver = if a.fear > 0.5 { 0.004 * std.f32.sin(t * 61.0) } else { 0.0 }
+    let floor = root.add(v(shiver, 0.0, 0.0))
+    let skull = floor.add(collar.mul_vec3(v(0.0, (0.53 + breath) * low * air, 0.062).scale(size)))
+    a.torso.squash(mut w, floor, collar, body, 0.0)
     a.face.place(mut w, skull, neck, size, 0.0)
     let style = if preview { board.look } else { p.wearing() }
     if style > 0 {
@@ -178,8 +282,11 @@ fn Spotter.draw(mut a: Spotter, mut w: bxr.World, r: Round, p: Profile, t: f32, 
     } else { a.gear.hide(mut w) }
     let eyes = skull.add(neck.mul_vec3(v(0.0, 0.044 * size, 0.0)))
     let blink = if std.f32.rem_euclid(t, 3.87) > 3.72 { 0.15f32 } else { 1.0f32 }
+    if a.pet > 0.0 { blink = 0.12 }
+    else if a.sad > 0.0 { blink = 0.55 }
+    else if a.fear > 0.5 { blink = 1.28 }
     set(mut w, a.eyes, eyes, neck, v(size, blink * size, size))
     let wag = joy * 0.45 + std.f32.sin(t * 2.7) * 0.16
-    let tail = angles(1.09 * side, wag + 0.18, 0.0)
-    a.brush.place(mut w, root.add(v(-0.10*side, 0.055, -0.065).scale(size)), tail, size, 0.0)
+    let tail = angles((1.09 - 0.55 * k) * side + spin, wag + 0.18 - 0.5 * unit(a.sad), 0.0)
+    a.brush.place(mut w, floor.add(ry(spin).mul_vec3(v(-0.10*side, 0.055, -0.065)).scale(size)), tail, size, 0.0)
 }

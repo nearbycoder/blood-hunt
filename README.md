@@ -17,7 +17,8 @@ The entire game runs on a static website. Open the [game](https://nearbycoder.gi
 | Shoot | Point and click, or arrow keys and Space | Tap a duck | Point and pull either trigger, or pinch |
 | Automatic fire | Hold the button | Hold and drag | Hold the trigger |
 | Focus | Hold Shift or right-click | Tap Focus | Hold either grip or point at Focus and pinch |
-| Reload | R | Tap the shells | A or X, or point at Shots and pinch |
+| Reload | R | Tap the shells | Load by hand, or press A or X twice, or point at Shots and pinch |
+| Steady the gun | | | Hold the barrels with your free hand |
 | Pause | Escape or P | Pause button | B, Y or point at Pause |
 | Move along the dock | A and D | Left and right buttons | Left thumbstick |
 | Recenter | Turn dock movement off | Turn dock movement off | Click either thumbstick |
@@ -28,7 +29,29 @@ The entire game runs on a static website. Open the [game](https://nearbycoder.gi
 - Each hunting ground has six levels. Clear one to open the next. In **Endless flight**, five escapes end the run.
 - Reach the target to earn a star. Earn two more for at least 75% accuracy and a streak of five. A miss or an escape breaks the streak. Each three consecutive catches raise the multiplier for the next shot, up to 5×.
 - A golden duck pays 12 extra coins. It counts twice in a gold rush. Only crowned ducks advance the goal during a crown hunt. They take two standard hits or one heavy hit.
-- Earn coins on completed runs, even if you miss the target. Unlock twelve weapons and buy three ranks each of capacity, quick load, spread and rapid fire for each weapon. Empty guns reload automatically. Focus slows the birds and recharges over time and on catches.
+- Earn coins on completed runs, even if you miss the target. Unlock twelve weapons and buy three ranks each of capacity, quick load, spread and rapid fire for each weapon. Empty guns reload automatically outside VR. Press shoot again while the bar is bright to finish early and regain Focus. Focus slows the birds and recharges over time and on catches.
+
+### Load by hand in VR
+
+**First steps** on the welcome sign teaches everything below. It waits for you at each step and nothing is timed. It works with a mouse or touch too.
+
+An empty gun opens in your hand. Reach for the shell table with your free hand, squeeze to grab shells and bring them to the gun. The twelve weapons load in eight ways:
+
+| Weapons | How to load |
+| --- | --- |
+| Break actions | Drop the shells in the breech, then flick the gun shut |
+| Pump and lever guns | Feed shells underneath one at a time, then rack the pump or flick the lever |
+| Automatics | Push a magazine in from below and pull the bolt |
+| Riptide | Grip the pump and stroke it |
+| Sunstrike | Point it at the sky |
+| Cyclone | Shake it |
+| Blood Moon | Dip it toward the lake |
+
+A full, quick load returns some Focus. Slow loads cost nothing. Pull the trigger twice on an empty gun, or press A or X twice, and it loads on its own. Grab the table's front handle to put it where you can reach. The game remembers the spot. To always load automatically, turn off **Load by hand** in settings or put one controller down.
+
+### Dares and weather
+
+Most hunts carry a fox's dare, such as hitting two birds with one shot or winning without Focus. Meet it for bonus coins. Missing it costs nothing. More than half of the hunts also change the conditions: gusts, fog, low flyers, birds in a V, whole coveys or wary birds that dodge a near miss. The level card says which.
 
 ### Campaign
 
@@ -42,7 +65,7 @@ Riptide restores double Focus on catches. Sunstrike awards 50% more points for p
 
 ### Legendary birds
 
-Meet the goal on level 36, 72 or 108 and finish the flock to summon a bonus bird. Your gun and Focus refill before it appears. Keep firing until its armor runs out. You keep your clear and the stars you earned even if the bird escapes.
+Meet the goal on level 36, 72 or 108 and finish the flock to summon a bonus bird. Your gun and Focus refill before it appears. Cinderwing throws embers and dives at the dock, the Sun King hides behind circling suns and the Moon Reaver splits into reflections. Keep firing until its armor runs out. You keep your clear and the stars you earned even if the bird escapes.
 
 | Bird | Route | Armor | Extra coins |
 | --- | --- | --- | --- |
@@ -54,7 +77,7 @@ Choose a bird in the [field guide](https://nearbycoder.github.io/blood-hunt/#leg
 
 ### Your fox
 
-Your spotter watches the flock and wags its tail after a catch. Earn nine stars for a ranger cap. Completing the three acts unlocks pilot goggles, an outlaw hat and a ruby crown, in that order. Collect all 324 stars for the star crown. The fox wears your newest reward automatically. Choose **Hunt log → Fox gear** to preview all six looks or pin a favourite. In VR, choose **Fox gear** on the main or pause panel.
+Your spotter points at the next launch, hops after a catch, droops when a streak ends and hides from legends. In VR you can scratch its ears between hunts. Earn nine stars for a ranger cap. Completing the three acts unlocks pilot goggles, an outlaw hat and a ruby crown, in that order. Collect all 324 stars for the star crown. The fox wears your newest reward automatically. Choose **Hunt log → Fox gear** to preview all six looks or pin a favourite. In VR, choose **Fox gear** on the main or pause panel.
 
 ### Play without Wi-Fi
 
@@ -107,9 +130,9 @@ npm run test:web
 | Area | Files |
 | --- | --- |
 | Level goals, flight rules, weapons, upgrades | [Catalog](game/catalog.blood), [profile](game/profile.blood) |
-| Simulation, scoring, focus, reloads | [Round](game/round.blood), [flight paths](game/flights.blood), [legendary encounters](game/legends.blood) |
-| 3D world and procedural models | [Scene](game/scene.blood), [marsh](game/marsh.blood), [birds](game/birds.blood), [weapons](game/arms.blood), [relics](game/relics.blood), [fox](game/spotter.blood), [accessories](game/finery.blood) |
-| Headset interactions and menus | [Game](game/game.blood), [board](game/board.blood) |
+| Simulation, scoring, focus, reloads | [Round](game/round.blood), [gun handling](game/handling.blood), [dares and weather](game/dares.blood), [First steps](game/lesson.blood), [flight paths](game/flights.blood), [legendary encounters](game/legends.blood) |
+| 3D world and procedural models | [Scene](game/scene.blood), [marsh](game/marsh.blood), [birds](game/birds.blood), [weapons](game/arms.blood), [recoil and moving parts](game/kit.blood), [feathers and scores](game/effects.blood), [relics](game/relics.blood), [fox](game/spotter.blood), [accessories](game/finery.blood) |
+| Headset interactions and menus | [Game](game/game.blood), [hands and shell table](game/hands.blood), [board](game/board.blood) |
 | WebAssembly boundary and saved data | [Exports](game/exports.blood), [bridge](game/bridge.blood), [browser wrapper](docs/js/game.js) |
 | Website, accessible menus and input | [HTML](docs/index.html), [site](docs/js/main.js), [views](docs/js/view.js), [runtime](docs/js/runtime.js) |
 | Offline play and release inventory | [Controls](docs/js/offline.js), [worker](docs/worker.js), [build tool](tools/offline.mjs) |

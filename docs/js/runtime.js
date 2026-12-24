@@ -133,7 +133,7 @@ export class Runtime {
         await this.zone(ground);
         if (!this.h.action('practice', ground * this.h.guns.length + gun)) throw new Error('Practice is unavailable during a hunt.');
       } else {
-        await this.zone(Math.floor((stage === ENDLESS ? this.h.next : stage) / 6));
+        await this.zone(Math.floor((stage >= ENDLESS ? this.h.next : stage) / 6));
         if (!this.h.action('start', stage)) throw new Error('Finish the previous level first.');
       }
       this.controls.x = this.controls.y = 0;

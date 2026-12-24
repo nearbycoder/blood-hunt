@@ -1,0 +1,412 @@
+/// Two gloved hands. One holds the gun. The other fetches shells from a table
+/// you can put where you like, steadies the barrels and scratches a fox.
+namespace hunt
+
+const OPEN: u64 = 0
+const FIST: u64 = 1
+const FINGER: u64 = 2
+const TRAY_BACK: f32 = -0.47
+const TRAY_UP: f32 = 1.00
+const NUDGE: f32 = 0.03
+
+struct Reach {
+    mitts: Vec<bxr.MeshId>
+    goods: Vec<bxr.MeshId>
+    gloves: [bxr.Entity; 2]
+    tray: bxr.Entity
+    stock: bxr.Entity
+    carried: bxr.Entity
+    marker: bxr.Entity
+    carry: bool = false
+    drag: bool = false
+    brace: bool = false
+    /// Set while the free hand is doing something at the gun or the table.
+    busy: bool = false
+    /// This squeeze began as a grab, so it can't turn into Focus.
+    claimed: bool = false
+    near: u32 = 0
+    grabbed: math.Vec3 = math.Vec3.ZERO
+    from: math.Vec3 = math.Vec3.ZERO
+    /// The free hand as seen by the gun when it took hold.
+    hold: math.Vec3 = math.Vec3.ZERO
+    stroke: f32 = 0.0
+    wait: f32 = 0.0
+    full_for: f32 = 0.0
+    dry: u32 = 0
+    /// Seconds since both hands were last seen together.
+    apart: f32 = 9.0
+    rise: f32 = 0.0
+    beat: f32 = 0.0
+}
+
+/// Wrist to knuckles along -Z, thumb up +Y. The palm faces the other hand.
+priv fn mitt(t: Tools, side: f32, pose: u64) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    let leather = 0x6e3f28u32
+    let light = 0x8a5233u32
+    let s = side
+    piece(mut m, t.soft, leather, v(0.0, 0.0, 0.0), v(0.036, 0.088, 0.092), math.Quat.IDENTITY)
+    piece(mut m, t.ball, leather, v(-0.007 * s, 0.026, 0.022), v(0.020, 0.028, 0.036), rx(0.5))
+    // A darker pad over the knuckles and three stitched lines on the back.
+    piece(mut m, t.soft, 0x4a281b, v(0.013 * s, 0.0, -0.022), v(0.018, 0.080, 0.034), math.Quat.IDENTITY)
+    for i in 0..3u64 { piece(mut m, t.cube, 0xc08a52, v(0.0186 * s, (i.to_f32() - 1.0) * 0.021, 0.016), v(0.002, 0.002, 0.036)) }
+    piece(mut m, t.rod, 0x473426, v(0.0, 0.0, 0.060), v(0.036, 0.040, 0.041), rx(1.5708))
+    piece(mut m, t.rod, 0xbd7b44, v(0.0, 0.0, 0.044), v(0.037, 0.006, 0.042), rx(1.5708))
+    piece(mut m, t.rod, BRASS, v(0.036 * s, 0.0, 0.062), v(0.007, 0.005, 0.007), rz(1.5708), METAL)
+    piece(mut m, t.rod, 0x5d6339, v(0.0, 0.0, 0.118), v(0.043, 0.088, 0.049), rx(1.5708), GRAIN)
+    piece(mut m, t.ball, 0x3c4126, v(0.0, 0.0, 0.158), v(0.043, 0.049, 0.030), math.Quat.IDENTITY, GRAIN)
+    piece(mut m, t.rod, 0x474c2c, v(0.0, 0.0, 0.080), v(0.047, 0.016, 0.053), rx(1.5708), GRAIN)
+    for k in 0..4u64 {
+        let y = 0.033 - 0.0215 * k.to_f32()
+        let curl = if pose == OPEN { 0.24 + 0.07 * k.to_f32() } else if pose == FINGER && k == 0 { 0.06 } else { 1.12 }
+        let reach = if k == 1 || k == 2 { 1.0 } else if k == 0 { 0.94 } else { 0.80f32 }
+        let at = v(0.002 * s, y, -0.042)
+        let a = curl * 0.72
+        for j in 0..3u64 {
+            let long = (0.038 - 0.008 * j.to_f32()) * reach
+            let next = at.add(v(-s * std.f32.sin(a), 0.0, -std.f32.cos(a)).scale(long))
+            let thick = 0.0112 - 0.0008 * j.to_f32()
+            rod(mut m, t, if j == 1 { light } else { leather }, at, next, thick)
+            piece(mut m, t.bead, if j == 2 { light } else { leather }, next, math.Vec3.splat(thick * 1.04))
+            at = next
+            a += curl * (if j == 0 { 1.10 } else { 0.72 })
+        }
+    }
+    // Thumb.
+    let base = v(-0.010 * s, 0.040, 0.008)
+    let mid = if pose == OPEN { v(-0.016 * s, 0.072, -0.018) } else { v(-0.030 * s, 0.056, -0.022) }
+    let tip = if pose == OPEN { v(-0.022 * s, 0.088, -0.044) } else { v(-0.048 * s, 0.046, -0.046) }
+    rod(mut m, t, leather, base, mid, 0.0132)
+    piece(mut m, t.bead, light, mid, math.Vec3.splat(0.0136))
+    rod(mut m, t, light, mid, tip, 0.0118)
+    piece(mut m, t.bead, light, tip, math.Vec3.splat(0.0122))
+    m
+}
+
+priv fn tray_mesh(t: Tools) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    piece(mut m, t.soft, 0x7d4a2c, v(0.0, -0.016, 0.0), v(0.36, 0.022, 0.23), math.Quat.IDENTITY, GRAIN)
+    piece(mut m, t.cube, 0x27443b, v(0.0, -0.003, 0.0), v(0.325, 0.004, 0.195))
+    for i in 0..2u64 {
+        let s = if i == 0 { -1.0f32 } else { 1.0f32 }
+        piece(mut m, t.soft, 0x5c331f, v(0.174 * s, 0.004, 0.0), v(0.016, 0.036, 0.232), math.Quat.IDENTITY, GRAIN)
+        piece(mut m, t.soft, 0x5c331f, v(0.0, 0.004, 0.110 * s), v(0.36, 0.036, 0.016), math.Quat.IDENTITY, GRAIN)
+        piece(mut m, t.bead, BRASS, v(0.166 * s, 0.022, 0.102), math.Vec3.splat(0.008), math.Quat.IDENTITY, METAL)
+        // Handle posts on the near edge.
+        piece(mut m, t.rod, BRASS, v(0.050 * s, -0.012, 0.133), v(0.006, 0.040, 0.006), rx(1.5708), METAL)
+    }
+    piece(mut m, t.rod, 0xffc75c, v(0.0, -0.012, 0.152), v(0.0095, 0.116, 0.0095), rz(1.5708), METAL)
+    piece(mut m, t.rod, OIL, v(0.0, -0.05, -0.05), v(0.026, 0.05, 0.026), math.Quat.IDENTITY, METAL)
+    piece(mut m, t.rod, BRASS, v(0.0, -0.66, -0.05), v(0.013, 1.22, 0.013), math.Quat.IDENTITY, METAL)
+    m
+}
+
+fn make_reach(mut w: bxr.World, t: Tools, ink: bxr.MaterialId, kit: Arsenal) -> Reach {
+    let mitts: Vec<bxr.MeshId> = []
+    for k in 0..6u64 { mitts.push(w.mesh(mitt(t, if k < 3 { -1.0 } else { 1.0 }, k % 3))) }
+    let goods: Vec<bxr.MeshId> = []
+    for k in 0..4u64 {
+        let m = bxr.geo.Mesh.new()
+        if k < 2 {
+            for i in 0..21u64 {
+                let x = ((i % 7).to_f32() - 3.0) * 0.040 + 0.004 * rand(5, i.to_u32(), 1)
+                let z = ((i / 7).to_f32() - 1.0) * 0.052
+                shell(mut m, t, v(x, 0.034, z), k == 1)
+            }
+        } else {
+            for i in 0..3u64 {
+                let raw = bxr.geo.Mesh.new()
+                if k == 3 && i == 2 { continue }
+                magazine(mut raw, t, if k == 3 { 6 } else { 4 })
+                let x = if k == 3 { (i.to_f32() - 0.5) * 0.165 } else { (i.to_f32() - 1.0) * 0.095 }
+                // Magazines lie on their sides. Drums stand on their rims.
+                let small: f32 = if k == 3 { 0.70 } else { 1.0 }
+                let at = if k == 3 { v(x, 0.165, 0.119) } else { v(x - 0.145, 0.028, 0.17) }
+                let lie = if k == 3 { math.Quat.IDENTITY } else { rz(1.5708) }
+                m.append(raw, math.Transform.from_scale_rotation_translation(math.Vec3.splat(small), lie, at))
+            }
+        }
+        goods.push(w.mesh(m))
+    }
+    let tray_id = w.mesh(tray_mesh(t))
+    let hoop = w.mesh(bxr.geo.ring(0.84, 1.0, 36))
+    let glow = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, color: bxr.ui.light(0xffc64a, 1.0) })
+    let left = w.spawn(mitts[0], ink, math.Vec3.ZERO)
+    let right = w.spawn(mitts[3], ink, math.Vec3.ZERO)
+    Reach {
+        mitts, goods
+        gloves: [left, right]
+        tray: w.spawn(tray_id, ink, math.Vec3.ZERO)
+        stock: w.spawn(goods[0], ink, math.Vec3.ZERO)
+        carried: w.spawn(kit.loads[0], ink, math.Vec3.ZERO)
+        marker: w.spawn(hoop, glow, math.Vec3.ZERO)
+    }
+}
+
+fn tray_at(p: Profile, hand: u32, offset: f32) -> math.Vec3 {
+    let side = if hand == 1 { 1.0f32 } else { -1.0f32 }
+    v(offset - side * (0.30 - NUDGE * p.table[0].to_f32()), TRAY_UP + NUDGE * p.table[1].to_f32(), TRAY_BACK + NUDGE * p.table[2].to_f32())
+}
+
+fn breech_of(kit: Arsenal, id: u32) -> math.Vec3 {
+    kit.pose.point(match action_of(id) { CLIP => v(0.0, -0.10, -0.17), TUBE | LEVER => v(0.0, -0.06, -0.12), _ => v(0.0, 0.01, -0.10) }.scale(kit.scale))
+}
+
+fn fore_of(kit: Arsenal, id: u32) -> math.Vec3 {
+    kit.pose.point(v(0.0, -0.055, if id == 2 { -0.24 } else { -0.32 }).scale(kit.scale))
+}
+
+/// Works out what the free hand is doing. Runs before the trigger is read, so
+/// a hand at the table can never fire or change which hand shoots.
+fn handwork(mut g: Game, mut w: bxr.World, hands: [bxr.interact.Actor; 2], dt: f32) {
+    let off = 1 - g.hand
+    let a = hands[off.to_u64()]
+    let h = hands[g.hand.to_u64()]
+    let both = a.active && h.active
+    g.reach.apart = if both { 0.0 } else { g.reach.apart + dt }
+    // Hands hide each other for a moment while loading. That isn't letting go.
+    g.run.manual = !g.p.quickload && g.reach.apart < 1.4
+    g.reach.busy = false
+    g.reach.near = 0
+    g.reach.beat += dt
+    if g.run.phase != PLAY && g.run.phase != READY || !g.run.manual {
+        g.reach.carry = false
+        g.reach.brace = false
+        g.reach.drag = false
+        g.reach.claimed = false
+        g.run.braced = false
+        g.run.handful = false
+        return
+    }
+    if !both { return }
+    let id = g.run.weapon
+    let class = action_of(id)
+    let kit = g.scene.kit.pose
+    let point = a.pinch
+    let held = a.grab.held || a.select.held
+    let down = a.grab.down || a.select.down
+    let tray = tray_at(g.p, g.hand, g.offset)
+    let handle = tray.add(v(0.0, -0.012, 0.152))
+    let over = point.sub(tray)
+    let at_handle = point.sub(handle).length() < 0.075
+    let at_tray = !gathers(class) && over.x.abs() < 0.23 && over.y > -0.10 && over.y < 0.20 && over.z.abs() < 0.17
+    let breech = breech_of(g.scene.kit, id)
+    let fore = fore_of(g.scene.kit, id)
+    let at_fore = point.sub(fore).length() < 0.15
+    g.reach.wait = std.f32.max(0.0, g.reach.wait - dt)
+
+    if g.reach.drag {
+        if held {
+            let side = if g.hand == 1 { 1.0f32 } else { -1.0f32 }
+            let d = point.sub(g.reach.from)
+            let to = [d.x * side, d.y, d.z]
+            let was = [g.reach.grabbed.x, g.reach.grabbed.y, g.reach.grabbed.z]
+            for i in 0..3u64 {
+                let n = std.f32.round(std.f32.clamp(was[i] + to[i] / NUDGE, -7.0, 7.0)).to_i32()
+                if n != g.p.table[i] { g.p.table[i] = n; w.haptic(off, 0.2, 10.0) }
+            }
+        } else {
+            g.reach.drag = false
+            g.p.revision += 1
+            w.sound_near(LATCH, 0.4, 1.1)
+        }
+    } else if g.reach.carry {
+        let close = point.sub(breech).length()
+        if !g.run.open { g.reach.carry = false }
+        else if (close < 0.15 && g.reach.wait <= 0.0) || (!held && close < 0.22) {
+            let _ = g.run.feed(mut w, off)
+            w.haptic(g.hand, 0.35, 20.0)
+            g.reach.wait = 0.15
+            if g.run.ammo >= g.run.gun.capacity || !held { g.reach.carry = false }
+        } else if !held {
+            g.reach.carry = false
+            w.sound_near(FUMBLE, 0.22, 1.2)
+        }
+    } else if g.reach.brace {
+        if !held { g.reach.brace = false }
+        else {
+            // The free hand steers half of the barrel's direction.
+            let dir = point.sub(g.aim.pos)
+            let was = g.aim.rot.mul_vec3(g.reach.hold)
+            let q = math.Quat.from_rotation_arc(was, dir.normalize_or_zero())
+            let bend = 2.0 * std.f32.acos(std.f32.clamp(q.w.abs(), 0.0, 1.0))
+            if bend > 0.95 || dir.length() < 0.06 { g.reach.brace = false; w.haptic(off, 0.4, 25.0) }
+            else { g.aim.rot = math.Quat.IDENTITY.slerp(q, 0.5).mul(g.aim.rot) }
+            // Work the pump. It racks a loaded tube and builds pressure.
+            let along = dir.dot(g.aim.forward())
+            let moved = along - g.reach.stroke
+            if g.run.open && class == TIDE && moved.abs() < 0.2 { g.run.gather(mut w, moved.abs() * 1.35, off); g.reach.stroke = along }
+            else if g.run.open && g.run.fed > 0 && moved < -0.045 { g.run.shut(mut w, g.hand) }
+            else if moved > 0.0 || class == TIDE { g.reach.stroke = along }
+        }
+    } else if down {
+        if at_handle && !(at_tray && g.run.open) {
+            g.reach.drag = true
+            g.reach.from = point
+            g.reach.grabbed = v(g.p.table[0].to_f32(), g.p.table[1].to_f32(), g.p.table[2].to_f32())
+            w.sound_near(LATCH, 0.4, 0.9)
+            w.haptic(off, 0.5, 25.0)
+        } else if at_tray && !(at_fore && !g.run.open) {
+            if g.run.phase == PLAY && g.run.ammo < g.run.gun.capacity {
+                if !g.run.open { g.run.reload = 0.0; g.run.unload(mut w) }
+                g.reach.carry = g.run.open
+                g.reach.wait = 0.0
+                w.sound_near(SHELL_IN, 0.34, 1.35)
+                w.haptic(off, 0.45, 22.0)
+            }
+        } else if at_fore {
+            g.reach.brace = true
+            let dir = point.sub(g.aim.pos)
+            g.reach.hold = g.aim.rot.conjugate().mul_vec3(dir.normalize_or_zero())
+            g.reach.stroke = dir.dot(g.aim.forward())
+            w.haptic(off, 0.4, 20.0)
+        }
+    }
+    g.reach.near = if at_handle { 2 } else if at_tray { 1 } else if at_fore { 3 } else { 0 }
+    if !held { g.reach.claimed = false }
+    if g.reach.drag || g.reach.carry || g.reach.brace || (down && g.reach.near != 0) { g.reach.claimed = true }
+    g.reach.busy = g.reach.claimed || g.reach.near != 0
+    g.run.braced = g.reach.brace
+    g.run.handful = g.reach.carry
+    if !g.run.open { g.reach.full_for = 0.0; g.reach.dry = 0; return }
+
+    // Relics drink from the world. The gesture is the reload.
+    let facing = g.aim.forward()
+    match class {
+        SOLAR => { if facing.y > 0.66 { g.run.gather(mut w, dt * 1.15, g.hand) } }
+        LUNAR => { if facing.y < -0.50 { g.run.gather(mut w, dt * 1.15, g.hand) } }
+        GALE => {
+            let speed = h.linear_vel.length()
+            if speed > 0.7 { g.run.gather(mut w, dt * 0.62 * std.f32.min(3.2, speed), g.hand) }
+        }
+        _ => {}
+    }
+    if g.run.fed == 0 || gathers(class) { return }
+    // Flick it shut, or wait a moment and it closes on its own.
+    let right = g.aim.rot.mul_vec3(math.Vec3.X)
+    if h.angular_vel.dot(right) > 3.6 { g.run.shut(mut w, g.hand); return }
+    if g.run.ammo >= g.run.gun.capacity {
+        g.reach.full_for += dt
+        if g.reach.full_for > 1.25 { g.run.shut(mut w, g.hand) }
+    }
+}
+
+/// A dry trigger clicks once. The second pull loads the slow way.
+fn dry_fire(mut g: Game, mut w: bxr.World) {
+    g.reach.dry += 1
+    w.sound_near(FUMBLE, 0.4, 0.8)
+    w.haptic(g.hand, 0.25, 15.0)
+    if g.reach.dry >= 2 { g.reach.dry = 0; g.run.reload_now(mut w) }
+}
+
+/// Which way a bare hand faces, from its knuckles.
+priv fn palm_pose(f: bxr.input.Frame, hand: u64, a: bxr.interact.Actor) -> bxr.input.Pose {
+    if a.kind != bxr.abi.HAND_TRACKED_HAND || !f.has_joints(hand) { return bxr.input.Pose { pos: a.grip.pos, rot: a.aim.rot } }
+    let wrist = f.joint_pos(hand, bxr.input.JOINT_WRIST)
+    let middle = f.joint_pos(hand, bxr.input.JOINT_MIDDLE_KNUCKLE)
+    let up = f.joint_pos(hand, bxr.input.JOINT_INDEX_KNUCKLE).sub(f.joint_pos(hand, bxr.input.JOINT_LITTLE_KNUCKLE))
+    let ahead = middle.sub(wrist).normalize_or_zero()
+    let first = math.Quat.from_rotation_arc(v(0.0, 0.0, -1.0), ahead)
+    let thumb = up.sub(ahead.scale(up.dot(ahead))).normalize_or_zero()
+    let second = math.Quat.from_rotation_arc(first.mul_vec3(math.Vec3.Y), thumb)
+    bxr.input.Pose { pos: middle.lerp(wrist, 0.38), rot: second.mul(first) }
+}
+
+priv fn Reach.wear(r: Reach, mut w: bxr.World, hand: u64, shape: u64, pose: bxr.input.Pose) {
+    let e = r.gloves[hand]
+    let id = r.mitts[hand * 3 + shape]
+    if w.mesh_of(e) != id { w.set_mesh(e, id) }
+    w.set_shown(e, true)
+    set(mut w, e, pose.pos, pose.rot, math.Vec3.ONE)
+}
+
+fn draw_reach(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, hands: [bxr.interact.Actor; 2], dt: f32) {
+    let on = g.vr && g.run.phase != LODGE
+    for i in 0..2u64 { w.set_shown(g.reach.gloves[i], false) }
+    w.set_shown(g.reach.carried, false)
+    w.set_shown(g.reach.marker, false)
+    let hunting = g.run.phase == PLAY || g.run.phase == READY || g.run.phase == WRAP
+    let class = action_of(g.run.weapon)
+    let table = on && hunting && g.run.manual && !gathers(class)
+    g.reach.rise = smooth_to(g.reach.rise, if table { 1.0 } else { 0.0 }, 9.0, dt)
+    let out = g.reach.rise > 0.02 && on
+    w.set_shown(g.reach.tray, out)
+    w.set_shown(g.reach.stock, out)
+    let tray = tray_at(g.p, g.hand, g.offset)
+    if out {
+        let at = tray.sub(v(0.0, 0.55 * (1.0 - g.reach.rise), 0.0))
+        let lean = ry(if g.hand == 1 { 0.22 } else { -0.22 })
+        let id = g.reach.goods[load_of(g.run.weapon)]
+        if w.mesh_of(g.reach.stock) != id { w.set_mesh(g.reach.stock, id) }
+        set(mut w, g.reach.tray, at, lean, math.Vec3.ONE)
+        set(mut w, g.reach.stock, at, lean, math.Vec3.ONE)
+        w.set_param(g.reach.tray, if g.reach.drag || g.reach.near == 2 { 0.22 } else { 0.0 })
+        w.set_param(g.reach.stock, if g.reach.near == 1 && !g.reach.carry && g.run.ammo < g.run.gun.capacity { 0.28 } else { 0.0 })
+    }
+    if !on { g.scene.fx.hint.show(mut w, false); return }
+    let holding = g.scene.kit.pose
+    for i in 0..2u64 {
+        let a = hands[i]
+        if !a.active { continue }
+        let side = if i == 1 { 1.0f32 } else { -1.0f32 }
+        let free = palm_pose(f, i, a)
+        if hunting && i == g.hand.to_u64() {
+            // Around the wrist of the stock, with a finger on the trigger.
+            let low = if g.run.weapon >= 8 { v(0.026 * side, -0.066, 0.020) } else { v(0.032 * side, -0.066, 0.046) }
+            g.reach.wear(mut w, i, FINGER, bxr.input.Pose { pos: holding.point(low.scale(g.scene.kit.scale)), rot: holding.rot.mul(angles(0.0, -0.34, -0.10 * side)) })
+            continue
+        }
+        if hunting && g.reach.brace {
+            // Palm up under the wood, thumb along the near side. It rides
+            // with whatever part it is holding.
+            let part = g.scene.kit
+            let grip = v(0.0, -0.088, if g.run.weapon == 2 { -0.24 } else { -0.325 }).scale(part.scale)
+            let slip = w.pos(part.part).sub(part.pose.pos)
+            let at = if class == TUBE || class == TIDE { holding.point(grip).add(slip) } else { holding.point(grip) }
+            g.reach.wear(mut w, i, FIST, bxr.input.Pose { pos: at, rot: holding.rot.mul(ry(0.95 * side)).mul(rz(-1.40 * side)) })
+            continue
+        }
+        let squeezed = a.grab.held || a.select.held
+        g.reach.wear(mut w, i, if g.reach.carry && hunting { FIST } else if !hunting { FINGER } else if squeezed { FIST } else { OPEN }, free)
+        if g.reach.carry && hunting {
+            w.set_shown(g.reach.carried, true)
+            let load = g.scene.kit.loads[load_of(g.run.weapon)]
+            if w.mesh_of(g.reach.carried) != load { w.set_mesh(g.reach.carried, load) }
+            set(mut w, g.reach.carried, free.point(v(-0.042 * side, 0.012, -0.052)), free.rot, math.Vec3.ONE)
+        }
+    }
+    // One ring, always on the next thing to do.
+    let waiting = hunting && g.run.open && g.run.manual && g.run.phase == PLAY
+    let stage = if gathers(class) { 3u32 } else if g.run.fed > 0 && !g.reach.carry { 2 } else if g.reach.carry { 1 } else { 0 }
+    let spot = if stage == 0 { tray.add(v(0.0, 0.10, 0.0)) } else if stage == 1 { breech_of(g.scene.kit, g.run.weapon) } else { holding.point(v(0.0, 0.10, -0.12)) }
+    if waiting && stage < 2 {
+        let s = 0.085 + 0.012 * std.f32.sin(g.reach.beat * 7.0)
+        w.set_shown(g.reach.marker, true)
+        set(mut w, g.reach.marker, spot, bxr.ui.facing(spot, f.head.pos).mul(rx(1.5707963)), v(s, 1.0, s))
+    }
+    let help = waiting && (!g.p.taught || g.run.opened > 2.2 || g.run.id == SCHOOL)
+    g.scene.fx.hint.show(mut w, help)
+    if help {
+        g.scene.fx.hint.set(mut w, load_hint(class, stage))
+        let at = spot.add(v(0.0, 0.145, 0.0))
+        g.scene.fx.hint.place_at(mut w, bxr.input.Pose { pos: at, rot: bxr.ui.facing(at, f.head.pos) }, 0.030 / 0.05)
+    }
+}
+
+/// Gloved support hand for the flat-screen view. In VR both hands are the player's own.
+fn glove(t: Tools) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    piece(mut m, t.rod, 0x5d6339, v(-0.13, -0.20, 0.07), v(0.084, 0.33, 0.084), angles(0.0, -0.49, -0.51), GRAIN)
+    piece(mut m, t.rod, 0x473426, v(-0.064, -0.094, 0.02), v(0.081, 0.084, 0.081), angles(0.0, -0.49, -0.51))
+    piece(mut m, t.soft, 0x5b3724, v(-0.024, -0.053, 0.0), v(0.139, 0.095, 0.145), rz(-0.32))
+    for i in 0..4u64 {
+        let z = (i.to_f32() - 1.5) * 0.033
+        piece(mut m, t.soft, 0x78452d, v(0.046, -0.015, z), v(0.052, 0.070, 0.032), rz(-0.16))
+    }
+    // Two curved thumb pads, a dark flex seam and stitching along the cuff.
+    piece(mut m, t.ball, 0x724024, v(-0.064, -0.027, 0.021), v(0.033, 0.042, 0.077), rx(0.40))
+    piece(mut m, t.ball, 0x9d6138, v(-0.056, 0.008, -0.027), v(0.026, 0.029, 0.055), rx(0.49))
+    piece(mut m, t.ball, 0x47261a, v(-0.064, -0.002, 0.0), v(0.029, 0.034, 0.008), rx(0.49))
+    piece(mut m, t.rod, 0xbd7b44, v(-0.057, -0.078, 0.010), v(0.083, 0.008, 0.083), angles(0.0, -0.49, -0.51))
+    m
+}

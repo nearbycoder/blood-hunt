@@ -21,6 +21,8 @@ const STEADY: u32 = 15
 const TEST_FIRE: u32 = 16
 const SCENERY: u32 = 17
 const STYLE: u32 = 18
+const HANDLOAD: u32 = 19
+const TABLE: u32 = 20
 const VICTORY: u32 = 69
 const DEFEAT: u32 = 70
 const PURCHASE: u32 = 71
@@ -45,8 +47,11 @@ pub struct Game {
     offset: f32 = 0.0
     width: f32 = 0.75
     clock: f32 = 0.0
+    /// Playing with bare hands rather than controllers.
+    bare: bool = false
     scene: Scene
     board: Board
+    reach: Reach
 }
 
 pub fn setup(mut w: bxr.World) -> Game {
@@ -54,7 +59,9 @@ pub fn setup(mut w: bxr.World) -> Game {
     let run = Round { card: stage(0), gun: p.gun(0) }
     let scene = make_scene(mut w)
     let board = make_board(mut w)
-    Game { p, run, tracker: bxr.input.Tracker.new(), scene, board }
+    let ink = w.material_of(scene.kit.gun)
+    let reach = make_reach(mut w, tools(), ink, scene.kit)
+    Game { p, run, tracker: bxr.input.Tracker.new(), scene, board, reach }
 }
 
 fn Game.can_practice(g: Game) -> bool {
@@ -87,9 +94,14 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
             w.sound_near(SWISH, 0.36, 1.10)
         }
         BEGIN => {
-            if value > STAGES || (value != STAGES && value > g.p.completed()) { return false }
+            if value != SCHOOL && (value > STAGES || (value != STAGES && value > g.p.completed())) { return false }
             g.seed = (g.seed + 239) % 999983
-            g.run = start(g.p, value, g.seed, std.num.min(GROUNDS - 1, g.p.completed() / 6))
+            g.run = start(g.p, value, g.seed, if value == SCHOOL { 0 } else { std.num.min(GROUNDS - 1, g.p.completed() / 6) })
+            if value == SCHOOL {
+                g.run.weapon = 0
+                g.run.gun = g.p.gun(0)
+                g.run.ammo = g.run.gun.capacity
+            }
             g.hand = if g.p.lefty { 0 } else { 1 }
             g.board.reset()
             w.sound_near(SWISH, 0.40, 0.85)
@@ -111,7 +123,7 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
             g.board.reset()
             if g.vr { w.exit() }
         }
-        RELOAD => { g.run.reload_now(mut w) }
+        RELOAD => { if g.run.reload > 0.0 { let _ = g.run.time_it(mut w, g.hand) } else { g.run.reload_now(mut w) } }
         EQUIP | UPGRADE => {
             if phase != LODGE && phase != FINISHED && phase != PAUSED { return false }
             let bought = action == UPGRADE || !g.p.owns(value)
@@ -137,6 +149,16 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
             g.p.revision += 1
         }
         CENTER => { g.recenter = true }
+        HANDLOAD => {
+            g.p.quickload = value != 1
+            g.p.revision += 1
+        }
+        TABLE => {
+            // The shell table's height, in steps of three centimetres.
+            if value > 14 { return false }
+            g.p.table[1] = value.to_i32() - 7
+            g.p.revision += 1
+        }
         SKIP => { if phase == READY { g.run.ready = 0.0 } }
         _ => { return false }
     }
@@ -181,11 +203,14 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     let focus = (f.desktop.buttons & 2) != 0
     let buttons: u32 = 0
     let tap = false
+    let hands = [bxr.interact.Actor.new(0), bxr.interact.Actor.new(1)]
+    g.run.cue_count = 0
     if g.vr {
         g.tracker.update(f)
-        let hands = bxr.interact.actors(g.tracker, f)
+        hands = bxr.interact.actors(g.tracker, f)
         let other = 1u32 - g.hand
-        if hands[other.to_u64()].active && (!hands[g.hand.to_u64()].active || hands[other.to_u64()].select.down) {
+        // A free hand at the table or on the barrels is busy, not taking over.
+        if !g.reach.busy && hands[other.to_u64()].active && (!hands[g.hand.to_u64()].active || hands[other.to_u64()].select.down) {
             g.hand = other
         }
         let h = hands[g.hand.to_u64()]
@@ -194,11 +219,15 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         if g.untracked > 1.25 && (g.run.phase == PLAY || g.run.phase == READY) {
             let _ = g.command(mut w, PAUSE, 0)
         }
-        if h.active { g.aim = h.aim }
+        if h.active { g.aim = h.aim; g.bare = h.kind == bxr.abi.HAND_TRACKED_HAND }
+        handwork(mut g, mut w, hands, dt)
         fire = h.active && h.select.down
         held = h.active && h.select.held
-        focus = (hands[0].active && hands[0].kind == bxr.abi.HAND_CONTROLLER && hands[0].grab.held)
-            || (hands[1].active && hands[1].kind == bxr.abi.HAND_CONTROLLER && hands[1].grab.held)
+        focus = false
+        for i in 0..2u64 {
+            let free = i != g.hand.to_u64()
+            if hands[i].active && hands[i].kind == bxr.abi.HAND_CONTROLLER && hands[i].grab.held && !(free && g.reach.busy) { focus = true }
+        }
         side = if hands[0].active { hands[0].stick.x } else { 0.0 }
         buttons = f.hands[0].buttons | f.hands[1].buttons
         let pressed = buttons & ~g.last
@@ -222,7 +251,7 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         if g.panel_press { held = false }
         if g.run.phase != PLAY || g.run.exhausted { g.latch = false }
         focus = focus || g.latch
-        if (pressed & bxr.abi.BTN_PRIMARY) != 0 { g.run.reload_now(mut w) }
+        if (pressed & bxr.abi.BTN_PRIMARY) != 0 { let _ = g.command(mut w, RELOAD, 0) }
         if (pressed & bxr.abi.BTN_STICK) != 0 { g.recenter = true }
     } else {
         g.aim = flat_ray(f)
@@ -251,7 +280,8 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     // During a headset scenery swap, leave all timers and triggers alone.
     // Keep the world and panel anchored while the player moves their head.
     if g.changing && g.vr && g.run.phase == READY {
-        draw_scene(mut g, mut w, f)
+        draw_scene(mut g, mut w, f, hands)
+        draw_reach(mut g, mut w, f, hands, dt)
         draw_board(mut g, mut w, false)
         return
     }
@@ -262,6 +292,10 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     if !focused && g.run.slowed { w.sound_near(SWISH, 0.38, 0.67) }
     if phase == PLAY && !tap {
         if fire { g.run.buffered = 0.115 }
+        // A second pull during a reload tries to finish it early. A dry pull
+        // on an open gun asks for help.
+        if fire && g.run.reload > 0.0 { let _ = g.run.time_it(mut w, g.hand) }
+        else if fire && g.run.open && g.run.fed == 0 && g.run.opened > 0.35 { dry_fire(mut g, mut w) }
         if g.run.buffered > 0.0 || (g.run.gun.auto && held) {
             g.run.fire(mut w, g.aim.pos, g.aim.forward(), g.p.assist, g.hand, g.run.weapon)
         }
@@ -271,7 +305,8 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         g.board.reset()
         w.sound_near(if g.run.won || g.run.id >= STAGES { VICTORY } else { DEFEAT }, 0.45, 1.0)
     }
-    draw_scene(mut g, mut w, f)
+    draw_scene(mut g, mut w, f, hands)
+    draw_reach(mut g, mut w, f, hands, dt)
     if g.vr { draw_board(mut g, mut w, fire && !tap && phase == g.run.phase) }
     else { g.board.hide(mut w) }
 }

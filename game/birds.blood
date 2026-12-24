@@ -2,7 +2,7 @@
 /// the shoulder on the downstroke and folds on the way back up.
 namespace hunt
 
-priv fn body(t: Tools, kind: u32) -> bxr.geo.Mesh {
+priv fn body(t: Tools, kind: u32, hollow: bool = false) -> bxr.geo.Mesh {
     let m = bxr.geo.Mesh.new()
     let heads = [0x008362u32, 0x0895aa, 0xad452c, 0xffc01b, 0x592967, 0x1adaff, 0xff270a, 0x342238, 0x047578, 0x42206a]
     let coats = [0x934025u32, 0x403b42, 0x25242b, 0xc65d09, 0xa12126, 0x2249de, 0xdb0124, 0xef3612, 0xffb525, 0xe02d56]
@@ -51,7 +51,7 @@ priv fn body(t: Tools, kind: u32) -> bxr.geo.Mesh {
             piece(mut m, t.bead, if k == 1 { hot } else { rim }, tail, v(if ice { 0.205 } else { 0.348 }, 0.054, 0.041), rz(-0.32 - f * 0.10), FLAT)
         }
     }
-    if kind >= CINDER { regalia(mut m, t, kind) }
+    if kind >= CINDER { regalia(mut m, t, kind, hollow) }
     if kind == KING {
         // Oversized golden crown with five points and a central ruby band.
         piece(mut m, t.rod, BRASS, v(0.425, 0.41, 0.0), v(0.18, 0.114, 0.18), math.Quat.IDENTITY, METAL)
@@ -97,6 +97,38 @@ priv fn wing(t: Tools, outer: bool, side: f32) -> bxr.geo.Mesh {
     m
 }
 
+priv fn ember(t: Tools) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    piece(mut m, bxr.geo.icosphere(1.0, 1).flat_shaded(), 0xffd64a, math.Vec3.ZERO, math.Vec3.splat(0.52), math.Quat.IDENTITY, FLAT)
+    piece(mut m, t.bead, 0xfff6c4, v(0.10, 0.10, 0.0), math.Vec3.splat(0.40), math.Quat.IDENTITY, FLAT)
+    for i in 0..9u64 {
+        let q = rz(i.to_f32() * std.f32.TAU / 9.0)
+        piece(mut m, t.spike, if i % 2 == 0 { 0xff8a12 } else { 0xffb52e }, q.mul_vec3(v(0.0, 0.70, 0.0)), v(0.20, 0.52, 0.16), q, FLAT)
+    }
+    m
+}
+
+/// A painted wooden duck on a float, with a target on its side.
+priv fn decoy(t: Tools) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    piece(mut m, t.ball, 0xa5683a, v(0.0, 0.05, 0.0), v(0.46, 0.21, 0.23), math.Quat.IDENTITY, GRAIN)
+    piece(mut m, t.ball, 0x8a5230, v(-0.40, 0.14, 0.0), v(0.20, 0.10, 0.15), rz(0.45), GRAIN)
+    piece(mut m, t.ball, 0x1f6d52, v(0.36, 0.34, 0.0), v(0.17, 0.165, 0.155), math.Quat.IDENTITY, GRAIN)
+    piece(mut m, t.rod, BONE, v(0.33, 0.21, 0.0), v(0.112, 0.040, 0.112))
+    piece(mut m, t.soft, 0xf0a52a, v(0.55, 0.31, 0.0), v(0.20, 0.055, 0.13), rz(-0.08))
+    piece(mut m, t.soft, 0x5c331f, v(0.0, -0.12, 0.0), v(0.62, 0.07, 0.40), math.Quat.IDENTITY, GRAIN)
+    for k in 0..2u64 {
+        let s = if k == 0 { -1.0f32 } else { 1.0f32 }
+        piece(mut m, t.bead, 0x10191d, v(0.42, 0.39, 0.140 * s), v(0.024, 0.026, 0.014), math.Quat.IDENTITY, FLAT)
+        let rings = [0xfff3dcu32, 0xe63819, 0xfff3dc, 0xe63819]
+        for i in 0..4u64 {
+            let r = 0.170 - 0.042 * i.to_f32()
+            piece(mut m, t.rod, rings[i], v(-0.02, 0.07, (0.226 + 0.004 * i.to_f32()) * s), v(r, 0.010, r), rx(1.5708), FLAT)
+        }
+    }
+    m
+}
+
 @derive(Copy)
 struct Joint { front: bxr.Entity, edge: bxr.Entity }
 
@@ -115,6 +147,12 @@ fn Joint.place(j: Joint, mut w: bxr.World, p: math.Vec3, q: math.Quat, s: f32, f
     set(mut w, j.front, p, q, math.Vec3.splat(s))
     set(mut w, j.edge, p, q, math.Vec3.splat(s))
     w.set_param(j.front, flash)
+}
+
+fn Joint.squash(j: Joint, mut w: bxr.World, p: math.Vec3, q: math.Quat, s: math.Vec3, flash: f32) {
+    j.place(mut w, p, q, s.x, flash)
+    w.set_scale(j.front, s)
+    w.set_scale(j.edge, s)
 }
 
 @derive(Copy)
@@ -139,6 +177,10 @@ fn make_flock(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Flock {
     let shadow = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, color: v(0.004, 0.01, 0.011), flags: bxr.abi.MATF_BLEND, opacity: 0.32 })
     let shapes: Vec<bxr.MeshId> = []
     for i in 0..10u64 { shapes.push(w.mesh(body(t, i.to_u32()))) }
+    // An ember, a reflection without its ruby and the wooden decoy.
+    shapes.push(w.mesh(ember(t)))
+    shapes.push(w.mesh(body(t, MOON, true)))
+    shapes.push(w.mesh(decoy(t)))
     let wings = [
         w.mesh(wing(t, false, -1.0)), w.mesh(wing(t, true, -1.0)),
         w.mesh(wing(t, false, 1.0)), w.mesh(wing(t, true, 1.0)),
@@ -165,6 +207,13 @@ priv fn flap(mut w: bxr.World, puppet: Puppet, b: Bird, body_id: bxr.MeshId) {
         w.set_mesh(puppet.body.front, body_id)
         w.set_mesh(puppet.body.edge, body_id)
     }
+    if b.kind == SUNLET || b.kind == DECOY {
+        let rock = if b.kind == DECOY { angles(if b.pos.x > 0.0 { 3.4 } else { -0.2 }, 0.0, 0.07 * std.f32.sin(b.age * 2.2)) } else { rz(b.age * 3.0) }
+        if b.state == FALLING { rock = rock.mul(angles(b.age * 5.0, b.age * 7.0, 0.0)) }
+        puppet.body.place(mut w, b.pos, rock, b.size * (if b.kind == SUNLET { 1.0 + 0.10 * std.f32.sin(b.age * 14.0) } else { 1.0 }), b.flash * 4.0)
+        for j in 0..4u64 { puppet.wings[j].hide(mut w) }
+        return
+    }
     let falling = b.state == FALLING
     let pitch = if falling { -2.7 * b.age } else { std.f32.clamp(b.velocity.y * 0.052, -0.26, 0.52) }
     let heading = std.f32.atan2(-b.velocity.z + 0.75, b.velocity.x)
@@ -183,7 +232,7 @@ priv fn flap(mut w: bxr.World, puppet: Puppet, b: Bird, body_id: bxr.MeshId) {
         let end = joint_rot.mul(rx(-twist * side))
         puppet.wings[2 * i].place(mut w, shoulder, joint_rot, b.size, flash)
         puppet.wings[2 * i + 1].place(mut w, wrist, end, b.size, flash)
-        let hue = if b.kind == CINDER { tint(0xff6410) } else if b.kind == SUN { tint(0xffc83c) } else if b.kind == MOON { tint(0x9060ff) }
+        let hue = if b.kind == CINDER { tint(0xff6410) } else if b.kind == SUN { tint(0xffc83c) } else if b.kind == MOON { tint(0x9060ff) } else if b.kind == MIRAGE { tint(0x7f63d8) }
             else if b.kind == GOLDEN { tint(0xffc326) } else if b.kind == KING { tint(0xff8d8d) }
             else if b.kind == FROST { tint(0x55eeff) } else if b.kind == FIREBIRD { tint(0xff4a16) } else { 0xffff_ffffu32 }
         w.set_color(puppet.wings[2 * i].front, hue)
@@ -194,7 +243,7 @@ priv fn flap(mut w: bxr.World, puppet: Puppet, b: Bird, body_id: bxr.MeshId) {
 priv fn effects(mut w: bxr.World, puppet: Puppet, b: Bird, steady: bool) {
     let wet = b.state == SPLASH
     let t = b.age
-    let rising = b.state == FLYING && t < 0.54
+    let rising = b.state == FLYING && t < 0.54 && b.kind < SUNLET
     w.set_shown(puppet.wake, wet || rising)
     if wet || rising {
         let center = if wet { b.pos } else { b.path(0.0) }
@@ -205,8 +254,9 @@ priv fn effects(mut w: bxr.World, puppet: Puppet, b: Bird, steady: bool) {
     for j in 0..16u64 {
         let e = puppet.burst[j]
         // Reuse the splash pool for a short drifting trail on magical flights.
-        let myth = b.kind >= CINDER
-        if !steady && b.state == FLYING && !rising && (myth || (j < 7 && (b.kind == FIREBIRD || b.kind == FROST))) {
+        let myth = b.kind >= CINDER && b.kind <= MOON
+        let ghost = b.kind == MIRAGE && j < 7
+        if !steady && b.state == FLYING && !rising && (myth || ghost || (j < 7 && (b.kind == FIREBIRD || b.kind == FROST))) {
             let life = std.f32.rem_euclid(t * 2.6 + j.to_f32() / (if myth { 16.0 } else { 7.0 }), 1.0)
             let p = b.path((t - life * 0.36) / b.duration)
             p.y += b.shift * -p.z + life * (rand(56, j.to_u32(), 0) - 0.42)

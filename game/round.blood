@@ -17,6 +17,28 @@ const RAY: u32 = 74
 const GUST: u32 = 75
 const PULSE: u32 = 76
 const REFILL: u32 = 77
+const BREAK_OPEN: u32 = 78
+const SHELL_IN: u32 = 79
+const BREAK_SHUT: u32 = 80
+const PUMP: u32 = 81
+const CLIP_OUT: u32 = 82
+const CLIP_IN: u32 = 83
+const BOLT: u32 = 84
+const LEVER_SHUT: u32 = 85
+const LATCH: u32 = 86
+const FILL: u32 = 87
+const DING: u32 = 88
+const FUMBLE: u32 = 89
+const YIP: u32 = 90
+const WHINE: u32 = 91
+const PURR: u32 = 92
+const ROAR: u32 = 93
+const CHIME: u32 = 94
+const SNAP: u32 = 95
+const WINGS: u32 = 96
+const COINS: u32 = 97
+/// Eight voices for the eight guns that fire shells, in weapon order.
+const VOICE: u32 = 98
 const FOCUS_TIME: f32 = 3.3
 
 const CLEARED: u32 = 1
@@ -38,6 +60,10 @@ const SHIELDED: u32 = 16
 const SAVED_STREAK: u32 = 17
 const LEGEND_CAUGHT: u32 = 18
 const LEGEND_GONE: u32 = 19
+const CLEAN_LOAD: u32 = 20
+const DARE_MET: u32 = 21
+const ENRAGED: u32 = 22
+const MIRAGE_POP: u32 = 23
 
 fn hint(id: u32) -> str {
     match id {
@@ -60,6 +86,10 @@ fn hint(id: u32) -> str {
         SAVED_STREAK => "Streak saved!"
         LEGEND_CAUGHT => "Legend caught!"
         LEGEND_GONE => "Legend escaped"
+        CLEAN_LOAD => "Clean load! +Focus"
+        DARE_MET => "The fox pays up!"
+        ENRAGED => "It's furious!"
+        MIRAGE_POP => "Only a reflection"
         _ => ""
     }
 }
@@ -110,6 +140,38 @@ struct Round {
     banked: u32 = 0
     payout: u32 = 0
     record: bool = false
+    twist: u32 = CALM
+    // Loading by hand. `manual` says both hands are here to do it.
+    manual: bool = false
+    open: bool = false
+    opened: f32 = 0.0
+    charge: f32 = 0.0
+    fed: u32 = 0
+    kept: u32 = 0
+    /// The one chance to time an automatic reload has been used.
+    tried: bool = false
+    /// Two hands on the gun. Steadier, and a touch wider.
+    braced: bool = false
+    cleans: u32 = 0
+    // The fox's side bet.
+    dare: u32 = 0
+    dare_state: u32 = DARE_OPEN
+    dare_count: u32 = 0
+    doubles: u32 = 0
+    quick: u32 = 0
+    far: u32 = 0
+    used_focus: bool = false
+    /// Real seconds of slow motion left after a big catch.
+    linger: f32 = 0.0
+    /// Seconds since the legend arrived, and since it last lost its temper.
+    drama: f32 = 0.0
+    raging: bool = false
+    /// The free hand is carrying shells to the gun.
+    handful: bool = false
+    lesson: u32 = 0
+    lesson_time: f32 = 0.0
+    cues: [Cue; 12] = [Cue {}; 12]
+    cue_count: u64 = 0
 }
 
 fn start(p: Profile, id: u32, seed: u32, zone: u32) -> Round {
@@ -123,6 +185,8 @@ fn start(p: Profile, id: u32, seed: u32, zone: u32) -> Round {
         phase: READY
         ready: 2.35
         ammo: gun.capacity
+        twist: if id < STAGES { twist(id) } else { CALM }
+        dare: dare_for(id, gun.sweep)
     }
 }
 
@@ -142,6 +206,11 @@ fn Round.rating(r: Round) -> u32 {
 
 fn Round.reload_now(mut r: Round, mut w: bxr.World) {
     if r.phase != PLAY || r.reload > 0.0 || r.ammo == r.gun.capacity { return }
+    // With both hands free the gun opens and waits. Asking twice loads it.
+    if r.manual && !r.open { r.unload(mut w); return }
+    if !r.open { r.cue(CUE_OPEN, math.Vec3.ZERO, r.gun.capacity - r.ammo, 0) }
+    r.open = false
+    r.tried = false
     r.reload = r.gun.reload
     r.buffered = 0.0
     w.sound_near(RACK, 0.47, 1.08 / r.reload)
@@ -153,8 +222,10 @@ priv fn Round.down(mut r: Round, idx: u64) -> u32 {
     r.best = std.num.max(r.best, r.combo)
     r.bag += 1
     if b.kind == GOLDEN { r.golds += 1 }
-    if b.kind >= CINDER { r.boss = CAUGHT }
-    let base: u32 = match b.kind { CINDER | SUN | MOON => 800, GOLDEN => 300, KING => 400, TEAL => 150, FROST => 200, FIREBIRD => 250, _ => 100 }
+    if b.kind >= CINDER && b.kind <= MOON { r.boss = CAUGHT }
+    if b.age < 1.0 && b.kind < CINDER { r.quick += 1 }
+    if b.pos.length() > 10.0 && b.kind < CINDER { r.far += 1 }
+    let base: u32 = match b.kind { CINDER | SUN | MOON => 800, SUNLET => 150, DECOY => 0, GOLDEN => 300, KING => 400, TEAL => 150, FROST => 200, FIREBIRD => 250, _ => 100 }
     // Sunstrike rewards a narrower, single-target shot with 50% more points.
     let points = if r.weapon == 9 { base + base / 2 } else { base }
     let bonus = points * std.num.min(5u32, 1 + (r.combo - 1) / 3)
@@ -190,6 +261,7 @@ priv fn Round.down(mut r: Round, idx: u64) -> u32 {
     b.reward = bonus
     b.flash = 0.12
     r.birds[idx] = b
+    r.cue(CUE_HIT, b.pos, bonus, b.kind)
     r.focus = std.f32.min(FOCUS_TIME, r.focus + (if r.weapon == 8 { 0.80 } else { 0.40 }))
     bonus
 }
@@ -205,26 +277,38 @@ priv fn Round.break_streak(mut r: Round) {
     if r.shield {
         r.shield = false
         r.announce(SAVED_STREAK)
-    } else { r.combo = 0 }
+    } else {
+        if r.combo >= 3 { r.cue(CUE_BROKE, math.Vec3.ZERO, r.combo, 0) }
+        r.combo = 0
+    }
 }
 
 fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, help: bool, hand: u32, gun_id: u32) {
-    if r.phase != PLAY || r.ammo == 0 || r.reload > 0.0 || r.cycle > 0.0 { return }
+    if r.phase != PLAY { return }
+    // Squeezing the trigger on a loaded, open gun closes it. It never fires.
+    if r.open {
+        r.buffered = 0.0
+        if r.fed > 0 { r.shut(mut w, hand) }
+        return
+    }
+    if r.ammo == 0 || r.reload > 0.0 || r.cycle > 0.0 { return }
     r.ammo -= 1
     r.fired += 1
     r.cycle = r.gun.cycle
     r.recoil = 1.0
     r.buffered = 0.0
-    let cue = match gun_id { 8 => SQUIRT, 9 => RAY, 10 => GUST, 11 => PULSE, _ => SHOT }
-    let pitch: f32 = match gun_id { 1 => 0.88, 2 => 1.14, 3 => 1.33, 4 => 1.52, 5 => 0.78, 6 => 1.20, 7 => 0.71, _ => 1.0 }
-    let volume: f32 = if gun_id == 8 { 0.51 } else if gun_id == 11 { 0.22 } else if r.gun.auto { 0.30 } else { 0.49 }
-    w.sound_near(cue, volume, pitch + rand(r.seed, r.fired, 7) * 0.07)
-    w.haptic(hand, if r.gun.auto { 0.36 } else { 0.56 }, if r.gun.auto { 38.0 } else { 65.0 })
-    let spread = r.gun.spread + (if help { 0.020 } else { 0.0 })
+    let hold = feel(gun_id)
+    let cue = match gun_id { 8 => SQUIRT, 9 => RAY, 10 => GUST, 11 => PULSE, _ => VOICE + gun_id }
+    let volume: f32 = match gun_id { 8 => 0.51, 11 => 0.22, 4 => 0.42, 6 => 0.44, _ => 0.62 }
+    w.sound_near(cue, volume, 0.97 + rand(r.seed, r.fired, 7) * 0.06)
+    w.haptic(hand, hold.rumble, hold.rumble_ms)
+    if r.braced { w.haptic(1 - hand, hold.rumble * 0.6, hold.rumble_ms * 0.7) }
+    let spread = r.gun.spread + (if help { 0.020 } else { 0.0 }) + (if r.braced { 0.006 } else { 0.0 })
     let selected = 0u32
     let refill = false
     let before = r.bag
     let needed = r.progress < r.card.goal
+    let old_step = std.num.min(5u32, 1 + r.combo / 3)
     r.award = 0
     for _ in 0..r.gun.sweep.to_u64() {
         let nearest: f32 = 1.0
@@ -236,14 +320,14 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
         }
         if idx == SLOTS { break }
         selected |= 1u32 << idx.to_u32()
-        if r.birds[idx].hp > r.gun.damage {
+        if r.birds[idx].kind == SUNLET || r.birds[idx].kind == MIRAGE {
+            r.shatter(mut w, idx)
+        } else if r.birds[idx].hp > r.gun.damage {
             r.birds[idx].hp -= r.gun.damage
             r.birds[idx].flash = 0.22
             r.last_kind = r.birds[idx].kind
-            if r.last_kind >= CINDER {
-                r.boss = r.birds[idx].hp.to_i32()
-                w.sound_near(REFILL, 0.39, 0.78 + 0.09 * (armour(r.zone / 6) - r.birds[idx].hp).to_f32())
-            }
+            r.cue(CUE_CHIP, r.birds[idx].pos, r.birds[idx].hp, r.last_kind)
+            if r.last_kind >= CINDER && r.last_kind <= MOON { r.wound(mut w, idx) }
         } else {
             if r.birds[idx].kind == FROST || r.birds[idx].kind == FIREBIRD { refill = true }
             let points = r.down(idx)
@@ -253,13 +337,18 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
     if selected == 0 {
         r.break_streak()
         r.marker = -0.20
+        r.cue(CUE_MISS, eye.add(dir.scale(9.0)), 0, 0)
         if r.card.rule == CLEAN && r.progress > 0 { r.progress -= 1; r.announce(PENALTY) }
+        if r.twist == WARY { r.startle(eye, dir) }
     } else {
         r.connected += 1
         let caught = r.bag - before
-        if r.last_kind >= CINDER {
-            if caught > 0 { r.announce(LEGEND_CAUGHT) }
-        } else if caught >= 2 { r.announce(caught) }
+        if caught >= 2 { r.doubles += 1 }
+        if r.last_kind == DECOY {}
+        else if r.last_kind >= CINDER {
+            if caught > 0 { r.announce(LEGEND_CAUGHT); r.triumph(mut w) }
+        } else if caught == 0 && r.last_kind == MALLARD {
+        } else if caught >= 2 { r.announce(std.num.min(caught, QUAD)) }
         else if caught == 0 { r.announce(ONE_MORE) }
         else if needed && r.progress >= r.card.goal && r.card.rule != ENDLESS { r.announce(CLEARED) }
         else if r.last_kind == GOLDEN && r.card.rule == OVERTIME { r.announce(EXTRA_TIME) }
@@ -267,6 +356,15 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
         else if r.last_kind == FROST { r.announce(if r.shield { SHIELDED } else { RECHARGED }) }
         else if r.last_kind == FIREBIRD { r.announce(RESTOCKED) }
         else if r.last_kind == KING { r.announce(CROWNED) }
+        // Let a big catch hang in the air for a beat.
+        if caught >= 2 || (caught > 0 && (r.last_kind == KING || r.last_kind == GOLDEN)) {
+            r.linger = std.f32.max(r.linger, if caught >= 3 { 0.20 } else { 0.11 })
+        }
+        let step = std.num.min(5u32, 1 + r.combo / 3)
+        if caught > 0 && step > old_step {
+            r.cue(CUE_STEP, eye.add(dir.scale(6.0)), step, 0)
+            w.sound_near(CHIME, 0.40, 0.75 + 0.125 * step.to_f32())
+        }
         // Give quick players the next flight sooner, without changing the
         // time-trial or endless spawn rates. No rush while a target is live.
         if r.card.flock > 0 && r.live() == 0 {
@@ -274,9 +372,14 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
         }
         r.marker = 0.38
         if refill { w.sound_near(REFILL, 0.36, 1.0) }
-        w.sound_near(HIT, 0.60, 0.94 + std.num.min(r.combo, 12).to_f32() * 0.035)
+        // Each catch in a row climbs a pentatonic scale, then holds the top.
+        if caught > 0 {
+            let scale = [1.0f32, 1.125, 1.25, 1.5, 1.6667, 2.0]
+            w.sound_near(HIT, 0.60, 0.80 * scale[(std.num.min(std.num.max(r.combo, 1), 16) - 1).to_u64() % 6] * (if r.combo > 6 { 1.12 } else { 1.0 }))
+        }
     }
     if r.ammo == 0 { r.reload_now(mut w) }
+    r.check_dare(mut w)
 }
 
 priv fn Round.send_wave(mut r: Round, mut w: bxr.World, width: f32) {
@@ -288,7 +391,7 @@ priv fn Round.send_wave(mut r: Round, mut w: bxr.World, width: f32) {
         if r.launched == 33 { r.announce(KING_WAVE) }
     }
     let pair = rule == PAIRS || rule == GILDED || middle || (rule == PRACTICE && r.launched % 4 == 2)
-    let count: u32 = if pair { 2 } else if rule == STORM || rule == FINALE { 3 } else { 1 }
+    let count: u32 = if r.twist == VEE { 5 } else if r.twist == COVEY { 4 } else if pair { 2 } else if rule == STORM || rule == FINALE { 3 } else { 1 }
     let left = count
     for i in 0..SLOTS {
         if r.birds[i].state != FREE { continue }
@@ -297,13 +400,16 @@ priv fn Round.send_wave(mut r: Round, mut w: bxr.World, width: f32) {
         r.birds[i] = b
         if left == count {
             w.sound(QUACK, b.pos, 0.35, if b.kind == KING { 0.78 } else { 0.91 + 0.09 * b.kind.to_f32() })
+            w.sound(WINGS, b.pos, if r.twist == FOG { 0.62 } else { 0.34 }, 0.94 + 0.12 * rand(r.seed, r.launched, 9))
+            r.cue(CUE_LAUNCH, b.pos, count, b.kind)
         }
         r.launched += 1
         left -= 1
         if left == 0 { break }
     }
     let speedup = if rule == ENDLESS { unit(r.bag.to_f32() / 65.0) * 0.62 } else { 0.0 }
-    r.spawn = if middle { 1.90 } else { r.card.interval * (1.0 - speedup) }
+    let group: f32 = if r.twist == VEE { 3.6 } else if r.twist == COVEY { 3.1 } else { 1.0 }
+    r.spawn = if middle { 1.90 } else { r.card.interval * group * (1.0 - speedup) }
 }
 
 fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f32) {
@@ -317,7 +423,10 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
     if !focus && r.focus > 0.30 { r.exhausted = false }
     r.slowed = focus && !r.exhausted && r.phase == PLAY
     r.focus = std.f32.clamp(r.focus + (if r.slowed { -dt } else { 0.16 * dt }), 0.0, FOCUS_TIME)
-    let world_dt = if r.slowed { dt * 0.36 } else { dt }
+    if r.slowed { r.used_focus = true }
+    // A beat of slow motion after a big catch. Only the birds slow down.
+    r.linger = std.f32.max(0.0, r.linger - dt)
+    let world_dt = (if r.slowed { dt * 0.36 } else { dt }) * (if r.linger > 0.0 { 0.30 } else { 1.0 })
     r.recoil = std.f32.max(0.0, r.recoil - dt * 5.3)
     r.marker = if r.marker < 0.0 { std.f32.min(0.0, r.marker + dt) } else { std.f32.max(0.0, r.marker - dt) }
     r.ttl = std.f32.max(0.0, r.ttl - dt)
@@ -326,15 +435,26 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
     r.buffered = std.f32.max(0.0, r.buffered - dt)
     if r.reload > 0.0 {
         r.reload = std.f32.max(0.0, r.reload - dt)
-        if r.reload == 0.0 { r.ammo = r.gun.capacity }
+        if r.reload == 0.0 { r.ammo = r.gun.capacity; r.cue(CUE_SHUT, math.Vec3.ZERO, r.ammo, 0) }
     }
+    if r.open {
+        r.opened += dt
+        // A hand went missing half way. Finish the job without it.
+        if !r.manual { r.reload_now(mut w) }
+    }
+    if r.boss > 0 { r.direct(mut w, dt, width) }
     for i in 0..SLOTS {
         let old = r.birds[i].state
         if old == FREE { continue }
-        r.birds[i].fly(if old == FLYING { world_dt } else { dt })
-        if old == FALLING && r.birds[i].state == SPLASH { w.sound(WATER, r.birds[i].pos, 0.46, 1.1) }
+        r.birds[i].fly(if old == FLYING { world_dt * r.birds[i].tempo(r.raging) } else { dt })
+        if old == FALLING && r.birds[i].state == SPLASH {
+            w.sound(WATER, r.birds[i].pos, 0.46, 1.1)
+            r.cue(CUE_SPLASH, r.birds[i].pos, 0, r.birds[i].kind)
+        }
         if old == FLYING && r.birds[i].state == FREE && r.phase == PLAY && !(r.card.rule == ENDLESS && r.escaped >= 5) {
-            if r.birds[i].kind >= CINDER { r.boss = GONE; r.announce(LEGEND_GONE) }
+            if r.birds[i].kind == SUNLET || r.birds[i].kind == MIRAGE { continue }
+            r.cue(CUE_FLED, r.birds[i].pos, 0, r.birds[i].kind)
+            if r.birds[i].kind >= CINDER { r.boss = GONE; r.dismiss(); r.announce(LEGEND_GONE) }
             else if r.message == 0 { r.announce(FLEW_AWAY) }
             r.escaped += 1
             r.break_streak()
@@ -342,8 +462,11 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
     }
     r.separate(world_dt)
     if r.phase == WRAP { r.ready -= dt; return }
+    if r.card.rule == LESSON { r.teach(mut w, dt, width); return }
+    r.check_dare(mut w)
     let timed = r.card.timer > 0.0
-    if timed { r.clock = std.f32.max(0.0, r.clock - dt) }
+    // The clock is kinder while a player's hands are full.
+    if timed { r.clock = std.f32.max(0.0, r.clock - (if r.open && r.opened < 4.0 { dt * 0.4 } else { dt })) }
     let complete = r.card.flock > 0 && r.launched == r.card.flock && r.live() == 0
     let finale = complete && r.id < STAGES && (r.id + 1) % 36 == 0 && r.progress >= r.card.goal
     let preview = r.id == RANGE && (r.zone + 1) % 6 == 0 && r.launched == 0
@@ -354,10 +477,14 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
     if (timed && r.clock <= 0.0) || (r.card.rule == ENDLESS && r.escaped >= 5) || complete {
         r.phase = WRAP
         r.ready = 0.85
+        r.judge_dare(mut w)
+        if r.progress >= r.card.goal && r.card.rule != ENDLESS && r.id != RANGE { r.cue(CUE_WON, math.Vec3.ZERO, r.rating(), 0) }
         return
     }
     if r.boss > 0 { return }
     r.spawn -= world_dt
+    // Never send birds past an open gun. The flock waits up to four seconds.
+    if r.open && r.live() == 0 && r.opened < 4.0 && r.card.rule != ENDLESS { r.spawn = std.f32.max(r.spawn, 0.45) }
     if r.spawn <= 0.0 && (r.card.flock == 0 || r.launched < r.card.flock) {
         r.send_wave(mut w, width)
     }
@@ -370,6 +497,12 @@ fn Round.settle(mut r: Round, mut p: Profile) {
     // The range lends the weapon for one flight. Even a perfect practice
     // run leaves ownership, progression, records and currency untouched.
     if r.id == RANGE { return }
+    if r.card.rule == LESSON {
+        r.won = true
+        if !p.taught { p.taught = true; r.payout = 25; p.coins = std.num.min(9999999u32, p.coins + r.payout) }
+        p.revision += 1
+        return
+    }
     let endless = r.card.rule == ENDLESS
     r.won = !endless && r.progress >= r.card.goal
     p.streak = std.num.max(p.streak, r.best)
@@ -393,6 +526,10 @@ fn Round.settle(mut r: Round, mut p: Profile) {
     if r.boss == CAUGHT {
         p.legends |= 1u32 << (r.zone / 6)
         r.payout += bounty(r.zone / 6)
+    }
+    if r.dare_state == DARE_DONE {
+        r.payout += dare_prize(r.id)
+        p.dares = std.num.min(65535u32, p.dares + 1)
     }
     p.coins = std.num.min(9999999u32, p.coins + r.payout)
     p.revision += 1

@@ -1,0 +1,141 @@
+namespace hunt
+
+priv fn hunting(weapon: u32, id: u32 = 20) -> Round {
+    let p = Profile { owned: 4095, selected: weapon }
+    let r = start(p, id, 7, 0)
+    r.phase = PLAY
+    r
+}
+
+test "every gun opens, takes its shells and closes without losing one" {
+    let w = bxr.World.new()
+    for id in 0..GUNS {
+        let r = hunting(id)
+        r.manual = true
+        r.unload(mut w)
+        assert !r.open
+        r.ammo = 1
+        r.unload(mut w)
+        assert r.open && r.kept == 1
+        let class = action_of(id)
+        if gathers(class) {
+            for _ in 0..12u64 { r.gather(mut w, 0.1, 0) }
+        } else {
+            let hands = 0u32
+            while r.feed(mut w, 0) { hands += 1 }
+            assert hands == (if class == TUBE || class == LEVER { r.gun.capacity - 1 } else { 1 })
+            assert r.open
+            r.shut(mut w, 1)
+        }
+        assert !r.open && r.ammo == r.gun.capacity
+        assert r.cleans == 1
+    }
+}
+
+test "an open gun never fires, a partial load counts and a slow one only loses the bonus" {
+    let w = bxr.World.new()
+    let r = hunting(1)
+    r.manual = true
+    r.ammo = 0
+    r.unload(mut w)
+    aimed_shot(mut r, mut w, MALLARD)
+    assert r.fired == 0 && r.bag == 0
+    assert r.feed(mut w, 0) && r.feed(mut w, 0)
+    r.shut(mut w, 1)
+    assert r.ammo == 2 && r.cleans == 0
+    aimed_shot(mut r, mut w, MALLARD)
+    assert r.bag == 1 && r.ammo == 1
+    r.unload(mut w)
+    r.opened = 60.0
+    while r.feed(mut w, 0) {}
+    r.shut(mut w, 1)
+    assert r.ammo == r.gun.capacity && r.cleans == 0
+}
+
+test "a timed reload has one try, a sweet spot and a Focus reward" {
+    let w = bxr.World.new()
+    for part in [0.30f32, 0.60, 0.95] {
+        let r = hunting(0)
+        r.ammo = 0
+        r.focus = 0.0
+        r.reload = r.gun.reload * (1.0 - part)
+        let good = r.time_it(mut w, 1)
+        assert good == (part == 0.60)
+        assert (r.ammo == r.gun.capacity) == good
+        assert (r.focus > 0.0) == good
+        r.reload = r.gun.reload * 0.40
+        assert good || !r.time_it(mut w, 1)
+    }
+}
+
+test "every dare is winnable by its own rule and pays once" {
+    let w = bxr.World.new()
+    let seen = 0u32
+    for id in 0..STAGES {
+        let dare = dare_for(id, 1)
+        if dare == 0 { continue }
+        seen |= 1u32 << dare
+        assert dare_text(id, dare) != ""
+        assert dare != DOUBLE_UP
+        let r = hunting(0, id)
+        r.dare = dare
+        r.progress = r.card.goal
+        let need = dare_need(id, dare)
+        r.streak_for_test(dare, need)
+        r.check_dare(mut w)
+        r.judge_dare(mut w)
+        assert r.dare_state == DARE_DONE
+    }
+    assert seen == 508
+    let r = hunting(0)
+    r.dare = NO_FOCUS
+    r.used_focus = true
+    r.check_dare(mut w)
+    r.progress = r.card.goal
+    r.judge_dare(mut w)
+    assert r.dare_state == DARE_LOST
+}
+
+priv fn Round.streak_for_test(mut r: Round, dare: u32, need: u32) {
+    match dare {
+        STREAKER => r.best = need
+        QUICK_DRAW => r.quick = need
+        FAST_HANDS => r.cleans = need
+        LONG_SHOT => r.far = need
+        _ => {}
+    }
+}
+
+test "table position, reload choice, lesson and dares survive a save" {
+    let p = Profile { taught: true, quickload: true, dares: 41 }
+    p.table = [-7, 0, 7]
+    let data = [0u32; 280]
+    p.save(mut data)
+    let q = Profile {}
+    q.restore(data)
+    assert q.taught && q.quickload && q.dares == 41
+    assert q.table[0] == -7 && q.table[1] == 0 && q.table[2] == 7
+    data[15] = 0
+    q.restore(data)
+    assert !q.taught && !q.quickload && q.dares == 0 && q.table[0] == 0
+}
+
+test "weather never repeats back to back and a V keeps its spacing" {
+    for id in 1..STAGES {
+        let t = twist(id)
+        if t != CALM { assert t != twist(id - 1) }
+    }
+    let r = hunting(0, 60)
+    for width in [0.27f32, 0.75] {
+        let birds: [Bird; 5] = [Bird {}; 5]
+        for i in 0..5u64 { r.launched = i.to_u32(); birds[i] = launch(r, width) }
+        for step in 2..9u64 {
+            let t = 0.1 * step.to_f32()
+            for i in 0..5u64 {
+                for j in 0..i {
+                    assert birds[i].path(t).sub(birds[j].path(t)).length() > 0.55
+                }
+            }
+        }
+    }
+}

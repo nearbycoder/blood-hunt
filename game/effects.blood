@@ -1,0 +1,292 @@
+/// Feathers, sparks, smoke and the words that hang in the air. One pool per
+/// mesh, reused in order, so a busy sky costs the same draws as a quiet one.
+namespace hunt
+
+const PLUMES: u64 = 72
+const SPARKS: u64 = 96
+const PUFFS: u64 = 28
+const MOTES: u64 = 196
+const TAGS: u64 = 5
+
+@derive(Copy)
+struct Mote {
+    age: f32 = 9.0
+    life: f32 = 1.0
+    pos: math.Vec3 = math.Vec3.ZERO
+    vel: math.Vec3 = math.Vec3.ZERO
+    size: f32 = 0.0
+    fall: f32 = 0.0
+    drag: f32 = 0.0
+    turn: f32 = 0.0
+    hue: u32 = 0xffffff
+}
+
+@derive(Copy)
+struct Tag { age: f32 = 9.0, life: f32 = 1.0, pos: math.Vec3 = math.Vec3.ZERO, size: f32 = 0.05 }
+
+struct Effects {
+    pool: Vec<bxr.Entity>
+    motes: Vec<Mote>
+    heads: [u64; 3] = [0; 3]
+    tags: Vec<bxr.ui.Text>
+    marks: [Tag; 5] = [Tag {}; 5]
+    next_tag: u64 = 0
+    title: bxr.ui.Text
+    under: bxr.ui.Text
+    title_age: f32 = 9.0
+    hint: bxr.ui.Text
+    dice: u32 = 1
+    ring: bxr.Entity
+    ring_age: f32 = 9.0
+    ring_at: math.Vec3 = math.Vec3.ZERO
+    /// How far the evening has darkened for a legend.
+    gloom: f32 = 0.0
+    mist: f32 = 0.0
+}
+
+fn make_effects(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Effects {
+    let plume = bxr.geo.Mesh.new()
+    // A curled feather with a pale quill, lit from both sides.
+    for i in 0..4u64 {
+        let a = i.to_f32() / 4.0
+        let b = (i + 1).to_f32() / 4.0
+        let wide_a = 0.24 * std.f32.sin(std.f32.PI * (0.12 + 0.86 * a))
+        let wide_b = 0.24 * std.f32.sin(std.f32.PI * (0.12 + 0.86 * b))
+        let p = v(-wide_a, a - 0.5, 0.30 * a * a)
+        let q = v(wide_a, a - 0.5, 0.30 * a * a)
+        let r = v(wide_b, b - 0.5, 0.30 * b * b)
+        let s = v(-wide_b, b - 0.5, 0.30 * b * b)
+        facet(mut plume, 0xffffff, p, q, r)
+        facet(mut plume, 0xe6e6e6, p, r, s)
+    }
+    let plume_id = w.mesh(plume)
+    let spark = w.mesh(bxr.geo.icosphere(1.0, 0))
+    let puff = w.mesh(bxr.geo.icosphere(1.0, 1))
+    let light = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, color: v(1.0, 1.0, 1.0) })
+    let smoke = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, color: v(1.0, 1.0, 1.0), opacity: 0.30, flags: bxr.abi.MATF_BLEND })
+    let pool: Vec<bxr.Entity> = []
+    let motes: Vec<Mote> = []
+    for i in 0..MOTES {
+        let e = if i < PLUMES { w.spawn(plume_id, ink, math.Vec3.ZERO) } else if i < PLUMES + SPARKS { w.spawn(spark, light, math.Vec3.ZERO) } else { w.spawn(puff, smoke, math.Vec3.ZERO) }
+        w.set_shown(e, false)
+        pool.push(e)
+        motes.push(Mote {})
+    }
+    let kit = bxr.ui.Kit.new(mut w, bxr.ui.Theme {})
+    let style = bxr.ui.TextStyle { size: 0.05, color: PAPER, align: .Center, anchor: .Middle }
+    let tags: Vec<bxr.ui.Text> = []
+    for _ in 0..TAGS {
+        let text = bxr.ui.Text.new(mut w, kit, "", bxr.input.Pose.IDENTITY, style)
+        text.show(mut w, false)
+        tags.push(move text)
+    }
+    let title = bxr.ui.Text.new(mut w, kit, "", bxr.input.Pose.IDENTITY, style)
+    let under = bxr.ui.Text.new(mut w, kit, "", bxr.input.Pose.IDENTITY, style)
+    let hint = bxr.ui.Text.new(mut w, kit, "", bxr.input.Pose.IDENTITY, style)
+    title.show(mut w, false)
+    under.show(mut w, false)
+    hint.show(mut w, false)
+    let hoop = w.mesh(bxr.geo.ring(0.90, 1.0, 40))
+    let ring = w.spawn(hoop, light, math.Vec3.ZERO)
+    w.set_shown(ring, false)
+    Effects { pool, motes, tags, title, under, hint, ring }
+}
+
+priv fn Effects.roll(mut e: Effects) -> f32 {
+    e.dice = (e.dice + 1) & 0xfffff
+    rand(71, e.dice, 3)
+}
+
+priv fn Effects.dir(mut e: Effects) -> math.Vec3 {
+    let a = e.roll() * std.f32.TAU
+    let y = e.roll() * 2.0 - 1.0
+    let r = std.f32.sqrt(1.0 - y * y)
+    v(r * std.f32.cos(a), y, r * std.f32.sin(a))
+}
+
+priv fn Effects.add(mut e: Effects, kind: u64, m: Mote) {
+    let from = if kind == 0 { 0u64 } else if kind == 1 { PLUMES } else { PLUMES + SPARKS }
+    let count = if kind == 0 { PLUMES } else if kind == 1 { SPARKS } else { PUFFS }
+    e.motes[from + e.heads[kind]] = m
+    e.heads[kind] = (e.heads[kind] + 1) % count
+}
+
+fn Effects.feathers(mut e: Effects, at: math.Vec3, kind: u32, count: u32, drift: math.Vec3) {
+    let coats = [0xc2703cu32, 0x3fb3c4, 0x6e3e33, 0xffd048, 0xb05cc8, 0x7ae8ff, 0xff6a2a, 0xff5a1e, 0xffc83c, 0xa070ff, 0xffb030, 0xa070ff, 0xb0763e]
+    for i in 0..count {
+        let d = e.dir()
+        let speed = 1.4 + 3.6 * e.roll()
+        let life = 0.9 + 1.3 * e.roll()
+        let size = 0.13 + 0.12 * e.roll()
+        let turn = e.roll() * 6.0
+        e.add(0, Mote {
+            age: 0.0, life, pos: at.add(d.scale(0.16)), vel: d.scale(speed).add(drift).add(v(0.0, 0.9, 0.0))
+            size, fall: 1.5, drag: 3.1, turn
+            hue: if i % 3 == 0 { 0xfff3dc } else { coats[kind.to_u64()] }
+        })
+    }
+}
+
+fn Effects.sparks(mut e: Effects, at: math.Vec3, hue: u32, count: u32, speed: f32, size: f32 = 0.035, fall: f32 = 3.0) {
+    for i in 0..count {
+        let d = e.dir()
+        let s = speed * (0.4 + 0.8 * e.roll())
+        let life = 0.30 + 0.45 * e.roll()
+        e.add(1, Mote { age: 0.0, life, pos: at, vel: d.scale(s), size: size * (0.6 + 0.8 * e.roll()), fall, drag: 2.2, turn: e.roll() * 6.0, hue: if i % 4 == 0 { 0xfffbe0 } else { hue } })
+    }
+}
+
+fn Effects.smoke(mut e: Effects, at: math.Vec3, along: math.Vec3, count: u32, size: f32, hue: u32) {
+    for i in 0..count {
+        let d = e.dir()
+        let run = 0.5 + 2.3 * e.roll()
+        let life = 0.35 + 0.45 * e.roll()
+        e.add(2, Mote { age: 0.0, life, pos: at.add(along.scale(0.05 * i.to_f32())), vel: along.scale(run).add(d.scale(0.22)), size: size * (0.7 + 0.6 * e.roll()), fall: -0.35, drag: 4.4, turn: e.roll() * 6.0, hue })
+    }
+}
+
+/// Words that rise from where something happened.
+fn Effects.say(mut e: Effects, mut w: bxr.World, words: str, at: math.Vec3, size: f32, color: u32, life: f32 = 0.85) {
+    let i = e.next_tag
+    e.next_tag = (i + 1) % TAGS
+    e.tags[i].set(mut w, words)
+    e.tags[i].set_color(mut w, color)
+    e.marks[i] = Tag { age: 0.0, life, pos: at, size }
+}
+
+/// Everything the round reported this frame.
+fn Effects.react(mut e: Effects, mut w: bxr.World, r: Round, kit: Arsenal, steady: bool, vr: bool) {
+    for i in 0..r.cue_count {
+        let c = r.cues[i]
+        let far = std.f32.max(1.0, (1.6 - c.pos.y).abs() + (-c.pos.z).abs())
+        match c.kind {
+            CUE_HIT => {
+                if !steady {
+                    e.feathers(c.pos, c.bird, if c.bird >= CINDER && c.bird <= MOON { 40 } else if c.bird == KING { 16 } else { 9 }, v(0.0, 0.0, -1.2))
+                    let hot = match c.bird { GOLDEN | KING | SUN => 0xffd34au32, FROST => 0x7beaff, FIREBIRD | CINDER => 0xff6a1c, MOON => 0xc06cff, _ => 0xffe9b8 }
+                    e.sparks(c.pos, hot, if c.bird == MALLARD || c.bird == TEAL || c.bird == DRAKE { 5 } else { 14 }, 5.0)
+                }
+                if vr && c.value > 0 {
+                    let heat = if c.value >= 1000 { 0xff8a3cu32 } else if c.value >= 300 { 0xffc65b } else { 0xfff0cd }
+                    e.say(mut w, "+${c.value}", c.pos.add(v(0.0, 0.62, 0.0)), 0.046 * far * (if c.value >= 300 { 1.25 } else { 1.0 }), heat)
+                }
+            }
+            CUE_CHIP => {
+                if !steady {
+                    e.sparks(c.pos, match c.bird { MOON | MIRAGE => 0x9fd8ffu32, SUN | SUNLET => 0xffd34a, _ => 0xffb35a }, if c.bird == MIRAGE { 26 } else { 13 }, 6.0, 0.045)
+                    if c.bird < SUNLET { e.feathers(c.pos, c.bird, 6, v(0.0, 0.0, -1.0)) }
+                }
+                if vr && c.bird == SUNLET { e.say(mut w, "+2 shells", c.pos.add(v(0.0, 0.5, 0.0)), 0.042 * far, 0xffd34a) }
+            }
+            CUE_SPLASH => { if !steady { e.sparks(v(c.pos.x, 0.06, c.pos.z), 0xbdf3ff, 12, 3.4, 0.040, 7.0) } }
+            CUE_BROKE => { if vr { e.say(mut w, "Streak lost", v(0.0, 1.95, -4.6), 0.15, 0x9fb6bd, 1.0) } }
+            CUE_STEP => { if vr && c.value > 1 { e.say(mut w, "x${c.value}", c.pos.add(v(0.0, 0.5, 0.0)), 0.36, 0xffb52e, 0.95) } }
+            CUE_RAGE => { if !steady { e.sparks(c.pos, 0xff3b1a, 34, 9.0, 0.06); e.ring_age = 0.0; e.ring_at = c.pos } }
+            CUE_LEGEND => { e.title_age = 0.0 }
+            CUE_CAUGHT => {
+                e.ring_age = 0.0
+                e.ring_at = c.pos
+                if !steady { e.sparks(c.pos, 0xffd34a, 46, 11.0, 0.075); e.feathers(c.pos, c.bird, 22, v(0.0, 1.2, 0.0)) }
+                if vr { e.say(mut w, "${legend_name(r.zone / 6)} caught!", v(0.0, 3.4, -7.0), 0.42, 0xffd34a, 2.0) }
+            }
+            CUE_DARE => { if vr { e.say(mut w, "Fox's dare done!   +${dare_prize(r.id)}", v(0.0, 2.35, -4.8), 0.17, 0x7debc9, 1.7) } }
+            CUE_WON => {
+                if !steady {
+                    let hues = [0xff5a2cu32, 0xffd34a, 0x57d5b0, 0xfff0cd]
+                    for k in 0..4u64 { e.sparks(v(-1.8 + 1.2 * k.to_f32(), 2.4, -4.2), hues[k], 11, 4.2, 0.040, 2.2) }
+                }
+            }
+            _ => {}
+        }
+    }
+    if kit.shot && !steady {
+        let hold = feel(r.weapon)
+        let along = kit.pose.forward()
+        match r.weapon {
+            8 => e.sparks(kit.muzzle, 0x9df4ff, 5, 2.4, 0.013, 5.0)
+            9 => e.sparks(kit.muzzle, 0xffb126, 8, 3.0, 0.012, 0.0)
+            10 => e.smoke(kit.muzzle, along, 7, 0.085, 0xffe2c4)
+            11 => e.sparks(kit.muzzle, 0xff2d66, 6, 2.6, 0.012, 0.0)
+            _ => {
+                e.smoke(kit.muzzle, along, 2 + (hold.flash * 2.4).to_u32(), 0.036 * hold.flash, 0xd9cdbb)
+                e.sparks(kit.muzzle, 0xffa030, 3 + (hold.flash * 3.0).to_u32(), 2.2, 0.0065, 2.0)
+            }
+        }
+    }
+}
+
+fn Effects.tick(mut e: Effects, mut w: bxr.World, r: Round, eye: math.Vec3, vr: bool, steady: bool, dt: f32) {
+    for i in 0..MOTES {
+        let m = e.motes[i]
+        if m.age >= m.life {
+            if w.shown(e.pool[i]) { w.set_shown(e.pool[i], false) }
+            continue
+        }
+        m.age += dt
+        let slow = std.f32.exp(-m.drag * dt)
+        m.vel = v(m.vel.x * slow, m.vel.y * slow - m.fall * dt, m.vel.z * slow)
+        m.pos = m.pos.add(m.vel.scale(dt))
+        e.motes[i] = m
+        let k = unit(m.age / m.life)
+        let a = m.turn + m.age * 4.0
+        w.set_shown(e.pool[i], true)
+        w.set_color(e.pool[i], tint(m.hue))
+        if i < PLUMES {
+            // Rocks from side to side as it falls.
+            let s = m.size * std.f32.min(1.0, (1.0 - k) * 4.0)
+            set(mut w, e.pool[i], m.pos.add(v(0.10 * std.f32.sin(a), 0.0, 0.0)), angles(m.turn + 0.5 * a, 0.9 * std.f32.sin(a), 1.2 * std.f32.cos(a * 0.8)), math.Vec3.splat(s))
+        } else if i < PLUMES + SPARKS {
+            let run = m.vel.length()
+            let s = m.size * (1.0 - k)
+            set(mut w, e.pool[i], m.pos, math.Quat.from_rotation_arc(math.Vec3.Y, if run > 0.01 { m.vel } else { math.Vec3.Y }), v(s * 0.62, s * (1.0 + run * 0.28), s * 0.62))
+        } else {
+            let s = m.size * (0.5 + 1.7 * std.f32.sqrt(k)) * (1.0 - k * k)
+            set(mut w, e.pool[i], m.pos, angles(a, m.turn, 0.0), math.Vec3.splat(s))
+        }
+    }
+    for i in 0..TAGS {
+        let g = e.marks[i]
+        let on = vr && g.age < g.life
+        e.tags[i].show(mut w, on)
+        if !on { continue }
+        g.age += dt
+        e.marks[i] = g
+        let grow = if g.age < 0.12 { 0.5 + 0.65 * g.age / 0.12 } else { 1.15 - 0.15 * unit((g.age - 0.12) / 0.1) }
+        let fade = unit((g.life - g.age) * 6.0)
+        let pos = g.pos.add(v(0.0, if steady { 0.0 } else { g.age * 0.62 }, 0.0))
+        e.tags[i].place_at(mut w, bxr.input.Pose { pos, rot: bxr.ui.facing(pos, eye) }, g.size / 0.05 * grow * std.f32.max(0.05, fade))
+    }
+    // A legend's name arrives with the bird, then gets out of the way.
+    let calling = r.boss > 0 && r.phase == PLAY && r.drama < 2.7
+    if calling && vr {
+        if e.title_age == 0.0 || !w.shown(e.ring) && e.title_age < dt * 1.5 {
+            e.title.set(mut w, legend_name(r.zone / 6))
+            e.title.set_color(mut w, 0xffd98a)
+            e.under.set(mut w, legend_tip(r.zone / 6))
+            e.under.set_color(mut w, 0xfff0cd)
+        }
+        e.title_age += dt
+        let k = ease(r.drama / 0.5) * unit((2.7 - r.drama) * 3.0)
+        let at = v(0.0, 4.75, -8.6)
+        let face = bxr.ui.facing(at, eye)
+        e.title.place_at(mut w, bxr.input.Pose { pos: at, rot: face }, 17.0 * (0.80 + 0.20 * k) * std.f32.max(0.02, k))
+        e.under.place_at(mut w, bxr.input.Pose { pos: at.sub(v(0.0, 0.92, 0.0)), rot: face }, 7.4 * std.f32.max(0.02, k))
+    }
+    e.title.show(mut w, calling && vr)
+    e.under.show(mut w, calling && vr)
+    e.ring_age += dt
+    let ringing = e.ring_age < 0.55 && !steady
+    w.set_shown(e.ring, ringing)
+    if ringing {
+        let k = e.ring_age / 0.55
+        w.set_color(e.ring, tint(0xffe3a0))
+        let s = 0.5 + 6.5 * (1.0 - (1.0 - k) * (1.0 - k))
+        set(mut w, e.ring, e.ring_at, bxr.ui.facing(e.ring_at, eye).mul(rx(1.5707963)), v(s, 1.0, s))
+    }
+    // The light drops as a legend comes, and climbs back when it is over.
+    let deep: f32 = if r.boss > 0 && (r.phase == PLAY || r.phase == PAUSED) { if r.drama < ARRIVAL { 0.52 } else { 0.30 } } else if r.slowed { 0.14 } else { 0.0 }
+    e.gloom = smooth_to(e.gloom, if steady { deep * 0.4 } else { deep }, 3.4, dt)
+    // Read by the painted shaders: gloom, mist, then the colour of the mist.
+    e.mist = smooth_to(e.mist, if r.twist == FOG && r.phase != LODGE { 1.0 } else { 0.0 }, 1.6, dt)
+    w.env.sky_ground = v(e.gloom, e.mist, 0.0)
+}

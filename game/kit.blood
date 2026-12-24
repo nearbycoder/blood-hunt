@@ -1,0 +1,368 @@
+/// The gun in play: recoil, actions, chambered shells, ejected cases, smoke
+/// and the sight. Shots always follow the hand exactly. Only the look lags.
+namespace hunt
+
+@derive(Copy)
+struct Case { age: f32 = 9.0, pos: math.Vec3 = math.Vec3.ZERO, vel: math.Vec3 = math.Vec3.ZERO, spin: f32 = 0.0 }
+
+const PIPS: u64 = 12
+
+struct Arsenal {
+    models: Vec<bxr.MeshId>
+    parts: Vec<bxr.MeshId>
+    loads: Vec<bxr.MeshId>
+    gun: bxr.Entity
+    part: bxr.Entity
+    caps: [bxr.Entity; 4]
+    hand: bxr.Entity
+    load: bxr.Entity
+    flash: bxr.Entity
+    cases: [bxr.Entity; 6]
+    flying: [Case; 6] = [Case {}; 6]
+    next_case: u64 = 0
+    trail: bxr.Entity
+    aim: bxr.Entity
+    point: bxr.Entity
+    border: bxr.Entity
+    pips: [bxr.Entity; 12]
+    steps: [bxr.Entity; 4]
+    last_shot: u32 = 0
+    since: f32 = 9.0
+    shove: f32 = 0.0
+    kick: f32 = 0.0
+    gape: f32 = 0.0
+    rack: f32 = 0.0
+    spin: f32 = 0.0
+    was_loading: bool = false
+    lag: math.Quat = math.Quat.IDENTITY
+    fresh: bool = true
+    weapon: u32 = 99
+    /// Where the gun is drawn, for the hands and the smoke.
+    pose: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    scale: f32 = 1.0
+    muzzle: math.Vec3 = math.Vec3.ZERO
+    shot: bool = false
+}
+
+fn load_of(id: u32) -> u64 { match action_of(id) { BREAK => 0, CLIP => if id == 6 { 3 } else { 2 }, _ => 1 } }
+
+fn make_arsenal(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Arsenal {
+    let models: Vec<bxr.MeshId> = []
+    let parts: Vec<bxr.MeshId> = []
+    for i in 0..GUNS.to_u64() {
+        let part = bxr.geo.Mesh.new()
+        models.push(w.mesh(firearm(t, i.to_u32(), mut part)))
+        parts.push(w.mesh(part))
+    }
+    let loads: Vec<bxr.MeshId> = []
+    for k in 0..4u64 {
+        let m = bxr.geo.Mesh.new()
+        match k {
+            0 => for i in 0..2u64 { shell(mut m, t, v((i.to_f32() - 0.5) * 0.030, 0.0, 0.0), false) }
+            1 => for i in 0..3u64 { shell(mut m, t, v((i.to_f32() - 1.0) * 0.027, 0.0, (i % 2).to_f32() * 0.012), true) }
+            _ => {
+                let raw = bxr.geo.Mesh.new()
+                magazine(mut raw, t, if k == 3 { 6 } else { 4 })
+                let small: f32 = if k == 3 { 0.70 } else { 1.0 }
+                m.append(raw, math.Transform.from_scale_rotation_translation(math.Vec3.splat(small), math.Quat.IDENTITY, v(0.0, 0.135, 0.17).scale(small)))
+            }
+        }
+        loads.push(w.mesh(m))
+    }
+    let gun = w.spawn(models[0], ink, math.Vec3.ZERO)
+    let part = w.spawn(parts[0], ink, math.Vec3.ZERO)
+    let cap = bxr.geo.Mesh.new()
+    piece(mut cap, t.rod, BRASS, v(0.0, 0.0, 0.0), v(0.0145, 0.010, 0.0145), rx(1.5708), METAL)
+    piece(mut cap, t.rod, 0xc88b42, v(0.0, 0.0, 0.005), v(0.005, 0.003, 0.005), rx(1.5708), METAL)
+    let cap_id = w.mesh(cap)
+    let caps = [gun; 4]
+    for i in 0..4u64 { caps[i] = w.spawn(cap_id, ink, math.Vec3.ZERO) }
+    let palm = w.mesh(glove(t))
+    let hand = w.spawn(palm, ink, math.Vec3.ZERO)
+    let load = w.spawn(loads[0], ink, math.Vec3.ZERO)
+    let m = bxr.geo.Mesh.new()
+    shell(mut m, t, math.Vec3.ZERO, false)
+    let empty = w.mesh(m)
+    let cases = [gun; 6]
+    for i in 0..6u64 { cases[i] = w.spawn(empty, ink, math.Vec3.ZERO) }
+    // Two crossed stars, so the flash has body from any angle.
+    let star = bxr.geo.Mesh.new()
+    for i in 0..15u64 {
+        let a = i.to_f32() * std.f32.TAU / 15.0
+        let l = 0.10 + 0.17 * rand(7, i.to_u32(), 2)
+        let tip = v(std.f32.sin(a) * l, std.f32.cos(a) * l, -0.10 - 0.13 * rand(7, i.to_u32(), 3))
+        let edge = v(std.f32.cos(a) * 0.040, -std.f32.sin(a) * 0.040, -0.015)
+        facet(mut star, if i % 3 == 0 { 0xffe27a } else if i % 3 == 1 { 0xff9a12 } else { 0xff5a0a }, edge, edge.neg(), tip, FLAT)
+    }
+    piece(mut star, t.bead, 0xffffc8, v(0.0, 0.0, -0.104), v(0.066, 0.066, 0.230), math.Quat.IDENTITY, FLAT)
+    let burst = w.mesh(star)
+    let flash = w.spawn(burst, ink, math.Vec3.ZERO)
+    let tracer = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, color: v(15.0, 2.1, 0.08), opacity: 0.41, flags: bxr.abi.MATF_BLEND })
+    let tube = w.mesh(bxr.geo.cylinder(1.0, 1.0, 6))
+    let trail = w.spawn(tube, tracer, math.Vec3.ZERO)
+    let ring = w.mesh(bxr.geo.ring(0.82, 1.0, 40))
+    let cream = solid(mut w, 0xfff6d6)
+    let scarlet = solid(mut w, 0xff330c)
+    let disc = w.mesh(bxr.geo.disc(1.0, 16))
+    let outer = w.mesh(bxr.geo.ring(0.65, 1.11, 40))
+    let border = w.spawn(outer, solid(mut w, 0x0d1916), math.Vec3.ZERO)
+    let aim = w.spawn(ring, cream, math.Vec3.ZERO)
+    let point = w.spawn(disc, scarlet, math.Vec3.ZERO)
+    let bead = w.mesh(bxr.geo.icosphere(1.0, 1))
+    let pips = [gun; 12]
+    for i in 0..PIPS { pips[i] = w.spawn(bead, cream, math.Vec3.ZERO) }
+    let steps = [gun; 4]
+    for i in 0..4u64 { steps[i] = w.spawn(disc, cream, math.Vec3.ZERO) }
+    Arsenal { models, parts, loads, gun, part, caps, hand, load, flash, cases, trail, aim, point, border, pips, steps }
+}
+
+/// Where the moving part sits, from how far it is open, racked or wound.
+fn part_pose(pose: bxr.input.Pose, scale: f32, id: u32, gape: f32, rack: f32, spin: f32) -> bxr.input.Pose {
+    let pivot = math.Vec3.ZERO
+    let shift = math.Vec3.ZERO
+    let rot = math.Quat.IDENTITY
+    match action_of(id) {
+        BREAK => { pivot = v(0.0, -0.052, -0.172); rot = rx(-0.62 * gape) }
+        TUBE | TIDE => { shift = v(0.0, 0.0, 0.085 * rack) }
+        LEVER => { pivot = v(0.0, -0.040, -0.060); rot = rx(1.05 * std.f32.max(rack, gape * 0.8)) }
+        CLIP => { shift = v(0.0, -0.30 * gape * gape, 0.05 * gape); pivot = v(0.0, -0.05, -0.17); rot = rx(0.5 * gape) }
+        LUNAR => { pivot = v(0.0, 0.0, 0.077 - length_of(id)); rot = rz(spin) }
+        _ => { rot = rz(spin) }
+    }
+    let local = pivot.add(shift).sub(rot.mul_vec3(pivot)).scale(scale)
+    bxr.input.Pose { pos: pose.point(local), rot: pose.rot.mul(rot) }
+}
+
+fn Arsenal.hide(mut a: Arsenal, mut w: bxr.World) {
+    w.set_shown(a.gun, false)
+    w.set_shown(a.part, false)
+    w.set_shown(a.hand, false)
+    w.set_shown(a.load, false)
+    w.set_shown(a.flash, false)
+    w.set_shown(a.trail, false)
+    w.set_shown(a.aim, false)
+    w.set_shown(a.border, false)
+    w.set_shown(a.point, false)
+    for i in 0..4u64 { w.set_shown(a.caps[i], false); w.set_shown(a.steps[i], false) }
+    for i in 0..PIPS { w.set_shown(a.pips[i], false) }
+    for i in 0..6u64 { w.set_shown(a.cases[i], false); a.flying[i].age = 9.0 }
+    a.fresh = true
+    a.kick = 0.0
+    a.shove = 0.0
+    a.gape = 0.0
+    a.rack = 0.0
+    a.since = 9.0
+}
+
+priv fn Arsenal.toss(mut a: Arsenal, pos: math.Vec3, vel: math.Vec3) {
+    a.flying[a.next_case] = Case { age: 0.0, pos, vel, spin: a.next_case.to_f32() }
+    a.next_case = (a.next_case + 1) % 6
+}
+
+fn smooth_to(from: f32, to: f32, rate: f32, dt: f32) -> f32 { from + (to - from) * (1.0 - std.f32.exp(-rate * dt)) }
+
+fn Arsenal.draw(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, f: bxr.input.Frame, aim: bxr.input.Pose, hand: u32, tracked: bool, dt: f32) {
+    let vr = f.mode == bxr.abi.MODE_VR
+    let shown = (r.phase == PLAY || r.phase == READY || r.phase == WRAP) && tracked
+    a.shot = false
+    if !shown { a.hide(mut w); a.last_shot = r.fired; return }
+    let id = r.weapon
+    let class = action_of(id)
+    let hold = feel(id)
+    if a.weapon != id {
+        a.weapon = id
+        w.set_mesh(a.gun, a.models[id.to_u64()])
+        w.set_mesh(a.part, a.parts[id.to_u64()])
+        w.set_mesh(a.load, a.loads[load_of(id)])
+        a.fresh = true
+    }
+    let side = if hand == 1 { 1.0f32 } else { -1.0f32 }
+    let len = length_of(id)
+    let scale: f32 = if id >= 8 { 0.82 } else { 1.0 }
+    // Recoil arrives over two frames, then settles at the gun's own pace.
+    if r.fired > a.last_shot {
+        a.shot = true
+        a.since = 0.0
+        a.shove += 1.0
+        a.spin += 0.9
+        if class != BREAK && id < 8 {
+            a.toss(a.pose.point(v(side * 0.05, 0.03, -0.10)), a.pose.rot.mul_vec3(v(side * 1.05, 1.75, 0.25)))
+        }
+    }
+    a.last_shot = r.fired
+    a.since += dt
+    let push = a.shove * std.f32.min(1.0, dt * 60.0)
+    a.shove -= push
+    a.kick = std.f32.min(1.5, (a.kick + push) * std.f32.exp(-0.62 * hold.spring * dt))
+    let kick = a.kick * (if p.steady { 0.15 } else { 1.0 }) * (if r.braced { 0.62 } else { 1.0 })
+    // Open for as long as the player keeps it open, or for the middle of a
+    // reload that is playing by itself.
+    let done = r.loading()
+    let playing = r.reload > 0.0
+    let opened = r.open || (playing && done < 0.80)
+    if opened && !a.was_loading && class == BREAK {
+        let spent = std.num.min(4u32, r.gun.capacity - r.ammo)
+        for i in 0..spent.to_u64() {
+            let s = if i % 2 == 0 { -1.0f32 } else { 1.0f32 }
+            a.toss(a.pose.point(v(0.022 * s, 0.04, -0.09)), a.pose.rot.mul_vec3(v(0.28 * s + 0.2 * side, 1.9 + 0.2 * i.to_f32(), 1.0)))
+        }
+    }
+    if !opened && a.was_loading { a.rack = 1.0; a.kick += 0.16 }
+    a.was_loading = opened
+    a.gape = smooth_to(a.gape, if opened { 1.0 } else { 0.0 }, if opened { 17.0 } else { 34.0 }, dt)
+    a.rack = std.f32.max(0.0, a.rack - dt * 5.0)
+    let cycling = if (class == TUBE || class == LEVER) && a.since < 0.42 { std.f32.sin(unit((a.since - 0.10) / 0.32) * std.f32.PI) } else { 0.0 }
+    let slide = std.f32.max(cycling, std.f32.sin(a.rack * std.f32.PI))
+    if class == TIDE && (r.open || playing) { slide = 0.5 + 0.5 * std.f32.sin(done * 21.0) }
+    a.spin = std.f32.rem_euclid(a.spin + dt * (0.5 + (if r.open || playing { 3.0 + 13.0 * done } else { 5.0 * kick })), std.f32.TAU)
+
+    let loading = if playing { std.f32.sin(done * std.f32.PI) } else { a.gape * 0.8 }
+    let pose = aim
+    if !vr {
+        let lens = std.f32.min(1.0, 1.0 / f.views[0].proj.x_axis.x)
+        let x = f.desktop.cursor.x
+        let y = f.desktop.cursor.y
+        let z = if id == 2 { -0.315f32 } else { -0.245f32 }
+        let low = if id >= 8 { 0.041f32 } else { 0.0f32 }
+        // The whole gun breathes, and swings in when a hunt begins.
+        let drawn = if r.phase == READY { ease((2.35 - r.ready) / 0.55) } else { 1.0 }
+        let sway = if p.steady { 0.0 } else { 0.0035 * std.f32.sin(f.time * 1.7) }
+        let offset = v(lens * (0.275 * side + x * 0.041), -0.226 - low - loading * 0.074 + y * 0.021 + sway - 0.34 * (1.0 - drawn), z + kick * hold.push * 0.9)
+        let grip = angles(lens * (0.218 * side - 0.196 * x), 0.105 + y * 0.145 - 0.5 * (1.0 - drawn), -side * (0.105 + loading * 0.42 - kick * hold.twist * 0.8))
+        pose = f.head.compose(bxr.input.Pose { pos: offset, rot: grip })
+        pose.rot = pose.rot.mul(rx(kick * hold.climb * 0.72 + loading * 0.10))
+    } else {
+        // A heavy gun trails a quick turn. A second hand halves the lag.
+        if a.fresh { a.lag = aim.rot }
+        let tau = hold.weight * (if r.braced { 0.5 } else { 1.0 })
+        a.lag = a.lag.slerp(aim.rot, 1.0 - std.f32.exp(-dt / std.f32.max(0.001, tau)))
+        pose.rot = a.lag.mul(angles(0.0, kick * hold.climb * 0.75 - (if playing { loading * 0.115 } else { 0.0 }), kick * hold.twist * -side))
+        pose.pos = pose.pos.add(aim.rot.mul_vec3(v(0.0, kick * hold.climb * 0.03, kick * hold.push * 0.8)))
+    }
+    a.fresh = false
+    a.pose = pose
+    a.scale = scale
+    w.set_shown(a.gun, true)
+    w.set_shown(a.part, !(class == CLIP && a.gape > 0.90 && !(r.open && r.fed > 0)))
+    set(mut w, a.gun, pose.pos, pose.rot, math.Vec3.splat(scale))
+    let gape = if class == CLIP && r.open && r.fed > 0 { 0.0 } else { a.gape }
+    let moved = part_pose(pose, scale, id, gape, slide, a.spin)
+    set(mut w, a.part, moved.pos, moved.rot, math.Vec3.splat(scale))
+    let heat = kick * 0.19 + (if gathers(class) && (r.open || playing) { 0.30 * done } else { 0.0 })
+    w.set_param(a.gun, kick * 0.12)
+    w.set_param(a.part, heat)
+
+    // Brass in the chambers.
+    let royal = id == 5 || id == 7
+    let bore = if royal { 0.022f32 } else { 0.018f32 }
+    for i in 0..4u64 {
+        let on = class == BREAK && a.gape > 0.06 && i.to_u32() < (if playing { if done > 0.55 { r.gun.capacity } else { 0 } } else { r.ammo }) && (i < 2 || royal)
+        w.set_shown(a.caps[i], on)
+        if on {
+            let x = if i % 2 == 0 { -bore } else { bore }
+            set(mut w, a.caps[i], moved.point(v(x, -0.044 * (i / 2).to_f32(), -0.078)), moved.rot, math.Vec3.ONE)
+        }
+    }
+
+    // On a flat screen the support hand fetches the shells.
+    w.set_shown(a.hand, !vr)
+    w.set_shown(a.load, false)
+    let support = if id == 2 { 0.24f32 } else { 0.337f32 }
+    let rest = v(0.0, -0.028, 0.085 * (if class == TUBE || class == TIDE { slide } else { 0.0 }) - support * scale)
+    if class == BREAK && gape > 0.0 { rest = v(0.0, rest.y - 0.165 * gape, rest.z + 0.035 * gape) }
+    if !vr || playing {
+        let at = rest
+        if playing && !gathers(class) {
+            let pocket = v(-0.10 * side, -0.36, -0.02)
+            let mouth = if class == CLIP { v(0.0, -0.20, -0.16) } else if class == BREAK { v(0.0, 0.055, -0.055) } else { v(0.0, -0.085, -0.13) }
+            let go = ease(done / 0.24)
+            let come = ease((done - 0.27) / 0.26)
+            let back = ease((done - 0.60) / 0.22)
+            at = rest.lerp(pocket, go).lerp(mouth, come).lerp(rest, back)
+            let carried = done > 0.22 && done < 0.60
+            w.set_shown(a.load, carried)
+            let lay = if class == CLIP { math.Quat.IDENTITY } else { rx(1.5708) }
+            if carried { set(mut w, a.load, pose.point(at.add(v(0.012 * side, 0.040, -0.02))), pose.rot.mul(lay), math.Vec3.ONE) }
+        }
+        set(mut w, a.hand, pose.point(at), pose.rot, v(side, 1.0, 1.0))
+    }
+
+    a.muzzle = pose.point(v(0.0, 0.0, -len * scale))
+    // The flash lives for a couple of frames and never repeats exactly.
+    let bright = a.since < 0.055 && r.fired > 0 && !p.steady
+    w.set_shown(a.flash, bright)
+    if bright {
+        w.set_color(a.flash, match id { 8 => tint(0x48ffff), 11 => tint(0xff2678), 10 => tint(0xffc890), _ => 0xffff_ffff })
+        let turn = rand(r.seed, r.fired, 31) * std.f32.TAU
+        let grow = hold.flash * (0.85 + 0.35 * rand(r.seed, r.fired, 32)) * (1.0 - 0.35 * a.since / 0.055)
+        set(mut w, a.flash, a.muzzle, pose.rot.mul(rz(turn)), v(grow, grow, grow * 1.15))
+    }
+    for i in 0..6u64 {
+        let c = a.flying[i]
+        let live = c.age < 1.1 && !p.steady
+        w.set_shown(a.cases[i], live)
+        if !live { continue }
+        c.age += dt
+        c.vel.y -= 9.8 * dt
+        c.pos = c.pos.add(c.vel.scale(dt))
+        // Bounce once on the boards.
+        if c.pos.y < 0.235 && c.vel.y < 0.0 && c.pos.z > -3.2 { c.pos.y = 0.235; c.vel = v(c.vel.x * 0.5, c.vel.y * -0.36, c.vel.z * 0.5) }
+        a.flying[i] = c
+        set(mut w, a.cases[i], c.pos, angles(c.age * 5.0 + c.spin, c.age * 17.0, c.age * 9.0), math.Vec3.ONE)
+    }
+    if vr { a.sight(mut w, p, r, aim, len * scale) }
+}
+
+priv fn Arsenal.sight(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, aim: bxr.input.Pose, len: f32) {
+    let ready = !r.open && r.reload <= 0.0
+    w.set_shown(a.aim, true)
+    w.set_shown(a.border, true)
+    w.set_shown(a.point, true)
+    w.set_shown(a.trail, ready)
+    let ray = aim.forward()
+    let reach = 100.0f32
+    for i in 0..SLOTS {
+        let b = r.birds[i]
+        if b.distance(aim.pos, ray, r.gun.spread + (if p.assist { 0.020 } else { 0.0 })) < 1.0 {
+            reach = std.f32.min(reach, std.f32.max(1.0, b.pos.sub(aim.pos).length() - 1.2 * b.size))
+        }
+    }
+    let on_target = reach < 100.0
+    if !on_target { reach = 6.5 }
+    let end = aim.pos.add(ray.scale(reach))
+    // Blood XR rings are built in the XZ plane, facing +Y. The sight
+    // must face back along the pointing ray, including controller roll.
+    let sight = aim.rot.mul(rx(1.5707963))
+    let radius = reach * (if r.marker > 0.0 { 0.022 + 0.016 * unit(r.marker / 0.38) } else { 0.022 })
+    let step = std.num.min(5u32, 1 + r.combo / 3)
+    let hues = [0xfff6d6u32, 0xffe08a, 0xffb52e, 0xff7a1c, 0xff3b1a]
+    let hue = if !ready { 0x8f9a94u32 } else if r.marker < 0.0 { 0x9fb6bd } else { hues[(step - 1).to_u64()] }
+    set(mut w, a.aim, end, sight, math.Vec3.splat(radius))
+    set(mut w, a.border, end.add(ray.scale(0.018)), sight, math.Vec3.splat(radius))
+    set(mut w, a.point, end, sight, math.Vec3.splat(reach * (if on_target { 0.0085 } else { 0.0058 })))
+    w.set_color(a.aim, tint(if on_target && ready { 0xffc138 } else { hue }))
+    // One bead under the sight for each step of the multiplier.
+    for i in 0..4u64 {
+        let on = i.to_u32() + 1 < step
+        w.set_shown(a.steps[i], on)
+        if !on { continue }
+        let x = (i.to_f32() - (step - 2).to_f32() * 0.5) * 0.0125
+        set(mut w, a.steps[i], end.add(aim.rot.mul_vec3(v(x * reach, -0.036 * reach, 0.0))), sight, math.Vec3.splat(reach * 0.0040))
+        w.set_color(a.steps[i], tint(hue))
+    }
+    let start = aim.pos.add(ray.scale(len))
+    set(mut w, a.trail, start.add(end).scale(0.5), math.Quat.from_rotation_arc(math.Vec3.Y, ray), v(0.0026, reach - len, 0.0026))
+    // Shells left, as beads across the back of the gun.
+    let cap = std.num.min(12u32, r.gun.capacity)
+    let live = (r.ammo * cap + r.gun.capacity - 1) / r.gun.capacity
+    let back = if r.weapon >= 8 { v(0.0, 0.098, -0.095) } else if action_of(r.weapon) == CLIP { v(0.0, 0.052, -0.055) } else { v(0.0, 0.053, -0.020) }
+    for i in 0..PIPS {
+        let on = i.to_u32() < cap
+        w.set_shown(a.pips[i], on)
+        if !on { continue }
+        let x = (i.to_f32() - (cap - 1).to_f32() * 0.5) * 0.0098
+        let full = i.to_u32() < live
+        set(mut w, a.pips[i], a.pose.point(back.add(v(x, 0.0, 0.0)).scale(a.scale)), a.pose.rot, math.Vec3.splat(if full { 0.0040 } else { 0.0024 }))
+        w.set_color(a.pips[i], tint(if !full { 0x3b4a4a } else if live <= 1 { 0xff4a26 } else { 0xffcf5a }))
+    }
+}

@@ -12,6 +12,7 @@ The six fox portraits and three legendary birds are captures of the game's 3D mo
 
 - The page uses [Barlow](docs/assets/fonts/Barlow-OFL.txt) and [Barlow Condensed](docs/assets/fonts/BarlowCondensed-OFL.txt). The headset uses the [B612 atlas](docs/assets/font/OFL.txt) from Blood XR. All three fonts carry the SIL Open Font License.
 - The eighteen [MP3 files](docs/assets/sound) are original Sound plugin generations. The browser decodes and plays the clips locally. Each act has its own instrumental loop. They share a marsh ambience bed, quack, reload, hit and splash effects, two results cues, a purchase sound and a short transition. The four relics have distinct fire sounds. A chime marks ammo and Focus pickups. The new loops have a short tail fade and the effects have trimmed lead-ins and level adjustments.
+- The other twenty-eight MP3 files are original foley, synthesized by [tools/foley.py](tools/foley.py): eight gunshots, hinges, shells, magazines, bolts, pumps, wings, coins and the fox's voice. Run it with NumPy and FFmpeg to rebuild them.
 - The [icon](docs/assets/icon.svg) and [interface symbols](docs/assets/icons.svg) are SVG. The GitHub mark identifies the source link.
 
 ## Illustration prompts

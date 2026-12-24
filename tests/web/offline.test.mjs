@@ -22,7 +22,7 @@ test('an optional download works from a new offline tab and can be removed witho
     const name=(await caches.keys()).find(key=>key.startsWith('blood-hunt:'));
     return (await (await caches.open(name)).keys()).map(r=>r.url);
   });
-  assert.equal(keys.filter(url=>url.endsWith('.mp3')).length,18);
+  assert.equal(keys.filter(url=>url.endsWith('.mp3')).length,46);
   assert.ok(keys.some(url=>url.endsWith('/hunt.wasm')));
   // Close the download tab. All network access is off before the new
   // document, game code or level textures can load.

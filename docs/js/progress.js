@@ -1,5 +1,6 @@
 // A save link is a snapshot, kept in the URL fragment on the client. Device
-// preferences (movement, assist, sound, music, handedness, effects) stay local.
+// preferences (movement, assist, sound, music, handedness, effects, the shell
+// table and loading by hand) stay local.
 import { ENDLESS, PHASE, SAVE } from './game.js';
 
 export const LINK = '#save=';
@@ -29,6 +30,7 @@ function checksum(text) {
 export function pack(words) {
   const copy = [...words];
   copy.fill(0,4,10);
+  copy[15] = copy[15] >>> 16 << 16 >>> 0;
   const text = copy.map(n=>n ? n.toString(36) : '').join('.')
     .replace(/\.{4,}/g,run=>'-'+run.length.toString(36)+'-');
   return LINK + text + '_' + checksum(text);
@@ -56,6 +58,8 @@ export function applySave(hunt, incoming) {
   if (hunt.phase!==PHASE.home || !incoming) return false;
   const words = [...incoming];
   words.splice(4,6,...hunt.save.slice(4,10));
+  // The high half of word 15 counts dares. The low half is this device's setup.
+  words[15] = ((words[15] & 0xffff0000) | (hunt.save[15] & 0xffff)) >>> 0;
   // Never replace a save without keeping a recovery point. Swapping with
   // the previous snapshot also leaves a way to undo that operation.
   try {

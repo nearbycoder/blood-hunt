@@ -1,0 +1,150 @@
+/// The fox's dares and the changes in weather. A dare is an optional side bet
+/// that pays coins. Weather and flock behaviour vary the long middle of the
+/// campaign without moving any goal.
+namespace hunt
+
+const DOUBLE_UP: u32 = 1
+const STREAKER: u32 = 2
+const QUICK_DRAW: u32 = 3
+const NO_FOCUS: u32 = 4
+const FAST_HANDS: u32 = 5
+const NONE_LEFT: u32 = 6
+const SURE_SHOT: u32 = 7
+const LONG_SHOT: u32 = 8
+
+const DARE_OPEN: u32 = 0
+const DARE_DONE: u32 = 1
+const DARE_LOST: u32 = 2
+
+fn dare_for(id: u32, sweep: u32) -> u32 {
+    if id < 2 || id >= STAGES || id % 36 == 35 { return 0 }
+    let card = stage(id)
+    let pick = (id * 5 + id / 6) % 8 + 1
+    let grouped = card.rule == PAIRS || card.rule == GILDED || card.rule == STORM || twist(id) == VEE || twist(id) == COVEY
+    if pick == DOUBLE_UP && (sweep < 2 || !grouped) { pick = QUICK_DRAW }
+    if pick == NONE_LEFT && card.flock == 0 { pick = STREAKER }
+    if pick == STREAKER && card.rule == STREAK { pick = FAST_HANDS }
+    if pick == SURE_SHOT && card.rule == CLEAN { pick = LONG_SHOT }
+    if pick == NO_FOCUS && card.rule == OVERTIME { pick = QUICK_DRAW }
+    pick
+}
+
+fn dare_need(id: u32, dare: u32) -> u32 {
+    let act = id / 36
+    match dare {
+        DOUBLE_UP => 1 + act
+        STREAKER => 6 + 2 * act
+        QUICK_DRAW => 2 + act
+        FAST_HANDS => 2 + act
+        NONE_LEFT => 1 + act
+        SURE_SHOT => 2 + act
+        LONG_SHOT => 2 + act
+        _ => 0
+    }
+}
+
+fn dare_prize(id: u32) -> u32 { 20 + 5 * (id / 6) }
+
+fn dare_text(id: u32, dare: u32) -> str {
+    let n = dare_need(id, dare)
+    match dare {
+        DOUBLE_UP => if n == 1 { "Take two with one shot" } else { "Take two with one shot, $n times" }
+        STREAKER => "Reach a streak of $n"
+        QUICK_DRAW => "Hit $n within a second of takeoff"
+        NO_FOCUS => "Win without using Focus"
+        FAST_HANDS => "Make $n clean loads"
+        NONE_LEFT => if n == 1 { "Win with one escape or fewer" } else { "Win with $n escapes or fewer" }
+        SURE_SHOT => "Win with $n misses or fewer"
+        LONG_SHOT => "Hit $n from over ten metres"
+        _ => ""
+    }
+}
+
+/// Dares that count up finish the moment they are met.
+fn Round.check_dare(mut r: Round, mut w: bxr.World) {
+    if r.dare == 0 || r.dare_state != DARE_OPEN { return }
+    let need = dare_need(r.id, r.dare)
+    let done = match r.dare {
+        DOUBLE_UP => { r.dare_count = r.doubles; r.doubles >= need }
+        STREAKER => { r.dare_count = r.best; r.best >= need }
+        QUICK_DRAW => { r.dare_count = r.quick; r.quick >= need }
+        FAST_HANDS => { r.dare_count = r.cleans; r.cleans >= need }
+        LONG_SHOT => { r.dare_count = r.far; r.far >= need }
+        _ => false
+    }
+    if done { r.meet_dare(mut w); return }
+    let lost = match r.dare {
+        NO_FOCUS => r.used_focus
+        NONE_LEFT => { r.dare_count = r.escaped; r.escaped > need }
+        SURE_SHOT => { r.dare_count = r.fired - r.connected; r.fired - r.connected > need }
+        _ => false
+    }
+    if lost { r.dare_state = DARE_LOST }
+}
+
+priv fn Round.meet_dare(mut r: Round, mut w: bxr.World) {
+    r.dare_state = DARE_DONE
+    if r.message == 0 { r.announce(DARE_MET) }
+    w.sound_near(COINS, 0.5, 1.0)
+    r.cue(CUE_DARE, math.Vec3.ZERO, dare_prize(r.id), 0)
+}
+
+/// The rest are judged when the flock is gone, and only on a win.
+fn Round.judge_dare(mut r: Round, mut w: bxr.World) {
+    if r.dare_state != DARE_OPEN || r.progress < r.card.goal { return }
+    if r.dare == NO_FOCUS || r.dare == NONE_LEFT || r.dare == SURE_SHOT { r.meet_dare(mut w) }
+}
+
+// ── Weather and flock behaviour ─────────────────────────────────────────────
+
+const CALM: u32 = 0
+const GUSTS: u32 = 1
+const FOG: u32 = 2
+const SKIM: u32 = 3
+const VEE: u32 = 4
+const COVEY: u32 = 5
+const WARY: u32 = 6
+
+/// Chosen by hand against each level's rule. Formations need a rule that sends
+/// single birds. A ground never repeats the same change twice in a row.
+fn twist(id: u32) -> u32 {
+    match id {
+        7 | 13 | 21 | 27 | 33 | 44 | 52 | 56 | 58 | 63 | 70 | 82 | 90 | 92 | 99 | 104 => GUSTS
+        10 | 18 | 25 | 38 | 50 | 57 | 62 | 72 | 76 | 80 | 84 | 96 | 102 => FOG
+        6 | 15 | 20 | 28 | 37 | 43 | 45 | 55 | 61 | 67 | 74 | 77 | 85 | 88 | 97 | 103 => SKIM
+        12 | 24 | 36 | 49 | 60 | 93 => VEE
+        19 | 30 | 39 | 46 | 81 | 100 | 105 => COVEY
+        16 | 22 | 31 | 34 | 42 | 48 | 51 | 54 | 59 | 66 | 68 | 73 | 79 | 87 | 91 | 95 | 98 => WARY
+        _ => CALM
+    }
+}
+
+fn twist_name(t: u32) -> str {
+    match t {
+        GUSTS => "Gusts"
+        FOG => "Fog bank"
+        SKIM => "Low flyers"
+        VEE => "Flying V"
+        COVEY => "Covey flush"
+        WARY => "Wary birds"
+        _ => ""
+    }
+}
+
+fn twist_note(t: u32) -> str {
+    match t {
+        GUSTS => "Gusts shove the flock. Lead your shots."
+        FOG => "Fog on the water. Listen for wings."
+        SKIM => "Low flyers hug the lake, then climb."
+        VEE => "They fly in a V. Fire into the middle."
+        COVEY => "The whole covey goes up at once."
+        WARY => "Wary birds dodge a near miss."
+        _ => ""
+    }
+}
+
+/// One line under the objective. A change in the weather is the news.
+fn stage_note(id: u32) -> str {
+    let t = twist(id)
+    if t != CALM { twist_note(t) } else { instruction(stage(id).rule) }
+}

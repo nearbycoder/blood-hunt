@@ -1,10 +1,13 @@
 import { PHASE } from './game.js';
 
 const effects = ['blast', 'rack', 'duck', 'hit', 'splash', 'victory', 'defeat', 'upgrade', 'whoosh',
-  'squirt', 'ray', 'gust', 'pulse', 'charge'];
+  'squirt', 'ray', 'gust', 'pulse', 'charge',
+  'break-open', 'shell-in', 'break-shut', 'pump', 'clip-out', 'clip-in', 'bolt', 'lever', 'latch', 'fill', 'ding', 'fumble',
+  'yip', 'whine', 'purr', 'roar', 'chime', 'snap', 'wings', 'coins',
+  'gun-0', 'gun-1', 'gun-2', 'gun-3', 'gun-4', 'gun-5', 'gun-6', 'gun-7'];
 const tracks = ['trail', 'frontier', 'legends'];
 
-// All sound is recorded material. Blood emits a cue, volume, playback rate
+// Recordings, plus the foley built by tools/foley.py. Blood emits a cue, volume, playback rate
 // and either a world position or a listener-relative sound.
 export class Sound {
   buffers = new Map();
@@ -20,7 +23,19 @@ export class Sound {
         this.context = new AudioContext({ latencyHint: 'interactive' });
       } catch { return; }
       this.output = this.context.createGain();
-      this.output.connect(this.context.destination);
+      // Eight guns, a flock and a legend can land in one frame. Hold the peak.
+      const guard = this.context.createDynamicsCompressor();
+      guard.threshold.value = -9;
+      guard.knee.value = 8;
+      guard.ratio.value = 9;
+      guard.attack.value = .002;
+      guard.release.value = .16;
+      this.output.connect(guard).connect(this.context.destination);
+      // The score opens up as a streak climbs and goes under water in Focus.
+      this.tone = this.context.createBiquadFilter();
+      this.tone.type = 'lowpass';
+      this.tone.frequency.value = 5200;
+      this.tone.connect(this.output);
     }
     this.loadEffects();
     if (this.context.state !== 'running') this.context.resume().catch(() => {});
@@ -63,7 +78,7 @@ export class Sound {
     const ctx = this.context;
     const channel = ctx.createGain();
     channel.gain.value = volume;
-    channel.connect(this.output);
+    channel.connect(loop && this.tone ? this.tone : this.output);
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.playbackRate.value = rate;
@@ -90,6 +105,8 @@ export class Sound {
     this.active = h.phase !== PHASE.home;
     this.soft = h.phase === PHASE.pause || h.phase === PHASE.results;
     this.focus = h.hud[20] === 1;
+    this.streak = h.phase === PHASE.play ? h.hud[10] : 0;
+    this.legend = h.phase === PHASE.play && h.hud[39] > 0;
     this.hidden = hidden;
     if (!this.started) this.loadEffects();
     if (this.context && this.active && !this.muted && this.music && !hidden) {
@@ -110,6 +127,10 @@ export class Sound {
     const master = this.muted || this.hidden ? 0 : .87;
     const marsh = !audible ? 0 : this.soft ? .09 : .24;
     const trail = !audible || !this.music ? 0 : this.soft ? .065 : this.focus ? .08 : .18;
+    // Tension: each catch lets in more of the brass and drums.
+    const open = this.soft ? 2600 : this.focus ? 620 : this.legend ? 17000 : 4200 + 1150 * Math.min(11, this.streak ?? 0);
+    if (open !== this.lastTone) this.tone.frequency.setTargetAtTime(open, this.context.currentTime, open < (this.lastTone ?? 0) ? .05 : .22);
+    this.lastTone = open;
     if (master !== this.lastMaster) this.output.gain.setTargetAtTime(master, this.context.currentTime, .025);
     this.lastMaster = master;
     for (const [name, node] of this.beds) {

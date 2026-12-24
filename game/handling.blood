@@ -1,0 +1,214 @@
+/// How each weapon is held, kicks and gets loaded. The rules live here so the
+/// headset, the mouse and the tests all share them. In VR with two tracked
+/// hands an empty gun opens and waits for the player. Everywhere else the same
+/// motion plays by itself, and a second well timed press finishes it early.
+namespace hunt
+
+const BREAK: u32 = 0
+const TUBE: u32 = 1
+const LEVER: u32 = 2
+const CLIP: u32 = 3
+const TIDE: u32 = 4
+const SOLAR: u32 = 5
+const GALE: u32 = 6
+const LUNAR: u32 = 7
+
+fn action_of(id: u32) -> u32 {
+    match id { 0 | 2 | 5 | 7 => BREAK, 1 => TUBE, 3 => LEVER, 4 | 6 => CLIP, 8 => TIDE, 9 => SOLAR, 10 => GALE, _ => LUNAR }
+}
+
+/// Relics gather their charge from a gesture instead of taking shells.
+fn gathers(class: u32) -> bool { class >= TIDE }
+
+fn action_name(class: u32) -> str {
+    match class {
+        BREAK => "Break action. Load, then flick it shut."
+        TUBE => "Pump action. Feed the tube, then rack it."
+        LEVER => "Lever action. Load the gate, then work the lever."
+        CLIP => "Automatic. Swap the magazine and pull the bolt."
+        TIDE => "Pump the grip to build pressure."
+        SOLAR => "Raise it to the sky to drink sunlight."
+        GALE => "Shake it to wind the storm."
+        _ => "Dip it to the lake to drink moonlight."
+    }
+}
+
+fn load_hint(class: u32, stage: u32) -> str {
+    match stage {
+        0 => match class { CLIP => "Grip a magazine", _ => "Grip some shells" }
+        1 => match class { BREAK => "Drop them in the breech", CLIP => "Push it in from below", _ => "Feed them underneath" }
+        2 => match class { BREAK => "Flick it shut", TUBE => "Rack the pump", LEVER => "Flick the lever", _ => "Pull the trigger to close" }
+        _ => match class {
+            TIDE => "Grip the pump and stroke it"
+            SOLAR => "Point it at the sky"
+            GALE => "Shake it hard"
+            _ => "Dip it to the water"
+        }
+    }
+}
+
+/// The physical character of a gun. Distances are metres, angles radians.
+@derive(Copy)
+struct Feel {
+    push: f32
+    climb: f32
+    twist: f32
+    /// Higher springs settle sooner.
+    spring: f32
+    /// Seconds the barrel trails a one-handed swing. Two hands halve it.
+    weight: f32
+    rumble: f32
+    rumble_ms: f32
+    flash: f32
+}
+
+fn feel(id: u32) -> Feel {
+    match id {
+        0 => Feel { push: 0.055, climb: 0.150, twist: 0.02, spring: 11.0, weight: 0.018, rumble: 0.62, rumble_ms: 70.0, flash: 1.00 }
+        1 => Feel { push: 0.048, climb: 0.120, twist: 0.03, spring: 12.5, weight: 0.022, rumble: 0.60, rumble_ms: 62.0, flash: 0.92 }
+        2 => Feel { push: 0.070, climb: 0.270, twist: 0.09, spring: 9.0, weight: 0.004, rumble: 0.80, rumble_ms: 85.0, flash: 1.45 }
+        3 => Feel { push: 0.036, climb: 0.085, twist: 0.01, spring: 14.0, weight: 0.026, rumble: 0.52, rumble_ms: 38.0, flash: 0.70 }
+        4 => Feel { push: 0.018, climb: 0.030, twist: 0.02, spring: 20.0, weight: 0.010, rumble: 0.34, rumble_ms: 26.0, flash: 0.55 }
+        5 => Feel { push: 0.080, climb: 0.190, twist: 0.04, spring: 8.5, weight: 0.040, rumble: 0.88, rumble_ms: 105.0, flash: 1.32 }
+        6 => Feel { push: 0.022, climb: 0.036, twist: 0.05, spring: 17.0, weight: 0.034, rumble: 0.42, rumble_ms: 34.0, flash: 0.74 }
+        7 => Feel { push: 0.105, climb: 0.250, twist: 0.05, spring: 7.4, weight: 0.050, rumble: 1.00, rumble_ms: 130.0, flash: 1.60 }
+        8 => Feel { push: 0.010, climb: 0.012, twist: 0.02, spring: 24.0, weight: 0.014, rumble: 0.20, rumble_ms: 22.0, flash: 0.50 }
+        9 => Feel { push: 0.030, climb: 0.050, twist: 0.00, spring: 15.0, weight: 0.012, rumble: 0.45, rumble_ms: 55.0, flash: 0.85 }
+        10 => Feel { push: 0.095, climb: 0.120, twist: 0.12, spring: 8.0, weight: 0.036, rumble: 0.82, rumble_ms: 150.0, flash: 1.20 }
+        _ => Feel { push: 0.026, climb: 0.052, twist: 0.03, spring: 16.0, weight: 0.020, rumble: 0.48, rumble_ms: 42.0, flash: 0.80 }
+    }
+}
+
+/// A quick hand has this long from opening the gun to closing it.
+fn clean_par(class: u32) -> f32 { if gathers(class) { 2.0 } else { 3.2 } }
+
+const SWEET_FROM: f32 = 0.52
+const SWEET_TO: f32 = 0.78
+
+/// Open the action and wait. Shells still in the gun stay there.
+fn Round.unload(mut r: Round, mut w: bxr.World) {
+    if r.phase != PLAY || r.open || r.reload > 0.0 || r.ammo >= r.gun.capacity { return }
+    r.open = true
+    r.opened = 0.0
+    r.charge = 0.0
+    r.fed = 0
+    r.kept = r.ammo
+    r.buffered = 0.0
+    let cue = match action_of(r.weapon) { BREAK => BREAK_OPEN, CLIP => CLIP_OUT, TUBE | LEVER => LATCH, _ => LATCH }
+    w.sound_near(cue, 0.55, 1.0)
+    r.cue(CUE_OPEN, math.Vec3.ZERO, r.gun.capacity - r.ammo, 0)
+}
+
+/// One handful fills a break action or a magazine well. A tube takes one shell
+/// at a time, so the caller feeds it on a short rhythm.
+fn Round.feed(mut r: Round, mut w: bxr.World, hand: u32) -> bool {
+    if !r.open || r.phase != PLAY || r.ammo >= r.gun.capacity { return false }
+    let class = action_of(r.weapon)
+    let one = class == TUBE || class == LEVER
+    r.ammo = if one { r.ammo + 1 } else { r.gun.capacity }
+    r.fed += 1
+    let share = r.ammo.to_f32() / r.gun.capacity.to_f32()
+    w.sound_near(if class == CLIP { CLIP_IN } else { SHELL_IN }, 0.62, if one { 0.88 + 0.28 * share } else { 1.0 })
+    w.haptic(hand, 0.55, 28.0)
+    true
+}
+
+/// Add light, wind or water. Loads shells as it fills so stopping early works.
+fn Round.gather(mut r: Round, mut w: bxr.World, amount: f32, hand: u32) {
+    if !r.open || r.phase != PLAY || amount <= 0.0 { return }
+    let before = r.ammo
+    r.charge = std.f32.min(1.0, r.charge + amount)
+    let room = (r.gun.capacity - r.kept).to_f32()
+    r.ammo = r.kept + (room * r.charge + 0.001).to_u32()
+    if r.ammo != before {
+        r.fed += 1
+        w.sound_near(FILL, 0.34, 0.72 + 0.62 * r.charge)
+        w.haptic(hand, 0.18 + 0.35 * r.charge, 18.0)
+    }
+    if r.charge >= 1.0 { r.ammo = r.gun.capacity; r.shut(mut w, hand) }
+}
+
+/// Close whatever is open. Nothing punishes a slow hand, and a quick full load
+/// gives back some Focus.
+fn Round.shut(mut r: Round, mut w: bxr.World, hand: u32) {
+    if !r.open { return }
+    let class = action_of(r.weapon)
+    r.open = false
+    r.cycle = std.f32.max(r.cycle, 0.09)
+    let cue = match class { BREAK => BREAK_SHUT, TUBE => PUMP, LEVER => LEVER_SHUT, CLIP => BOLT, _ => LATCH }
+    w.sound_near(cue, 0.66, 1.0)
+    w.haptic(hand, 0.72, 40.0)
+    r.cue(CUE_SHUT, math.Vec3.ZERO, r.ammo, 0)
+    if r.ammo == r.gun.capacity && r.fed > 0 && r.opened <= clean_par(class) { r.clean_load(mut w) }
+}
+
+fn Round.clean_load(mut r: Round, mut w: bxr.World) {
+    r.cleans += 1
+    r.focus = std.f32.min(FOCUS_TIME, r.focus + 0.75)
+    r.exhausted = false
+    if r.boss <= 0 { r.announce(CLEAN_LOAD) }
+    w.sound_near(DING, 0.42, 1.0)
+}
+
+/// The second press of a timed reload. One try per reload, inside the bright
+/// part of the bar.
+fn Round.time_it(mut r: Round, mut w: bxr.World, hand: u32) -> bool {
+    if r.reload <= 0.0 || r.tried || r.phase != PLAY { return false }
+    let done = 1.0 - r.reload / r.gun.reload
+    // The press that emptied the gun can still be bouncing.
+    if done < 0.16 { return false }
+    r.tried = true
+    if done < SWEET_FROM || done > SWEET_TO {
+        w.sound_near(FUMBLE, 0.35, 1.0)
+        return false
+    }
+    r.reload = 0.0
+    r.buffered = 0.0
+    r.ammo = r.gun.capacity
+    w.haptic(hand, 0.6, 35.0)
+    w.sound_near(match action_of(r.weapon) { BREAK => BREAK_SHUT, TUBE => PUMP, LEVER => LEVER_SHUT, CLIP => BOLT, _ => LATCH }, 0.62, 1.05)
+    r.clean_load(mut w)
+    true
+}
+
+/// How far through loading the gun looks, whichever way it is being loaded.
+fn Round.loading(r: Round) -> f32 {
+    if r.reload > 0.0 { return 1.0 - r.reload / r.gun.reload }
+    if !r.open { return 0.0 }
+    if gathers(action_of(r.weapon)) { return std.f32.max(0.02, r.charge) }
+    std.f32.clamp((r.ammo - r.kept).to_f32() / std.num.max(1u32, r.gun.capacity - r.kept).to_f32(), 0.02, 0.98)
+}
+
+// ── Cues ────────────────────────────────────────────────────────────────────
+// What just happened, for the feathers, the scores in the air and the fox.
+
+const CUE_HIT: u32 = 1
+const CUE_MISS: u32 = 2
+const CUE_OPEN: u32 = 3
+const CUE_SHUT: u32 = 4
+const CUE_CHIP: u32 = 5
+const CUE_FLED: u32 = 6
+const CUE_LAUNCH: u32 = 7
+const CUE_SPLASH: u32 = 8
+const CUE_STEP: u32 = 9
+const CUE_BROKE: u32 = 10
+const CUE_LEGEND: u32 = 11
+const CUE_RAGE: u32 = 12
+const CUE_CAUGHT: u32 = 13
+const CUE_DARE: u32 = 14
+const CUE_WON: u32 = 15
+const CUES: u64 = 12
+
+@derive(Copy)
+struct Cue {
+    kind: u32 = 0
+    pos: math.Vec3 = math.Vec3.ZERO
+    value: u32 = 0
+    bird: u32 = 0
+}
+
+fn Round.cue(mut r: Round, kind: u32, pos: math.Vec3, value: u32, bird: u32) {
+    if r.cue_count >= CUES { return }
+    r.cues[r.cue_count] = Cue { kind, pos, value, bird }
+    r.cue_count += 1
+}

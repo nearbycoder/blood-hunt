@@ -1,5 +1,5 @@
 import { supportedModes } from '../host/xr/session.js';
-import { Hunt, ENDLESS, RANGE, SAVE, LEGACY_SAVE, PHASE } from './game.js';
+import { Hunt, ENDLESS, RANGE, SAVE, LEGACY_SAVE, PHASE, SCHOOL } from './game.js';
 import { Runtime } from './runtime.js';
 import { Offline } from './offline.js';
 import { LINK, pack, unpack, summary, previous, applySave } from './progress.js';
@@ -133,6 +133,7 @@ function showArmory() {
 function refreshProfile() {
   const {stars,cleared} = summary(hunt.save);
   $('#star-total').textContent = stars + ' / ' + ENDLESS * 3;
+  for (const link of $$('.lesson-link')) link.hidden = !!hunt.extra[15] || cleared > 2;
   for (const label of $$('[data-action="play"] span',$('#site'))) {
     label.textContent = cleared === ENDLESS ? 'Replay' : cleared ? 'Continue' : 'Play now';
     label.parentElement.title = 'Level ' + (hunt.next+1) + ' · ' + hunt.stages[hunt.next].name;
@@ -251,6 +252,7 @@ async function handle(trigger) {
   switch (action) {
     case 'play': play(hunt.next); break;
     case 'endless': play(ENDLESS); break;
+    case 'lesson': play(SCHOOL); break;
     case 'level': play(id); break;
     case 'retry': play(hunt.hud[1],hunt.hud[28],hunt.hud[2]); break;
     case 'practice': play(RANGE); break;

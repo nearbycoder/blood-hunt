@@ -5,14 +5,30 @@ namespace hunt
 const CINDER: u32 = 7
 const SUN: u32 = 8
 const MOON: u32 = 9
+/// The Sun King's embers and the Moon Reaver's reflections. Neither counts as
+/// a catch, and neither can cost a streak.
+const SUNLET: u32 = 10
+const MIRAGE: u32 = 11
+/// The wooden duck in the lesson.
+const DECOY: u32 = 12
 const CAUGHT: i32 = -1
 const GONE: i32 = -2
+/// Seconds each legend takes to arrive.
+const ARRIVAL: f32 = 1.5
 
 fn legend_name(act: u32) -> str {
     match act {
         0 => "Cinderwing"
         1 => "Sun King"
         _ => "Moon Reaver"
+    }
+}
+
+fn legend_tip(act: u32) -> str {
+    match act {
+        0 => "It dives close. Hold your nerve."
+        1 => "Shoot its embers to win back shells."
+        _ => "Two are reflections. Find the ruby."
     }
 }
 
@@ -25,6 +41,7 @@ fn Round.summon(mut r: Round, mut w: bxr.World, width: f32) {
     if r.id != RANGE { r.banked = r.rating() }
     r.boss = hp.to_i32()
     r.reload = 0.0
+    r.open = false
     r.ammo = r.gun.capacity
     r.focus = FOCUS_TIME
     r.exhausted = false
@@ -32,15 +49,17 @@ fn Round.summon(mut r: Round, mut w: bxr.World, width: f32) {
     r.marker = 0.0
     r.message = 0
     r.spawn = 0.45
+    r.drama = 0.0
+    r.raging = false
     let boss = Bird {
         state: FLYING
         kind: CINDER + act
         hp
-        size: 1.62
+        size: 1.72
         depth: 10.2
         side: if r.seed % 2 == 0 { 1.0 } else { -1.0 }
         span: width * 0.91
-        duration: 6.6 + 0.77 * act.to_f32()
+        duration: 8.5 + 0.5 * act.to_f32()
         phase: rand(r.seed, act, 22) * std.f32.TAU
     }
     boss.pos = boss.path(0.0)
@@ -49,36 +68,166 @@ fn Round.summon(mut r: Round, mut w: bxr.World, width: f32) {
         if r.birds[i].state == FREE { slot = i; break }
     }
     r.birds[slot] = boss
+    w.sound_near(ROAR, 0.62, 1.12 - 0.12 * act.to_f32())
     w.sound_near(SWISH, 0.50, 0.67)
-    w.sound(QUACK, boss.pos, 0.64, 0.67)
+    for h in 0..2u64 { w.haptic(h.to_u32(), 0.5, 420.0) }
+    r.cue(CUE_LEGEND, boss.pos, act, boss.kind)
 }
 
-// Keep each route in the seated field. A broad sweeping dive, a loop around
-// the sun, then a crossing figure eight which comes closer on the second pass.
-fn Bird.legend_path(b: Bird, t: f32) -> math.Vec3 {
-    let a = t * std.f32.TAU
-    let x = -0.80 * std.f32.cos(a * 1.33)
-    let y = 0.24 + 0.107 * std.f32.sin(a * 2.5)
-    let d = b.depth + 0.82 * std.f32.cos(a * 2.0)
-    if b.kind == SUN {
-        x = -0.78 * std.f32.cos(a * 1.65)
-        y = 0.208 + 0.14 * std.f32.sin(a * 1.65)
-        d -= 1.3 * std.f32.sin(a)
-    } else if b.kind == MOON {
-        x = -0.80 * std.f32.cos(a * 1.72)
-        y = 0.213 + 0.14 * std.f32.sin(a * 3.44)
-        d += 1.12 * std.f32.sin(a)
+priv fn Round.boss_slot(r: Round) -> u64 {
+    for i in 0..SLOTS {
+        if r.birds[i].state == FLYING && r.birds[i].kind >= CINDER && r.birds[i].kind <= MOON { return i }
     }
-    let away = ease((t - 0.89) / 0.11)
-    d += 10.0 * away
-    let height = 1.49 + (y + away * 0.44) * d
-    v(b.side * b.span * x * d, 0.36 + (height - 0.36) * ease(t / 0.108), -d)
+    SLOTS
+}
+
+/// The part of the fight that happens around the bird.
+fn Round.direct(mut r: Round, mut w: bxr.World, dt: f32, width: f32) {
+    let before = r.drama
+    r.drama += dt
+    let slot = r.boss_slot()
+    if slot == SLOTS { return }
+    let boss = r.birds[slot]
+    let arrived = before < ARRIVAL && r.drama >= ARRIVAL
+    if boss.kind == SUN && (arrived || (r.raging && before < 90.0 && r.drama >= 90.0)) { r.escort(slot, SUNLET, 3) }
+    if boss.kind == MOON && arrived { r.escort(slot, MIRAGE, 2) }
+    for i in 0..SLOTS {
+        if r.birds[i].state == FLYING && (r.birds[i].kind == SUNLET || r.birds[i].kind == MIRAGE) {
+            r.birds[i].age = boss.age - 0.05
+        }
+    }
+    if arrived { w.sound(QUACK, boss.pos, 0.64, 0.60) }
+}
+
+priv fn Round.escort(mut r: Round, slot: u64, kind: u32, count: u32) {
+    r.dismiss()
+    let boss = r.birds[slot]
+    let left = count
+    for i in 0..SLOTS {
+        if left == 0 { break }
+        if r.birds[i].state != FREE { continue }
+        left -= 1
+        r.birds[i] = Bird {
+            state: FLYING, kind, hp: 1
+            size: if kind == SUNLET { 0.40 } else { boss.size }
+            depth: boss.depth, side: boss.side, span: boss.span
+            duration: boss.duration, phase: boss.phase
+            route: left + 1
+            // An escort shares the legend's clock, a hair behind it.
+            age: boss.age - 0.05
+            altitude: 0.05
+        }
+        r.birds[i].pos = boss.pos
+    }
+}
+
+/// Hits below the last one. Half armour turns the fight up.
+fn Round.wound(mut r: Round, mut w: bxr.World, idx: u64) {
+    let hp = r.birds[idx].hp
+    let kind = r.birds[idx].kind
+    let full = armour(r.zone / 6)
+    r.boss = hp.to_i32()
+    w.sound_near(REFILL, 0.39, 0.78 + 0.09 * (full - hp).to_f32())
+    if !r.raging && hp * 2 <= full {
+        r.raging = true
+        if kind == SUN { r.drama = 89.99 }
+        w.sound_near(ROAR, 0.46, 1.32)
+        r.announce(ENRAGED)
+        r.cue(CUE_RAGE, r.birds[idx].pos, hp, kind)
+    }
+    // A cornered Moon Reaver trades places with one of its reflections.
+    if kind == MOON && r.raging {
+        for i in 0..SLOTS {
+            let m = r.birds[i]
+            if m.state != FLYING || m.kind != MIRAGE { continue }
+            let mine = r.birds[idx].route
+            r.birds[idx].route = m.route
+            r.birds[i].route = mine
+            r.birds[i].flash = 0.22
+            break
+        }
+    }
+}
+
+/// An ember gives a shell back. A reflection just bursts.
+fn Round.shatter(mut r: Round, mut w: bxr.World, idx: u64) {
+    let b = r.birds[idx]
+    r.birds[idx].state = FREE
+    r.last_kind = 0
+    r.cue(CUE_CHIP, b.pos, 0, b.kind)
+    if b.kind == SUNLET {
+        r.ammo = std.num.min(r.gun.capacity, r.ammo + 2)
+        r.score += 150
+        w.sound_near(REFILL, 0.44, 1.35)
+    } else {
+        w.sound_near(CHIME, 0.36, 0.62)
+        r.announce(MIRAGE_POP)
+    }
+}
+
+fn Round.dismiss(mut r: Round) {
+    for i in 0..SLOTS {
+        if r.birds[i].kind == SUNLET || r.birds[i].kind == MIRAGE { r.birds[i].state = FREE }
+    }
+}
+
+fn Round.triumph(mut r: Round, mut w: bxr.World) {
+    r.dismiss()
+    r.linger = 0.9
+    let at = math.Vec3.ZERO
+    for i in 0..SLOTS { if r.birds[i].state == FALLING && r.birds[i].kind == r.last_kind { at = r.birds[i].pos } }
+    r.cue(CUE_CAUGHT, at, bounty(r.zone / 6), r.last_kind)
+    w.sound_near(COINS, 0.6, 0.8)
+    w.sound_near(CHIME, 0.5, 1.5)
+}
+
+// Every route stays in the seated field. Cinderwing bursts from the lake and
+// dives past the dock. The Sun King comes down from the zenith and loops. The
+// Moon Reaver crosses in a figure eight with its reflections.
+fn Bird.legend_path(b: Bird, t: f32) -> math.Vec3 {
+    // An escort was called late, so it borrows the legend's own clock.
+    let clock = if b.kind == MIRAGE || b.kind == SUNLET { t + b.altitude / b.duration } else { t }
+    let s = clock * b.duration
+    let open = ease((s - 0.95) / 1.0)
+    let a = std.f32.max(0.0, s - 0.95)
+    let away = ease((clock - 0.90) / 0.10)
+    if b.kind == CINDER {
+        let x = 0.80 * std.f32.sin(a * 1.16) * open
+        // Two dives. The bird crosses low and near, then climbs back out.
+        let dive = ease(1.0 - (s - 3.65).abs() / 0.95) + ease(1.0 - (s - 6.35).abs() / 0.95)
+        let slope = 0.27 + 0.06 * std.f32.sin(a * 2.2) - 0.19 * dive
+        let d = b.depth - 4.4 * dive + 10.0 * away
+        let height = 1.49 + (slope + away * 0.44) * d
+        let burst = ease(s / 0.80)
+        return v(b.side * b.span * x * d, -0.55 + (height + 0.55) * burst, -d)
+    }
+    if b.kind == SUN || b.kind == SUNLET {
+        let x = 0.76 * std.f32.sin(a * 1.42) * open
+        let slope = 0.215 + 0.145 * std.f32.cos(a * 1.42)
+        let d = b.depth - 1.6 * std.f32.sin(a * 0.9) + 10.0 * away
+        // Down a shaft of light from overhead.
+        let from = 0.62 + (slope - 0.62) * ease(s / 1.25)
+        let mid = v(b.side * b.span * x * d, 1.49 + (from + away * 0.44) * d, -d)
+        if b.kind == SUN { return mid }
+        let turn = s * 2.3 + b.route.to_f32() * std.f32.TAU / 3.0
+        let ring = 1.30 * ease((s - ARRIVAL) / 0.6)
+        return mid.add(v(std.f32.cos(turn) * ring, std.f32.sin(turn) * ring * 0.9, 0.3 * std.f32.sin(turn)))
+    }
+    let split = ease((s - ARRIVAL) / 0.7)
+    // Route 0 is the real one at first. A swap only trades the numbers.
+    let lane = b.route.to_f32() * std.f32.TAU / 3.0 * split
+    let x = 0.78 * std.f32.sin(a * 1.30 + lane) * std.f32.max(open, split)
+    let slope = 0.215 + 0.145 * std.f32.sin(a * 2.60 + lane * 2.0) * open
+    let d = b.depth + 1.12 * std.f32.sin(a * 0.8 + lane) + 10.0 * away
+    let height = 1.49 + (slope + away * 0.44) * d
+    // Rises as its own reflection, straight up through the surface.
+    v(b.side * b.span * x * d, -0.50 + (height + 0.50) * ease(s / 0.80), -d)
 }
 /// A plume of coals, a radiant sun disk and a crescent of ice. Keep the
 /// ornamentation on the head mesh so the largest encounter adds no draw calls.
-fn regalia(mut m: bxr.geo.Mesh, t: Tools, kind: u32) {
+fn regalia(mut m: bxr.geo.Mesh, t: Tools, kind: u32, hollow: bool) {
     let trim = if kind == MOON { 0xbaf4ffu32 } else { 0xffc94cu32 }
-    let stone = if kind == MOON { 0xf7135bu32 } else if kind == SUN { 0x00cbbeu32 } else { 0xff4305u32 }
+    let stone = if hollow { 0x39508au32 } else if kind == MOON { 0xf7135bu32 } else if kind == SUN { 0x00cbbeu32 } else { 0xff4305u32 }
     // Twin cheek feathers, a bright gorget and long split tail streamers.
     for i in 0..2u64 {
         let s = if i == 0 { -1.0f32 } else { 1.0f32 }
@@ -119,6 +268,6 @@ fn regalia(mut m: bxr.geo.Mesh, t: Tools, kind: u32) {
             piece(mut m, t.bead, trim, mid.add(p), math.Vec3.splat(f), math.Quat.IDENTITY, FLAT)
         }
         piece(mut m, t.bead, stone, mid, v(0.086, 0.136, 0.089), math.Quat.IDENTITY, METAL)
-        piece(mut m, t.spike, 0xff7294, mid.add(v(0.0, 0.103, 0.0)), v(0.061, 0.16, 0.055), math.Quat.IDENTITY, FLAT)
+        piece(mut m, t.spike, if hollow { 0x6d86b8 } else { 0xff7294 }, mid.add(v(0.0, 0.103, 0.0)), v(0.061, 0.16, 0.055), math.Quat.IDENTITY, FLAT)
     }
 }

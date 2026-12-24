@@ -45,6 +45,12 @@ struct Bird {
     flash: f32 = 0.0
     reward: u32 = 0
     hit_at: math.Vec3 = math.Vec3.ZERO
+    twist: u32 = CALM
+    /// Seconds of alarm left after a near miss, and which way the bird breaks.
+    alarm: f32 = 0.0
+    dodge: f32 = 0.0
+    /// Metres ahead of the middle of a formation.
+    lead: f32 = 0.0
 }
 
 /// `span` is half the width of the firing lane at one metre. A narrow phone
@@ -85,26 +91,59 @@ fn launch(run: Round, width: f32) -> Bird {
     let altitude = 0.13 + rand(seed, n, 3) * 0.20
     if rule == STORM || (rule == FINALE && (n < 15 || n >= 33)) { altitude = 0.11 + (n % 3).to_f32() * 0.125 }
     if paired || (rule == FINALE && n >= 15 && n < 33) { altitude = if (n + (if rule == GILDED { (n / 2) % 2 } else { 0 })) % 2 == 0 { 0.12 } else { 0.32 } }
+    let phase = rand(seed, n, 5) * std.f32.TAU
+    let reach = width * (0.82 + rand(seed, n, 1) * 0.16)
+    let lead: f32 = 0.0
+    if run.twist == VEE {
+        // Five birds share one crossing. The leader flies in front and
+        // each pair behind it sits further back, one above and one below.
+        let wave = n / 5
+        let rank = n % 5
+        let arm = (rank + 1) / 2
+        side = if (wave + seed) % 2 == 0 { 1.0 } else { -1.0 }
+        route = wave % 2
+        depth = 8.4 + 0.45 * arm.to_f32()
+        altitude = 0.215 + 0.072 * arm.to_f32() * (if rank % 2 == 0 { 1.0 } else { -1.0 })
+        phase = rand(seed, wave, 5) * std.f32.TAU
+        reach = width * 0.80
+        lead = std.f32.min(1.05, width * 1.45) * (1.0 - arm.to_f32())
+        stay = run.card.stay * 1.06
+        size = if big { 1.2 } else { 0.95 }
+    }
     let b = Bird {
         state: FLYING
         kind
+        twist: run.twist
         hp: if big { 2 } else { 1 }
         side
         depth
         size: size * (if run.id < 3 { 1.15 } else { 1.0 })
-        span: width * (0.82 + rand(seed, n, 1) * 0.16)
+        span: reach
         altitude
         route
         curve: run.card.curve + challenge * 0.45
-        duration: stay * (if big { 1.20 } else if kind == TEAL { 0.92 } else { 1.0 })
-        phase: rand(seed, n, 5) * std.f32.TAU
+        duration: stay * (if run.twist == VEE { 1.0 } else if big { 1.20 } else if kind == TEAL { 0.92 } else { 1.0 })
+        phase
+        lead
     }
     b.pos = b.path(0.0)
     b
 }
 
-fn Bird.path(b: Bird, t: f32) -> math.Vec3 {
-    if b.kind >= CINDER { return b.legend_path(t) }
+/// How fast a bird lives. Alarm quickens it. A hit makes a legend reel.
+fn Bird.tempo(b: Bird, raging: bool) -> f32 {
+    if b.kind >= CINDER && b.kind <= MIRAGE {
+        if b.flash > 0.0 { return 0.40 }
+        return if raging { 1.12 } else { 1.0 }
+    }
+    if b.alarm > 0.0 { 1.45 } else { 1.0 }
+}
+
+fn Bird.path(b: Bird, clock: f32) -> math.Vec3 {
+    if b.kind == DECOY { return v(b.span + 0.05 * std.f32.sin(b.age * 0.9), 0.30 + 0.03 * std.f32.sin(b.age * 2.2), -b.depth) }
+    if b.kind >= CINDER { return b.legend_path(clock) }
+    // A gust carries a bird forward, then holds it on the wind.
+    let t = if b.twist == GUSTS { clock + 0.046 * std.f32.sin(clock * 2.0 * std.f32.TAU + b.phase) - 0.046 * std.f32.sin(b.phase) } else { clock }
     let arc = std.f32.sin(t * std.f32.PI)
     let a = b.phase + t * std.f32.TAU
     let x = (t * 2.0 - 1.0) * 0.90
@@ -159,17 +198,29 @@ fn Bird.path(b: Bird, t: f32) -> math.Vec3 {
             distance += 1.3 * std.f32.sin(a)
         }
     }
+    if b.twist == GUSTS { x += 0.09 * std.f32.sin(clock * 1.5 * std.f32.TAU + b.phase) * arc }
+    if b.twist == SKIM {
+        // Wingtips on the water for the first half, then a steep climb.
+        let climb = ease((t - 0.46 - 0.10 * std.f32.sin(b.phase)) / 0.20)
+        let low = -0.105 + 0.013 * std.f32.sin(a * 3.0)
+        let flee = ease((t - 0.86) / 0.14)
+        let away = distance + flee * 7.0
+        let level = low + (std.f32.clamp(y, 0.035, 0.405) - low) * climb
+        let rise = 1.5 + away * (level + flee * 0.14)
+        return v(b.side * b.span * x * away, 0.32 + (rise - 0.32) * ease(t / 0.10), -away)
+    }
     // The bird rises out of the water, then banks up and away into the distance.
     let lift = ease(t / 0.14)
     let flee = ease((t - 0.86) / 0.14)
     distance += flee * 7.0
-    let height = 1.5 + distance * (std.f32.clamp(y, 0.035, 0.405) + flee * 0.42)
-    v(b.side * b.span * x * distance, 0.32 + (height - 0.32) * lift, -distance)
+    let height = 1.5 + distance * (std.f32.clamp(y, 0.035, 0.405) + flee * 0.14)
+    v(b.side * (b.span * x * distance + b.lead), 0.32 + (height - 0.32) * lift, -distance)
 }
 
 fn Bird.fly(mut b: Bird, dt: f32) {
     b.age += dt
     b.flash = std.f32.max(0.0, b.flash - dt)
+    b.alarm = std.f32.max(0.0, b.alarm - dt)
     if b.state == FLYING {
         let t = b.age / b.duration
         b.pos = b.path(t)
@@ -196,6 +247,7 @@ fn Bird.distance(b: Bird, origin: math.Vec3, dir: math.Vec3, spread: f32) -> f32
     let delta = offset.sub(dir.scale(along))
     let radius = 0.42 * b.size + spread * along
     let facing: f32 = if b.velocity.x < 0.0 { -1.0 } else { 1.0 }
+    if b.kind == SUNLET { return delta.length() / (0.34 + spread * along) }
     let head = delta.add(v(0.46 * facing, 0.18, 0.0).scale(b.size))
     let miss = std.f32.min(delta.length() / radius, head.length() / (0.20 * b.size + spread * along))
     miss
@@ -207,10 +259,10 @@ fn Round.separate(mut r: Round, dt: f32) {
     let lifts = [0.0f32; 12]
     for i in 0..SLOTS {
         let b = r.birds[i]
-        if b.state != FLYING { continue }
+        if b.state != FLYING || b.kind >= CINDER || b.twist == VEE { continue }
         for j in 0..i {
             let other = r.birds[j]
-            if other.state != FLYING { continue }
+            if other.state != FLYING || other.kind >= CINDER { continue }
             let x = b.pos.x / b.pos.z - other.pos.x / other.pos.z
             let y = (1.6 - b.pos.y) / b.pos.z - (1.6 - other.pos.y) / other.pos.z
             let delta = y + b.shift - other.shift
@@ -222,12 +274,25 @@ fn Round.separate(mut r: Round, dt: f32) {
     }
     for i in 0..SLOTS {
         let b = r.birds[i]
-        if b.state != FLYING { continue }
+        if b.state != FLYING || b.kind == SUNLET || b.kind == DECOY { continue }
         let depth = -b.pos.z
         let low = std.f32.min(0.0, 1.65 - b.pos.y)
         let high = std.f32.max(0.0, 1.6 + 0.405 * depth - b.pos.y)
         let delta = std.f32.clamp((lifts[i] * 12.0 - b.shift * 2.7) * dt, -0.4 * dt, 0.4 * dt)
+        if b.alarm > 0.0 { delta = b.dodge * 0.30 * dt }
         r.birds[i].shift = std.f32.clamp(b.shift + delta, low / depth, high / depth)
         r.birds[i].pos.y += r.birds[i].shift * depth
+    }
+}
+
+/// A near miss sends the closest birds up or down and hurries them along.
+fn Round.startle(mut r: Round, eye: math.Vec3, dir: math.Vec3) {
+    for i in 0..SLOTS {
+        let b = r.birds[i]
+        if b.state != FLYING || b.kind >= CINDER || b.alarm > 0.0 { continue }
+        if b.distance(eye, dir, 0.075) > 1.6 { continue }
+        let above = b.pos.sub(eye).normalize_or_zero().y > dir.y
+        r.birds[i].alarm = 0.42
+        r.birds[i].dodge = if above || b.pos.y < 2.2 { 1.0 } else { -1.0 }
     }
 }

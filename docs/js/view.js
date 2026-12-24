@@ -1,4 +1,4 @@
-import { ENDLESS, PHASE, RANGE, ZONES } from './game.js';
+import { ENDLESS, PHASE, RANGE, SCHOOL, ZONES } from './game.js';
 import { summary } from './progress.js';
 
 export const $ = (selector, node = document) => node.querySelector(selector);
@@ -11,7 +11,7 @@ export const tool = (cmd, label, glyph, css = '') =>
   `<button class="icon-button ${css}" data-action="${cmd}" title="${label}" aria-label="${label}">${icon(glyph)}</button>`;
 const coin = value => `<span class="coins">${icon('coin')}${number(value)}</span>`;
 const stars = n => `<span class="stars" aria-label="${n} of 3 stars">${[1,2,3].map(k => `<i class="${k <= n ? 'lit' : ''}">${icon('star')}</i>`).join('')}</span>`;
-const levelTitle = (id, zone) => id === RANGE ? `Test fire · ${zone}` : id === ENDLESS ? `Endless · ${zone}` : `Level ${pad(id + 1)} · ${zone}`;
+const levelTitle = (id, zone) => id === SCHOOL ? `First steps · ${zone}` : id === RANGE ? `Test fire · ${zone}` : id === ENDLESS ? `Endless · ${zone}` : `Level ${pad(id + 1)} · ${zone}`;
 
 const objective = stage => stage.objective;
 
@@ -51,7 +51,7 @@ export function missions(h, zone) {
     return `<button class="level" data-action="level" data-n="${id}" ${locked ? 'disabled' : ''}
       title="${locked ? 'Complete level ' + id + ' to unlock' : 'Play ' + stage.name} · ${objective(stage)}">
       <span class="rank">${pad(id + 1)}</span>
-      <span class="stage-name">${stage.name}<small>${h.rules[stage.rule]}${best ? ' · Best ' + number(best) : ''}</small></span>
+      <span class="stage-name">${stage.name}<small>${h.rules[stage.rule]}${h.label(14,id) ? ' · ' + h.label(14,id) : ''}${best ? ' · Best ' + number(best) : ''}</small></span>
       ${locked ? icon('lock') : count ? stars(count) : icon('play')}
     </button>`;
   }).join('');
@@ -66,10 +66,10 @@ const notes = [
   'Heavy shot for dense flocks. Each blast hits up to three birds.',
   'A drum of twelve shells for sustained automatic fire.',
   'Enough power to drop four crowned ducks in a single blast.',
-  'Hold to spray a rapid stream. Each hit restores twice as much Focus.',
-  'Line up one duck at a time. Every catch scores 50% more points.',
-  'A wide vortex that sweeps up to four birds, even crowned ones.',
-  'Hold for heavy automatic fire. Every third catch in a streak returns a shell.',
+  'Hold to spray a rapid stream. Each hit restores twice as much Focus. Pump it to refill.',
+  'Line up one duck at a time. Every catch scores 50% more points. Hold it to the sky to recharge.',
+  'A wide vortex that sweeps up to four birds, even crowned ones. Shake it to rewind.',
+  'Hold for heavy automatic fire. Every third catch in a streak returns a shell. Dip it to the lake to refill.',
 ];
 const rows = [[0,350],[351,350],[701,350],[1052,350],[0,370],[371,321],[692,364],[1056,346],
   [0,356],[357,317],[675,381],[1057,345]];
@@ -127,9 +127,9 @@ export function armory(h, selected, practiceZone) {
 }
 
 const controls = [
-  [['Aim & shoot','Move + click'], ['Focus','Hold Shift or right-click'], ['Reload','R or empty the gun'], ['Move on dock','A / D when enabled'], ['Pause','Esc or P']],
-  [['Aim & shoot','Tap a duck'], ['Automatic fire','Hold and drag'], ['Slow time','Tap Focus'], ['Reload','Tap the shells'], ['Pause','Tap Ⅱ']],
-  [['Aim & shoot','Point + trigger or pinch'], ['Focus','Grip or pinch Focus'], ['Reload','A / X or pinch Shots'], ['Pause','B / Y or aim at Pause'], ['Recenter','Click either stick'], ['Move on dock','Left stick when enabled']],
+  [['Aim & shoot','Move + click'], ['Focus','Hold Shift or right-click'], ['Reload','R, then again in the bright zone'], ['Move on dock','A / D when enabled'], ['Pause','Esc or P']],
+  [['Aim & shoot','Tap a duck'], ['Automatic fire','Hold and drag'], ['Slow time','Tap Focus'], ['Reload','Tap the shells, twice for speed'], ['Pause','Tap Ⅱ']],
+  [['Aim & shoot','Point + trigger or pinch'], ['Load','Grab shells, drop them in, flick shut'], ['Steady the gun','Hold under the barrels'], ['Focus','Gun hand grip or pinch Focus'], ['Quick load','A / X or pinch Shots'], ['Pause','B / Y or aim at Pause'], ['Shell table','Drag its brass handle'], ['Recenter','Click either stick']],
 ];
 export function bindings(tab) {
   return `<div class="tabs" role="group" aria-label="Control scheme">${['Mouse','Touch','Quest'].map((label, i) =>
@@ -145,10 +145,12 @@ const options = [
   ['music','Music','Play the soundtrack during a hunt.'],
   ['lefty','Left-handed','Holds the gun on the left by default.'],
   ['steady','Reduced effects','Soften recoil and muzzle flashes.'],
+  ['handload','Load by hand','In VR, take shells from the table and snap the gun shut.'],
 ];
+const chosen = (h, id, i) => id === 'handload' ? !h.extra[16] : !!h.save[4+i];
 export function settings(h, compact = false) {
   return `<div class="options">${options.slice(0,compact ? 1 : options.length).map(([id, name, hint],i) =>
-    `<button role="switch" aria-checked="${!!h.save[4+i]}" data-action="toggle" data-pref="${id}"><span>${name}<small>${hint}</small></span><i></i></button>`).join('')}</div>`;
+    `<button role="switch" aria-checked="${chosen(h,id,i)}" data-action="toggle" data-pref="${id}"><span>${name}<small>${hint}</small></span><i></i></button>`).join('')}</div>`;
 }
 export function headset(h, available, message) {
   return `<div class="headset">
@@ -167,11 +169,12 @@ export function headset(h, available, message) {
 export function intro(h, touch) {
   const { hud, current } = h;
   const legend = hud[1]===RANGE && hud[2]%6===5 ? h.legends[Math.floor(hud[2]/6)] : undefined;
-  const instruction = legend ? `First up · ${legend.name} · ${legend.armour} armor` : current.instruction || (touch ? 'Tap to shoot · Tap Focus to slow time' : 'Click to shoot · Hold Shift to slow time');
+  const instruction = legend ? `First up · ${legend.name} · ${legend.armour} armor` : current.note || current.instruction || (hud[1]===SCHOOL ? 'Nothing here is timed' : touch ? 'Tap to shoot · Tap Focus to slow time' : 'Click to shoot · Hold Shift to slow time');
+  const dare = h.extra[5] ? `<p class="wager">${icon('star')}Fox’s dare · ${h.words(0)} ${coin(h.extra[9])}</p>` : '';
   return `<div class="brief">
     <div class="eyebrow">${icon('pin')}${levelTitle(hud[1], h.zones[hud[2]])}</div>
     <h2>${hud[1]===RANGE ? h.guns[hud[28]] : current.name}</h2><h3>${objective(current)}</h3>
-    <p>${instruction}</p><div class="start-line"><i></i></div>
+    <p>${instruction}</p>${dare}<div class="start-line"><i></i></div>
   </div>`;
 }
 
@@ -209,6 +212,15 @@ export function results(h) {
       <div class="minor-actions">${btn('range-exit','Armory','gun','link')}${btn('play','Campaign','play','link')}</div>
     </div>`;
   }
+  if (d[1] === SCHOOL) {
+    return `<div class="card result-card trial" role="group" aria-label="Lesson complete">
+      <div class="eyebrow">${icon('star')}First steps</div>
+      <h2>You’re a natural</h2>
+      <p>${d[23] ? `Here’s ${coin(d[23])} to start you off.` : 'The flock is waiting.'}</p>
+      <div class="actions">${btn('play','Start hunting','arrow','primary')}${btn('retry','Once more','restart')}</div>
+      <div class="minor-actions">${btn('home','Home','home','link')}</div>
+    </div>`;
+  }
   const title=endless ? 'Flight over' : won ? last ? 'Campaign complete' : actEnd ? 'Act complete' : 'Level clear' : 'Try again';
   const main = won && !last ? btn('next',actEnd ? 'Next act' : 'Next level','arrow','primary') : won && last ?
     btn('endless','Play endless','endless','primary') : btn('retry','Play again','restart','primary');
@@ -222,6 +234,7 @@ export function results(h) {
       <p>${reason}</p>
       ${d[39]===-1 ? `<div class="bounty">${icon('star')} ${h.legends[Math.floor(d[2]/6)].name} caught · +${coin(h.legends[Math.floor(d[2]/6)].bounty)}</div>` :
         d[39]===-2 ? '<p class="flew">Legend escaped · Stars protected</p>' : ''}
+      ${h.extra[6]===1 ? `<div class="bounty dare-won">${icon('star')} Fox’s dare done · +${coin(h.extra[9])}</div>` : ''}
       ${d[38] ? foxLink(h,true) : ''}
     </div>
     <div class="result-stats">
@@ -231,6 +244,7 @@ export function results(h) {
         <div><strong>${d[11]}</strong>Best streak</div>
         <div><strong>${coin(d[23])}</strong>Coins won</div>
       </div>
+      ${h.words(1) && !d[38] ? `<p class="teaser">${h.words(1)}</p>` : ''}
       <div class="actions">${main}${btn('shop','Armory','gun')}</div>
       <div class="minor-actions">${won ? btn('retry','Replay','restart','link') : ''}${btn('levels','Levels','levels','link')}${btn('home','Home','home','link')}</div>
     </div>

@@ -58,6 +58,9 @@ struct Board {
     boss: i32 = 0
     focused: bool = false
     loading: bool = false
+    dare: u32 = 0
+    step: u32 = 0
+    bare: bool = false
     hand: u32 = 1
 }
 
@@ -145,23 +148,24 @@ fn Board.footer(mut b: Board, mut w: bxr.World, y: f32) {
     b.button(mut w, "Hunt log", 0.66, y, 0.617, PAGE, LOG_BOOK)
 }
 
-fn Board.menu(mut b: Board, mut w: bxr.World, r: Round) {
+fn Board.menu(mut b: Board, mut w: bxr.World, r: Round, p: Profile) {
     let welcome = r.paused_from == READY && r.ready > 2.34 && r.id != RANGE
     let name = reserve(r.zone)
     let title = if welcome { r.card.name.clone() } else { "Hunt paused" }
     b.sign(mut w, "BLOOD HUNT   /   $name", title)
-    b.line(mut w, mission(r.card), 0.0, 1.856, 0.047)
+    b.line(mut w, if welcome && !p.taught { "New here? First steps takes a minute." } else { mission(r.card) }, 0.0, 1.856, 0.047, if welcome && !p.taught { AMBER } else { PAPER })
     b.button(mut w, if welcome { "Start hunt" } else { "Resume" }, -0.492, 1.65, 0.924, RESUME, 0, 2)
     if r.id == RANGE { b.button(mut w, "Restart", 0.492, 1.65, 0.924, TEST_FIRE, r.zone * GUNS + r.weapon) }
     else { b.button(mut w, if welcome { "Endless flight" } else { "Restart" }, 0.492, 1.65, 0.924, BEGIN, if welcome { STAGES } else { r.id }) }
     b.button(mut w, "Levels", -0.492, 1.44, 0.924, PAGE, SELECT_LEVEL)
     b.button(mut w, "Armory", 0.492, 1.44, 0.924, PAGE, STORE)
     b.button(mut w, "Settings", -0.492, 1.23, 0.924, PAGE, OPTIONS)
-    b.button(mut w, "How to play", 0.492, 1.23, 0.924, PAGE, HELP)
+    if welcome { b.button(mut w, "First steps", 0.492, 1.23, 0.924, BEGIN, SCHOOL, if p.taught { 1 } else { 3 }) }
+    else { b.button(mut w, "How to play", 0.492, 1.23, 0.924, PAGE, HELP) }
     b.footer(mut w, 1.025)
 }
 
-fn Board.finish(mut b: Board, mut w: bxr.World, r: Round) {
+fn Board.finish(mut b: Board, mut w: bxr.World, r: Round, p: Profile) {
     if r.id == RANGE {
         b.sign(mut w, "RANGE REPORT", weapon_name(r.weapon))
         b.line(mut w, "${r.bag} ducks    ${r.score} points", 0.0, 1.824, 0.053, AMBER)
@@ -169,6 +173,17 @@ fn Board.finish(mut b: Board, mut w: bxr.World, r: Round) {
         b.button(mut w, "Next weapon", -0.492, 1.48, 0.924, TEST_FIRE, r.zone * GUNS + ((r.weapon + 1) % GUNS), 2)
         b.button(mut w, "Try again", 0.492, 1.48, 0.924, TEST_FIRE, r.zone * GUNS + r.weapon)
         b.button(mut w, "Armory", -0.492, 1.27, 0.924, PAGE, STORE)
+        b.button(mut w, "Levels", 0.492, 1.27, 0.924, PAGE, SELECT_LEVEL)
+        b.footer(mut w, 1.05)
+        return
+    }
+    if r.id == SCHOOL {
+        b.sign(mut w, "FIRST STEPS", "You're a natural")
+        b.line(mut w, if r.payout > 0 { "+${r.payout} coins to start you off" } else { "The flock is waiting" }, 0.0, 1.825, 0.053, AMBER)
+        b.line(mut w, "The table moves. Drag its brass handle any time.", 0.0, 1.69, 0.042)
+        b.button(mut w, "Start hunting", -0.492, 1.48, 0.924, BEGIN, std.num.min(STAGES - 1, p.completed()), 2)
+        b.button(mut w, "Once more", 0.492, 1.48, 0.924, BEGIN, SCHOOL)
+        b.button(mut w, "Settings", -0.492, 1.27, 0.924, PAGE, OPTIONS)
         b.button(mut w, "Levels", 0.492, 1.27, 0.924, PAGE, SELECT_LEVEL)
         b.footer(mut w, 1.05)
         return
@@ -185,7 +200,9 @@ fn Board.finish(mut b: Board, mut w: bxr.World, r: Round) {
         b.line(mut w, "${legend_name(r.zone/6)}  +${bounty(r.zone/6)} coins    ${r.accuracy()}% accuracy", 0.0, 1.69, 0.042, MINT)
     } else if r.boss == GONE {
         b.line(mut w, "Legend escaped    Stars protected", 0.0, 1.69, 0.042, MINT)
-    } else { b.line(mut w, "${r.accuracy()}% accuracy     Best streak  ${r.best}", 0.0, 1.69, 0.042) }
+    } else { b.line(mut w, "${r.accuracy()}% accuracy     Best streak  ${r.best}", 0.0, 1.722, 0.042) }
+    let more = if r.dare_state == DARE_DONE { "Fox's dare done   +${dare_prize(r.id)}" } else { p.teaser() }
+    if r.boss == 0 && more.len() > 0 { b.line(mut w, more, 0.0, 1.622, 0.038, MINT) }
     let next = if r.won { r.id + 1 } else { r.id }
     let go = if !r.won { "Play again" } else if final_level { "Endless flight" } else if final_act_hunt { "Next act" } else { "Next level" }
     b.button(mut w, go, -0.492, 1.48, 0.924, BEGIN, next, 2)
@@ -207,21 +224,27 @@ fn Board.options(mut b: Board, mut w: bxr.World, p: Profile) {
     let names = ["Dock movement", "Aim assist", "Sound", "Music", "Left hand", "Reduced effects"]
     for i in 0..6u64 {
         let x = if i % 2 == 0 { -0.492f32 } else { 0.492f32 }
-        b.button(mut w, choice(names[i], flags[i]), x, 1.79 - (i / 2).to_f32() * 0.224, 0.924, commands[i], bit(!flags[i]), if flags[i] { 1 } else { 4 })
+        b.button(mut w, choice(names[i], flags[i]), x, 1.79 - (i / 2).to_f32() * 0.179, 0.924, commands[i], bit(!flags[i]), if flags[i] { 1 } else { 4 }, 0.150)
     }
-    b.button(mut w, "Recenter", -0.492, 1.074, 0.924, CENTER)
-    b.button(mut w, "Back", 0.492, 1.074, 0.924, PAGE, 0, 2)
+    b.button(mut w, choice("Load by hand", !p.quickload), -0.492, 1.253, 0.924, HANDLOAD, bit(p.quickload), if p.quickload { 4 } else { 1 }, 0.150)
+    // Tap to raise the table six centimetres. Past the top it starts again.
+    let up = p.table[1]
+    let next = if up >= 6 { 1u32 } else { (up + 9).to_u32() }
+    let lift = up * 3
+    b.button(mut w, if lift > 0 { "Shell table   +$lift cm" } else { "Shell table   $lift cm" }, 0.492, 1.253, 0.924, TABLE, next, 1, 0.150)
+    b.button(mut w, "Recenter", -0.492, 1.074, 0.924, CENTER, 0, 1, 0.150)
+    b.button(mut w, "Back", 0.492, 1.074, 0.924, PAGE, 0, 2, 0.150)
 }
 
 fn Board.help(mut b: Board, mut w: bxr.World) {
     b.sign(mut w, "BLOOD HUNT", "Field guide")
     let lines = [
         "Point and pull the trigger, or pinch to shoot.",
-        "Grip slows time. A or X reloads.",
-        "Or aim at Focus or Shots, then pinch.",
-        "Press B or Y to pause. Click a stick to recenter.",
-        "Gold pays more. Crowns need two standard hits.",
-        "Blue crests give Focus. Red crests refill ammo.",
+        "Free hand: grab shells, load, then flick the gun shut.",
+        "Hold under the barrels to steady them. A or X helps reload.",
+        "Your gun hand's grip slows time. B or Y pauses.",
+        "Drag the brass handle to move the shell table.",
+        "Gold pays more. Crowns take two standard hits.",
         "Win, hit 75% accuracy and build a streak of five."
     ]
     for i in 0..lines.len() {
@@ -294,6 +317,12 @@ priv fn preview_gun(mut g: Game, mut w: bxr.World) {
     let x = g.offset + 0.5 * (length_of(id) - 0.33) * size
     set(mut w, weapon, v(x, 1.805, BOARD_Z + 0.166), angles(1.571, -0.035, 0.14), math.Vec3.splat(size))
     w.set_param(weapon, 0.0)
+    let part = g.scene.kit.part
+    w.set_shown(part, true)
+    w.set_mesh(part, g.scene.kit.parts[id.to_u64()])
+    w.set_param(part, 0.0)
+    set(mut w, part, w.pos(weapon), w.rot(weapon), math.Vec3.splat(size))
+    g.scene.kit.weapon = 99
 }
 
 priv fn panel_ray(ray: bxr.input.Pose) -> math.Vec3 {
@@ -332,7 +361,7 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round, hand: u32) {
     if b.hand != hand { b.hand = hand; b.dirty = true }
     let left = if r.card.timer > 0.0 { std.f32.ceil(r.clock).to_u32() } else { r.escaped }
     let msg = if r.marker > 0.0 { r.award + 1 } else { 0u32 }
-    if b.boss != r.boss || b.note != r.message || b.ammo != r.ammo || b.score != r.score || b.left != left || b.focused != r.slowed || b.exhausted != r.exhausted || b.loading != (r.reload > 0.0) || b.message != msg {
+    if b.boss != r.boss || b.note != r.message || b.ammo != r.ammo || b.score != r.score || b.left != left || b.focused != r.slowed || b.exhausted != r.exhausted || b.loading != (r.reload > 0.0 || r.open) || b.dare != r.dare_count + 100 * r.dare_state || b.step != r.lesson || b.message != msg {
         b.dirty = true
     }
     if b.dirty {
@@ -344,15 +373,17 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round, hand: u32) {
         b.left = left
         b.focused = r.slowed
         b.exhausted = r.exhausted
-        b.loading = r.reload > 0.0
+        b.loading = r.reload > 0.0 || r.open
+        b.dare = r.dare_count + 100 * r.dare_state
+        b.step = r.lesson
         b.message = msg
         b.plate(mut w, -0.803 * side, DASH_Y, 1.86, 0.34, 0)
         b.plate(mut w, -0.803 * side, DASH_Y + 0.16, 1.73, 0.014, 2, 0.011)
         b.plate(mut w, 0.879 * side, DASH_Y, 0.43, 0.22, 0)
-        let goal = if r.id == RANGE { "Ducks  ${r.bag}" } else if r.card.rule == ENDLESS { "Escaped  ${r.escaped}/5" } else { "${unit_label(r.card.rule)}  ${r.progress}/${r.card.goal}" }
+        let goal = if r.id == SCHOOL { "First steps" } else if r.id == RANGE { "Ducks  ${r.bag}" } else if r.card.rule == ENDLESS { "Escaped  ${r.escaped}/5" } else { "${unit_label(r.card.rule)}  ${r.progress}/${r.card.goal}" }
         let score = if msg == 1 { "Hit again!" } else if msg > 1 { "+${r.award}" } else { "Score  ${r.score}" }
-        let shots = if b.loading { "Reloading" } else { "Shots  ${r.ammo}/${r.gun.capacity}" }
-        let sub = if r.card.timer > 0.0 { "${left}s left" } else if r.card.rule == ENDLESS { "${r.bag} ducks" } else { "${left} escaped" }
+        let shots = if r.open { "Load   ${r.ammo}/${r.gun.capacity}" } else if b.loading { "Reloading" } else { "Shots  ${r.ammo}/${r.gun.capacity}" }
+        let sub = if r.id == SCHOOL { "No rush" } else if r.card.timer > 0.0 { "${left}s left" } else if r.card.rule == ENDLESS { "${r.bag} ducks" } else { "${left} escaped" }
         if r.boss > 0 {
             let act = r.zone / 6
             let label = if r.id == RANGE { "Practice" } else { "Bonus" }
@@ -366,6 +397,18 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round, hand: u32) {
         } else if r.message != 0 {
             b.plate(mut w, -0.45 * side, DASH_Y + 0.271, 1.06, 0.16, 0)
             b.line(mut w, hint(r.message), -0.45 * side, DASH_Y + 0.271, 0.044, AMBER, 0.97)
+        }
+        if r.id == SCHOOL {
+            b.plate(mut w, 0.0, 2.43, 1.86, 0.25, 0)
+            b.plate(mut w, 0.0, 2.32, 1.74, 0.014, 2, 0.011)
+            b.line(mut w, lesson_text(r.lesson, if b.bare { BY_HAND } else { BY_CONTROLLER }), 0.0, 2.445, 0.056, AMBER, 1.74)
+        } else if r.dare != 0 && r.boss <= 0 {
+            // The fox's bet sits under the pause sign, on the quiet side.
+            let need = dare_need(r.id, r.dare)
+            let x = 0.879 * side
+            b.plate(mut w, x, DASH_Y - 0.185, 0.43, 0.115, if r.dare_state == DARE_DONE { 1 } else { 0 })
+            let words = if r.dare_state == DARE_DONE { "Dare done" } else if r.dare_state == DARE_LOST { "Dare missed" } else if need > 0 { "Dare  ${r.dare_count}/$need" } else { "Dare on" }
+            b.line(mut w, words, x, DASH_Y - 0.185, 0.034, if r.dare_state == DARE_DONE { MINT } else if r.dare_state == DARE_LOST { DULL } else { AMBER }, 0.40)
         }
         let complete = r.id < STAGES && r.progress >= r.card.goal
         b.line(mut w, goal, -1.386 * side, DASH_Y + 0.045, 0.049, if complete { MINT } else { PAPER }, 0.55)
@@ -409,6 +452,7 @@ fn draw_board(mut g: Game, mut w: bxr.World, tap: bool) {
     }
     if phase == LODGE { g.board.hide(mut w); return }
     if phase == PLAY || phase == WRAP {
+        g.board.bare = g.bare
         g.board.dashboard(mut w, g.run, g.hand)
         let _ = g.board.select(mut w, g.aim, g.tracked, false)
         return
@@ -420,10 +464,16 @@ fn draw_board(mut g: Game, mut w: bxr.World, tap: bool) {
             g.board.line(mut w, if g.run.id == RANGE { weapon_name(g.run.weapon) } else { g.run.card.name.clone() }, 0.0, 1.895, 0.086, AMBER)
             g.board.line(mut w, mission(g.run.card), 0.0, 1.731, 0.046)
             let guide = instruction(g.run.card.rule)
+            let news = stage_note(g.run.id)
+            let bet = if g.run.dare != 0 { "Fox's dare   /   ${dare_text(g.run.id, g.run.dare)}   /   +${dare_prize(g.run.id)}" } else { "" }
             let footer = if g.changing { "Loading ${reserve(g.run.zone)}..." }
                 else if g.run.id == RANGE && (g.run.zone + 1) % 6 == 0 { "First up   /   ${legend_name(g.run.zone / 6)}" }
-                else if guide.len() > 0 { guide } else { "Trigger to shoot    Grip for focus" }
-            g.board.line(mut w, footer, 0.0, 1.585, 0.037, MINT)
+                else if g.run.id == SCHOOL { "Nothing here is timed" }
+                else if news.len() > 0 { news } else if guide.len() > 0 { guide } else { "Trigger to shoot    Grip for focus" }
+            if bet.len() > 0 {
+                g.board.line(mut w, footer, 0.0, 1.622, 0.037, MINT)
+                g.board.line(mut w, bet, 0.0, 1.530, 0.037, AMBER)
+            } else { g.board.line(mut w, footer, 0.0, 1.585, 0.037, MINT) }
         } else {
             let trial = g.can_practice()
             match g.board.page {
@@ -435,8 +485,8 @@ fn draw_board(mut g: Game, mut w: bxr.World, tap: bool) {
                 LEGENDS => g.board.legends(mut w, g.p, trial, g.run.weapon)
                 WARDROBE => g.board.wardrobe(mut w, g.p)
                 _ => {
-                    if phase == PAUSED { g.board.menu(mut w, g.run) }
-                    else { g.board.finish(mut w, g.run) }
+                    if phase == PAUSED { g.board.menu(mut w, g.run, g.p) }
+                    else { g.board.finish(mut w, g.run, g.p) }
                 }
             }
         }
