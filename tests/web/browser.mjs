@@ -1,5 +1,7 @@
-import {chromium} from 'playwright-core';
-import {readFileSync} from 'node:fs';
+import {chromium,firefox,webkit} from 'playwright-core';
+import {mkdirSync,mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import assert from 'node:assert/strict';
 import {serve} from '../../tools/serve.mjs';
 
@@ -10,16 +12,29 @@ export async function open(t,{width=1280,height=760,phone=false,headset=false,no
   const url = process.env.HUNT_URL || 'http://127.0.0.1:' + server.address().port + '/blood-hunt/';
   const args = ['--enable-unsafe-swiftshader'];
   if (process.env.SOFTWARE) args.push('--use-gl=angle','--use-angle=swiftshader');
-  const browser = await chromium.launch({headless:true, channel:process.env.CHROME_CHANNEL || 'chrome',args});
+  const engine = {chromium,firefox,webkit}[process.env.HUNT_BROWSER || 'chromium'];
+  const launch = engine === chromium ? {channel:process.env.CHROME_CHANNEL || 'chrome',args} : {};
+  let browser, data;
   const errors=[];
   t.after(async () => {
-    await browser.close();
+    await browser?.close();
     server?.close();
+    if (data) rmSync(data,{recursive:true,force:true});
     assert.deepEqual(errors,[]);
   });
+  assert.ok(engine,'HUNT_BROWSER must be chromium, firefox or webkit');
+  // Keep headless Firefox away from the desktop app's profile directory.
+  if (engine===firefox) {
+    data=mkdtempSync(join(tmpdir(),'blood-hunt-'));
+    const app=join(data,'app'), local=join(data,'local');
+    mkdirSync(app);
+    mkdirSync(local);
+    launch.env={...process.env,MOZ_APP_DATA:app,MOZ_LOCAL_APP_DATA:local};
+  }
+  browser=await engine.launch({headless:true,...launch});
   const page = await browser.newPage({
     viewport:{width,height}, deviceScaleFactor:process.env.SOFTWARE ? .3 : 1,
-    hasTouch:phone, isMobile:phone,
+    hasTouch:phone, isMobile:phone && engine!==firefox,
   });
   page.setDefaultTimeout(20000);
   page.on('pageerror',err=>errors.push(err.message));

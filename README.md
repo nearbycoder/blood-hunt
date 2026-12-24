@@ -91,6 +91,7 @@ npm run test:web
 - Run `node tools/portraits.mjs` after changing the fox or legendary birds to render all nine portraits in Chrome.
 - `npm test` runs the native Blood tests, rebuilds the module and runs the WebAssembly suite. It clears the full campaign twice, once with projected pointer input and once with a fixed seated head pose and alternating left and right controllers. It also exercises all 144 upgrades, all 216 practice combinations and migration from the 36-level release.
 - `npm run test:web` needs Google Chrome. Playwright drives mouse and multitouch play, the three-wave finale, purchases, reloads, save transfers, audio, graphics fallback and [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) Quest 3 emulation. Use `SOFTWARE=1 npm run test:web` for SwiftShader or `HUNT_URL=https://nearbycoder.github.io/blood-hunt/ npm run test:web` against a deployment. The tests use disposable browser contexts.
+- For additional browser coverage, run `npx playwright-core install firefox webkit`, then `HUNT_BROWSER=firefox npm run test:flat` and `HUNT_BROWSER=webkit npm run test:flat`. Both suites use a temporary profile. The Chromium suite also covers simultaneous touches and headset controls.
 - Emulation checks interaction and rendering paths. Use a physical headset to assess comfort, controller feel and sustained frame rate. The game asks for 90 Hz and uses Blood XR's adaptive resolution and foveation support.
 
 ## Where to change things

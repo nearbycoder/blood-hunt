@@ -230,7 +230,18 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         g.hand = if g.p.lefty { 0 } else { 1 }
     }
     g.last = buttons
-    g.width = if g.vr { 0.65 } else { std.f32.clamp(0.86 / std.f32.max(0.01, f.views[0].proj.x_axis.x), 0.19, 0.84) }
+    let width = if g.vr { 0.65 } else { std.f32.clamp(0.86 / std.f32.max(0.01, f.views[0].proj.x_axis.x), 0.19, 0.84) }
+    // A rotation or a change of display mode can crop an entire flight.
+    // Preserve each bird's place in its lane, including during a pause.
+    if width != g.width {
+        let ratio = width / g.width
+        for i in 0..SLOTS {
+            if g.run.birds[i].state != FLYING { continue }
+            g.run.birds[i].span *= ratio
+            g.run.birds[i].pos.x *= ratio
+        }
+        g.width = width
+    }
     if g.p.moving && g.run.phase == PLAY {
         let limit = std.f32.min(1.35, g.width * 1.8)
         let x = std.f32.clamp(g.offset + std.f32.clamp(side, -1.0, 1.0) * dt * 1.25, -limit, limit)

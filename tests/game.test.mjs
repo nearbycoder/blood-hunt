@@ -281,3 +281,29 @@ test('earned fox gear follows the save or a chosen favourite and costs no coins'
   assert.ok(h.action('start',0));
   assert.equal(h.action('style',1),false);
 });
+test('rotating a phone refits ordinary and legendary birds that are already in flight',()=>{
+  for (const zone of [0,5,11,17]) for (const side of [-1,0,1]) {
+    const h=boot(), wide=844/390, narrow=390/844;
+    h.action('moving',Number(!!side));
+    assert.ok(h.action('practice',zone*h.guns.length));
+    h.action('skip');
+    for (let i=0;i<22;i++) tick(h,{aspect:wide,side});
+    const onScreen=()=>{
+      const point=target(h);
+      assert.ok(point && Math.abs(point[0])<.98 && Math.abs(point[1])<.98,
+        'ground '+zone+', movement '+side+', projected position '+point);
+      return point;
+    };
+    onScreen();
+    tick(h,{aspect:narrow,side});
+    onScreen();
+    tick(h,{aspect:narrow,side});
+    const point=onScreen();
+    tick(h,{aspect:narrow,side,point,keys:4});
+    assert.equal(h.hud[24],100,'still hittable using the same on-screen projection');
+    if (zone) {
+      tick(h,{aspect:wide,side});
+      onScreen();
+    }
+  }
+});
