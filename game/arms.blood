@@ -1,0 +1,262 @@
+/// Each weapon is one painted mesh. Origins are at the trigger hand and the
+/// local -Z axis follows the controller's pointing ray.
+namespace hunt
+
+priv fn length_of(id: u32) -> f32 {
+    match id { 0 => 0.74, 1 => 0.69, 2 => 0.46, 3 => 0.82, 4 => 0.56, 5 => 0.66, 6 => 0.65, _ => 0.72 }
+}
+
+priv fn barrel(mut m: bxr.geo.Mesh, t: Tools, x: f32, y: f32, len: f32, radius: f32, trim: u32) {
+    let along = rx(1.5708)
+    let center = v(x, y, -0.5 * len - 0.045)
+    piece(mut m, t.rod, STEEL, center, v(radius, len - 0.09, radius), along, METAL)
+    for i in 0..3u64 {
+        let z = if i == 0 { -len } else if i == 1 { -len + 0.031 } else { -0.145 }
+        piece(mut m, t.rod, if i == 1 { OIL } else { trim }, v(x, y, z), v(radius + 0.0017, 0.010, radius + 0.0017), along, METAL)
+    }
+    piece(mut m, t.rod, BLACK, v(x, y, -len - 0.006), v(radius * 0.8, 0.005, radius * 0.8), along)
+    // A fine warm line of reflected sunset along the blued steel.
+    piece(mut m, t.cube, 0xffc591, center.add(v(-radius * 0.55, radius * 0.83, 0.0)), v(0.0012, len - 0.10, 0.0012), along, METAL)
+}
+
+priv fn shell(mut m: bxr.geo.Mesh, t: Tools, pos: math.Vec3, metal: bool) {
+    piece(mut m, t.rod, if metal { 0xcd7b1b } else { RED }, pos, v(0.012, 0.066, 0.012))
+    piece(mut m, t.rod, BRASS, pos.add(v(0.0, 0.030, 0.0)), v(0.013, 0.016, 0.013), math.Quat.IDENTITY, METAL)
+    piece(mut m, t.rod, 0xc88b42, pos.add(v(0.0, 0.039, 0.0)), v(0.006, 0.003, 0.006), math.Quat.IDENTITY, METAL)
+}
+
+priv fn firearm(t: Tools, id: u32) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    let len = length_of(id)
+    let pump = id == 1
+    let short = id == 2
+    let rifle = id == 3
+    let tactical = id == 4 || id == 6
+    let royal = id == 5 || id == 7
+    let metal = if royal || rifle { BRASS } else if tactical { OIL } else { 0xbaa692u32 }
+    let trim = if tactical { STEEL } else { BRASS }
+    let wood: u32 = match id { 0 => 0xa7491c, 1 => 0x91421a, 2 => 0x762915, 3 => 0xc97124, 4 => OIL, 5 => 0x74391a, 6 => 0x697137, _ => 0x5d1d10 }
+    let receiver: u32 = match id { 1 => 0x3c553b, 6 => 0x525931, 7 => 0x302029, _ => metal }
+    let stock = if short { 0.15f32 } else { 0.33f32 }
+    let barrel_r = if rifle { 0.013f32 } else if royal { 0.022f32 } else { 0.018f32 }
+    if pump || rifle || tactical {
+        barrel(mut m, t, 0.0, 0.01, len, barrel_r, trim)
+        if pump || rifle { barrel(mut m, t, 0.0, -0.020, len - 0.064, barrel_r * 0.81, trim) }
+    } else {
+        for k in 0..2u64 {
+            let x = if k == 0 { -barrel_r } else { barrel_r }
+            barrel(mut m, t, x, 0.0, len, barrel_r, trim)
+            if royal { barrel(mut m, t, x, -0.044, len, barrel_r, trim) }
+        }
+    }
+    // Butt, comb, wrist and trigger housing.
+    piece(mut m, t.soft, wood, v(0.0, -0.052, 0.044), v(0.066, 0.072, 0.163), rx(0.72), GRAIN)
+    if !short {
+        piece(mut m, t.soft, wood, v(0.0, -0.083, 0.10 + stock * 0.5), v(0.058, 0.131, stock), rx(0.12), GRAIN)
+        piece(mut m, t.soft, BLACK, v(0.0, -0.102, 0.105 + stock), v(0.061, 0.134, 0.029), rx(0.12))
+    }
+    piece(mut m, t.soft, receiver, v(0.0, -0.019, -0.062), v(0.088, 0.082, 0.219), math.Quat.IDENTITY, METAL)
+    let guard = bxr.geo.torus(0.032, 0.0041, 16, 5)
+    piece(mut m, guard, trim, v(0.0, -0.065, -0.055), v(1.0, 1.0, 1.6), rz(1.5708), METAL)
+    piece(mut m, t.soft, OIL, v(0.0, -0.073, -0.041), v(0.014, 0.033, 0.007), rx(-0.35), METAL)
+    // Rear fence, breech lugs and thumb lever.
+    for k in 0..2u64 {
+        let s = if k == 0 { -1.0f32 } else { 1.0f32 }
+        piece(mut m, t.soft, receiver, v(0.027 * s, 0.012, -0.031), v(0.023, 0.042, 0.11), math.Quat.IDENTITY, METAL)
+        piece(mut m, t.rod, 0xffd891, v(0.027 * s, 0.033, -0.034), v(0.006, 0.003, 0.006), math.Quat.IDENTITY, METAL)
+        for j in 0..4u64 {
+            let x = 0.044 * s
+            let z = -0.118 + j.to_f32() * 0.030
+            piece(mut m, t.rod, trim, v(x, 0.002, z), v(0.009, 0.004, 0.009), rz(1.5708), METAL)
+            piece(mut m, t.cube, BLACK, v(x + s * 0.002, 0.002, z), v(0.002, 0.013, 0.002), rx(0.54))
+        }
+    }
+    piece(mut m, t.soft, OIL, v(0.0, 0.025, -0.032), v(0.024, 0.019, 0.15), math.Quat.IDENTITY, METAL)
+    piece(mut m, t.soft, trim, v(0.0, 0.037, -0.023), v(0.017, 0.006, 0.070), rx(0.17), METAL)
+    let fore = if short { 0.24f32 } else { 0.335f32 }
+    piece(mut m, t.soft, wood, v(0.0, -0.037, -fore), v(0.086, 0.068, fore * 0.86), math.Quat.IDENTITY, GRAIN)
+    let length = if short { 6u64 } else { 11u64 }
+    for i in 0..length {
+        let z = -fore + (i.to_f32() - length.to_f32() * 0.5) * 0.021
+        let c = if short { RED } else if tactical { BLACK } else { 0x6c3116u32 }
+        piece(mut m, t.soft, c, v(0.0, -0.039, z), v(0.089, 0.069, if pump || short { 0.016 } else { 0.004 }), rx(if short { -0.18 } else { 0.0 }))
+    }
+    // Vented rib and high-visibility front bead.
+    let y = if pump || tactical || rifle { 0.031f32 } else { 0.023f32 }
+    piece(mut m, t.cube, OIL, v(0.0, y, -0.5 * len - 0.05), v(0.013, 0.009, len - 0.10), math.Quat.IDENTITY, METAL)
+    piece(mut m, t.rod, 0xf34813, v(0.0, y + 0.009, 0.029 - len), v(0.005, 0.042, 0.005), rx(1.5708), FLAT)
+    piece(mut m, t.bead, 0xffdd57, v(0.0, y + 0.009, 0.049 - len), math.Vec3.splat(0.0052), math.Quat.IDENTITY, FLAT)
+    if pump || short || id == 5 {
+        for i in 0..4u64 { shell(mut m, t, v(-0.052, -0.012, -0.12 + 0.032 * i.to_f32()), pump) }
+    }
+    if tactical {
+        piece(mut m, t.soft, wood, v(0.0, 0.0, -0.264), v(0.071, 0.08, 0.246), math.Quat.IDENTITY, METAL)
+        for i in 0..7u64 {
+            piece(mut m, t.cube, BLACK, v(0.0, 0.04, -0.217 - 0.026 * i.to_f32()), v(0.072, 0.013, 0.012))
+        }
+        let scope = bxr.geo.torus(0.035, 0.007, 20, 6)
+        piece(mut m, scope, OIL, v(0.0, 0.077, -0.170), math.Vec3.ONE, rx(1.5708), METAL)
+        piece(mut m, t.bead, RED, v(0.0, 0.077, -0.17), math.Vec3.splat(0.0035), math.Quat.IDENTITY, FLAT)
+        if id == 6 {
+            piece(mut m, t.rod, OIL, v(0.0, -0.125, -0.17), v(0.11, 0.14, 0.11), rz(1.5708), METAL)
+        } else {
+            piece(mut m, t.soft, STEEL, v(0.0, -0.145, -0.17), v(0.049, 0.19, 0.078), rx(-0.22), METAL)
+            for i in 0..3u64 {
+                piece(mut m, t.cube, 0xff3b5c, v(0.0, 0.023, -0.11 + i.to_f32() * 0.015), v(0.082, 0.009, 0.008), ry(0.24))
+            }
+        }
+    }
+    if royal {
+        for i in 0..3u64 {
+            piece(mut m, t.soft, BRASS, v(0.0, -0.020, -len + 0.020 + 0.218 * i.to_f32()), v(0.10, 0.102, 0.028), math.Quat.IDENTITY, METAL)
+        }
+        for j in 0..2u64 {
+            let x = if j == 0 { -0.022f32 } else { 0.022f32 }
+            piece(mut m, t.cube, if id == 7 { 0xff3b09 } else { BRASS }, v(x, 0.022, -0.39), v(0.006, 0.004, 0.372), math.Quat.IDENTITY, FLAT)
+        }
+    }
+    m
+}
+
+/// Gloved support hand for the flat-screen view. In VR the other hand is free.
+priv fn glove(t: Tools) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    piece(mut m, t.rod, 0x5d6339, v(-0.13, -0.20, 0.07), v(0.084, 0.33, 0.084), angles(0.0, -0.49, -0.51), GRAIN)
+    piece(mut m, t.rod, 0x473426, v(-0.064, -0.094, 0.02), v(0.081, 0.084, 0.081), angles(0.0, -0.49, -0.51))
+    piece(mut m, t.soft, 0x5b3724, v(-0.024, -0.053, 0.0), v(0.139, 0.095, 0.145), rz(-0.32))
+    for i in 0..4u64 {
+        let z = (i.to_f32() - 1.5) * 0.033
+        piece(mut m, t.soft, 0x78452d, v(0.046, -0.015, z), v(0.052, 0.070, 0.032), rz(-0.16))
+    }
+    // Two curved thumb pads, a dark flex seam and stitching along the cuff.
+    piece(mut m, t.ball, 0x724024, v(-0.064, -0.027, 0.021), v(0.033, 0.042, 0.077), rx(0.40))
+    piece(mut m, t.ball, 0x9d6138, v(-0.056, 0.008, -0.027), v(0.026, 0.029, 0.055), rx(0.49))
+    piece(mut m, t.ball, 0x47261a, v(-0.064, -0.002, 0.0), v(0.029, 0.034, 0.008), rx(0.49))
+    piece(mut m, t.rod, 0xbd7b44, v(-0.057, -0.078, 0.010), v(0.083, 0.008, 0.083), angles(0.0, -0.49, -0.51))
+    m
+}
+
+struct Arsenal {
+    models: Vec<bxr.MeshId>
+    gun: bxr.Entity
+    hand: bxr.Entity
+    flash: bxr.Entity
+    casing: bxr.Entity
+    trail: bxr.Entity
+    aim: bxr.Entity
+    point: bxr.Entity
+    border: bxr.Entity
+    last_shot: u32 = 0
+    eject: f32 = 1.0
+    origin: bxr.input.Pose = bxr.input.Pose.IDENTITY
+}
+
+fn make_arsenal(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Arsenal {
+    let models: Vec<bxr.MeshId> = []
+    for i in 0..GUNS.to_u64() { models.push(w.mesh(firearm(t, i.to_u32()))) }
+    let gun = w.spawn(models[0], ink, math.Vec3.ZERO)
+    let palm = w.mesh(glove(t))
+    let hand = w.spawn(palm, ink, math.Vec3.ZERO)
+    let m = bxr.geo.Mesh.new()
+    shell(mut m, t, math.Vec3.ZERO, false)
+    let empty = w.mesh(m)
+    let casing = w.spawn(empty, ink, math.Vec3.ZERO)
+    let star = bxr.geo.Mesh.new()
+    for i in 0..11u64 {
+        let a = i.to_f32() * std.f32.TAU / 11.0
+        let l = 0.12 + 0.147 * rand(7, i.to_u32(), 2)
+        let tip = v(std.f32.sin(a) * l, std.f32.cos(a) * l, -0.14 - 0.06 * std.f32.cos(3.0 * a))
+        let edge = v(std.f32.cos(a) * 0.043, -std.f32.sin(a) * 0.043, -0.015)
+        facet(mut star, 0xffa00c, edge, edge.neg(), tip, FLAT)
+    }
+    piece(mut star, t.bead, 0xffffb2, v(0.0, 0.0, -0.074), v(0.084, 0.084, 0.188), math.Quat.IDENTITY, FLAT)
+    let burst = w.mesh(star)
+    let flash = w.spawn(burst, ink, math.Vec3.ZERO)
+    let tracer = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, color: v(15.0, 2.1, 0.08), opacity: 0.41, flags: bxr.abi.MATF_BLEND })
+    let tube = w.mesh(bxr.geo.cylinder(1.0, 1.0, 6))
+    let trail = w.spawn(tube, tracer, math.Vec3.ZERO)
+    let ring = w.mesh(bxr.geo.ring(0.82, 1.0, 40))
+    let cream = solid(mut w, 0xfff6d6)
+    let scarlet = solid(mut w, 0xff330c)
+    let disc = w.mesh(bxr.geo.disc(1.0, 16))
+    let outer = w.mesh(bxr.geo.ring(0.65, 1.11, 40))
+    let border = w.spawn(outer, solid(mut w, 0x0d1916), math.Vec3.ZERO)
+    let aim = w.spawn(ring, cream, math.Vec3.ZERO)
+    let point = w.spawn(disc, scarlet, math.Vec3.ZERO)
+    Arsenal { models, gun, hand, flash, casing, trail, aim, point, border }
+}
+
+fn Arsenal.draw(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, f: bxr.input.Frame, aim: bxr.input.Pose, hand: u32, tracked: bool) {
+    let vr = f.mode == bxr.abi.MODE_VR
+    let shown = (r.phase == PLAY || r.phase == READY || r.phase == WRAP) && tracked
+    w.set_shown(a.gun, shown)
+    w.set_shown(a.hand, shown && !vr)
+    w.set_shown(a.aim, shown && vr)
+    w.set_shown(a.border, shown && vr)
+    w.set_shown(a.point, shown && vr)
+    w.set_shown(a.trail, shown && vr)
+    w.set_shown(a.casing, false)
+    w.set_shown(a.flash, false)
+    if !shown { a.eject = 1.0; return }
+    let weapon = a.models[p.selected.to_u64()]
+    if w.mesh_of(a.gun) != weapon { w.set_mesh(a.gun, weapon) }
+    let side = if hand == 1 { 1.0f32 } else { -1.0f32 }
+    let len = length_of(p.selected)
+    let loading = std.f32.sin(r.reload / r.gun.reload * std.f32.PI)
+    let kick = r.recoil * r.recoil * (if p.steady { 0.15 } else { 1.0 })
+    let pose = aim
+    if !vr {
+        let lens = std.f32.min(1.0, 1.0 / f.views[0].proj.x_axis.x)
+        let x = f.desktop.cursor.x
+        let y = f.desktop.cursor.y
+        let z = if p.selected == 2 { -0.315f32 } else { -0.245f32 }
+        let offset = v(lens * (0.275 * side + x * 0.041), -0.226 - loading * 0.092 + y * 0.021, z + kick * 0.049)
+        let grip = angles(lens * (0.218 * side - 0.196 * x), 0.105 + y * 0.145, -side * (0.105 + loading * 0.75))
+        pose = f.head.compose(bxr.input.Pose { pos: offset, rot: grip })
+    }
+    pose.rot = pose.rot.mul(rx(kick * 0.095 + loading * (if vr { -0.115 } else { 0.047 })))
+    set(mut w, a.gun, pose.pos, pose.rot, math.Vec3.ONE)
+    w.set_param(a.gun, kick * 0.19)
+    let support = if p.selected == 2 { 0.24f32 } else { 0.337f32 }
+    set(mut w, a.hand, pose.point(v(0.0, -0.028, -support + loading * 0.078)), pose.rot, v(side, 1.0, 1.0))
+    let muzzle = pose.point(v(0.0, 0.0, -len))
+    if r.recoil > 0.69 && !p.steady {
+        w.set_shown(a.flash, true)
+        set(mut w, a.flash, muzzle, pose.rot, math.Vec3.splat(kick))
+    }
+    if a.last_shot != r.fired {
+        a.last_shot = r.fired
+        a.eject = if r.fired > 0 { 0.0 } else { 1.0 }
+        a.origin = pose
+    }
+    if a.eject < 0.75 && !p.steady {
+        a.eject += f.dt
+        let t = a.eject
+        let path = v(side * (0.05 + t * 0.85), 0.035 + t * 1.8 - 4.9 * t * t, -0.109 - t * 0.175)
+        w.set_shown(a.casing, true)
+        set(mut w, a.casing, a.origin.point(path), a.origin.rot.mul(angles(t * 3.0, t * 21.0, t * side * 12.0)), math.Vec3.ONE)
+    }
+    if vr {
+        let ray = aim.forward()
+        let reach = 100.0f32
+        for i in 0..SLOTS {
+            let b = r.birds[i]
+            if b.distance(aim.pos, ray, r.gun.spread + (if p.assist { 0.020 } else { 0.0 })) < 1.0 {
+                reach = std.f32.min(reach, std.f32.max(1.0, b.pos.sub(aim.pos).length() - 1.2 * b.size))
+            }
+        }
+        let on_target = reach < 100.0
+        if !on_target { reach = 6.5 }
+        let end = aim.pos.add(ray.scale(reach))
+        // Blood XR rings are built in the XZ plane, facing +Y. The sight
+        // must face back along the pointing ray, including controller roll.
+        let sight = aim.rot.mul(rx(1.5707963))
+        let radius = reach * (if r.marker > 0.0 { 0.028 } else { 0.022 })
+        set(mut w, a.aim, end, sight, math.Vec3.splat(radius))
+        set(mut w, a.border, end.add(ray.scale(0.018)), sight, math.Vec3.splat(radius))
+        set(mut w, a.point, end, sight, math.Vec3.splat(reach * 0.0058))
+        w.set_color(a.aim, if on_target { tint(0xffc138) } else { 0xffff_ffff })
+        let start = aim.pos.add(ray.scale(len))
+        set(mut w, a.trail, start.add(end).scale(0.5), math.Quat.from_rotation_arc(math.Vec3.Y, ray), v(0.0026, reach - len, 0.0026))
+    }
+}

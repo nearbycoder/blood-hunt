@@ -1,0 +1,130 @@
+/// Extra host calls used by the accessible, non-immersive menus. The host supplies
+/// intent and storage only. Pricing, unlock rules and scores are always decided here.
+namespace hunt
+
+@export("bxr_action")
+pub fn bxr_action(h: u64, action: u32, value: u32) -> u32 {
+    let (lease, s) = open(h)
+    let ok = s.game.command(mut s.world, action, value)
+    close(move lease, move s)
+    bit(ok)
+}
+
+@export("bxr_save")
+pub fn bxr_save(h: u64, mut words: [u32]) {
+    let (lease, s) = open(h)
+    s.game.p.save(mut words)
+    close(move lease, move s)
+}
+
+@export("bxr_load")
+pub fn bxr_load(h: u64, words: [u32]) {
+    let (lease, s) = open(h)
+    if s.game.run.phase == LODGE { s.game.p.restore(words) }
+    close(move lease, move s)
+}
+
+@export("bxr_label")
+pub fn bxr_label(group: u32, index: u32, mut out: [u8]) -> u32 {
+    let label = match group {
+        0 => reserve(index)
+        1 => rule_label(index)
+        2 => stage(index).name
+        3 => weapon_name(index)
+        4 => mod_name(index)
+        _ => hint(index)
+    }
+    let bytes: [u8] = label
+    let n = std.num.min(bytes.len(), out.len())
+    for i in 0..n { out[i] = bytes[i] }
+    n.to_u32()
+}
+
+@export("bxr_info")
+pub fn bxr_info(h: u64, group: u32, index: u32, mut out: [f32]) {
+    if out.len() < 16 { return }
+    let (lease, s) = open(h)
+    if group == 2 {
+        let card = stage(index)
+        out[0] = card.rule.to_f32()
+        out[1] = card.goal.to_f32()
+        out[2] = card.flock.to_f32()
+        out[3] = card.timer
+    } else if group == 3 && index < GUNS {
+        let gun = s.game.p.gun(index)
+        out[0] = gun.price.to_f32()
+        out[1] = gun.capacity.to_f32()
+        out[2] = gun.cycle
+        out[3] = gun.reload
+        out[4] = gun.spread
+        out[5] = gun.sweep.to_f32()
+        out[6] = gun.damage.to_f32()
+        out[7] = bit(gun.auto).to_f32()
+        for i in 0..4u64 {
+            let n = s.game.p.rank(index, i.to_u32())
+            out[8 + i] = n.to_f32()
+            out[12 + i] = upgrade_price(n).to_f32()
+        }
+    }
+    close(move lease, move s)
+}
+
+@export("bxr_hud")
+pub fn bxr_hud(h: u64, mut out: [f32]) {
+    if out.len() < 160 { return }
+    let (lease, s) = open(h)
+    write_status(s.game.run, s.game.p, mut out)
+    close(move lease, move s)
+}
+
+priv fn write_status(r: Round, p: Profile, mut out: [f32]) {
+    out[0] = r.phase.to_f32()
+    out[1] = r.id.to_f32()
+    out[2] = r.zone.to_f32()
+    out[3] = r.ready
+    out[4] = r.clock
+    out[5] = r.launched.to_f32()
+    out[6] = r.escaped.to_f32()
+    out[7] = r.progress.to_f32()
+    out[8] = r.bag.to_f32()
+    out[9] = r.score.to_f32()
+    out[10] = r.combo.to_f32()
+    out[11] = r.best.to_f32()
+    out[12] = r.ammo.to_f32()
+    out[13] = r.gun.capacity.to_f32()
+    out[14] = r.reload / r.gun.reload
+    out[15] = r.recoil
+    out[16] = r.marker
+    out[17] = r.award.to_f32()
+    out[18] = r.last_kind.to_f32()
+    out[19] = r.focus / FOCUS_TIME
+    out[20] = bit(r.slowed).to_f32()
+    out[21] = bit(r.won).to_f32()
+    out[22] = r.medals.to_f32()
+    out[23] = r.payout.to_f32()
+    out[24] = r.accuracy().to_f32()
+    out[25] = bit(r.record).to_f32()
+    out[26] = r.fired.to_f32()
+    out[27] = p.revision.to_f32()
+    out[28] = p.selected.to_f32()
+    out[29] = r.live().to_f32()
+    out[30] = bit(r.exhausted).to_f32()
+    out[31] = p.completed().to_f32()
+    out[32] = r.message.to_f32()
+    out[33] = r.ttl
+    // World anchors for score popups and projected target accessibility tests.
+    for i in 0..SLOTS {
+        let b = r.birds[i]
+        let at = 40 + 10 * i
+        out[at] = b.state.to_f32()
+        out[at + 1] = b.kind.to_f32()
+        out[at + 2] = b.pos.x
+        out[at + 3] = b.pos.y
+        out[at + 4] = b.pos.z
+        out[at + 5] = b.age
+        out[at + 6] = b.hit_at.x
+        out[at + 7] = b.hit_at.y
+        out[at + 8] = b.hit_at.z
+        out[at + 9] = b.reward.to_f32()
+    }
+}

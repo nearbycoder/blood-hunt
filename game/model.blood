@@ -1,0 +1,86 @@
+/// Build detailed objects into one mesh per independently moving part. The first
+/// UV word is a 24-bit sRGB colour. The second identifies the surface finish.
+namespace hunt
+
+const INK: u32 = 96
+const DOME: u32 = 97
+const LAKE: u32 = 98
+const LINE: u32 = 99
+
+const MATTE: f32 = 0.0
+const METAL: f32 = 1.0
+const GRAIN: f32 = 2.0
+const FLAT: f32 = 3.0
+const FEATHER: f32 = 4.0
+
+const BLACK: u32 = 0x10191d
+const BONE: u32 = 0xffedc9
+const BRASS: u32 = 0xf5af43
+const STEEL: u32 = 0x454d5b
+const OIL: u32 = 0x22242d
+const RED: u32 = 0xe63819
+
+struct Tools {
+    cube: bxr.geo.Mesh
+    soft: bxr.geo.Mesh
+    ball: bxr.geo.Mesh
+    bead: bxr.geo.Mesh
+    rod: bxr.geo.Mesh
+    spike: bxr.geo.Mesh
+}
+
+fn tools() -> Tools {
+    Tools {
+        cube: bxr.geo.cuboid(math.Vec3.ONE)
+        soft: bxr.geo.rounded_box(math.Vec3.ONE, 0.14, 1)
+        ball: bxr.geo.sphere(1.0, 14, 9)
+        bead: bxr.geo.sphere(1.0, 8, 5)
+        rod: bxr.geo.cylinder(1.0, 1.0, 14)
+        spike: bxr.geo.cone(1.0, 1.0, 7).flat_shaded()
+    }
+}
+
+fn rx(a: f32) -> math.Quat { math.Quat.from_rotation_x(a) }
+fn ry(a: f32) -> math.Quat { math.Quat.from_rotation_y(a) }
+fn rz(a: f32) -> math.Quat { math.Quat.from_rotation_z(a) }
+fn angles(y: f32, x: f32, z: f32) -> math.Quat { math.Quat.from_euler(.Yxz, y, x, z) }
+fn tint(rgb: u32) -> u32 {
+    0xff00_0000 | ((rgb & 255) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 255)
+}
+
+fn piece(mut m: bxr.geo.Mesh, part: bxr.geo.Mesh, color: u32, pos: math.Vec3, scale: math.Vec3, rot: math.Quat = math.Quat.IDENTITY, finish: f32 = MATTE) {
+    let offset = m.vertex_count()
+    m.append(part, math.Transform.from_scale_rotation_translation(scale, rot, pos))
+    let uv = math.Vec2.new(color.to_f32(), finish)
+    for i in offset..m.vertex_count() { m.set_uv(i, uv) }
+}
+
+fn rod(mut m: bxr.geo.Mesh, t: Tools, color: u32, start: math.Vec3, end: math.Vec3, radius: f32, finish: f32 = MATTE) {
+    let span = end.sub(start)
+    let q = math.Quat.from_rotation_arc(math.Vec3.Y, span)
+    piece(mut m, t.rod, color, start.add(end).scale(0.5), v(radius, span.length(), radius), q, finish)
+}
+
+/// Double-faced polygon for a blade of grass, a splash or a feather.
+fn facet(mut m: bxr.geo.Mesh, color: u32, a: math.Vec3, b: math.Vec3, c: math.Vec3, finish: f32 = MATTE) {
+    let n = b.sub(a).cross(c.sub(a)).normalize_or_zero()
+    let u = color.to_f32()
+    let i = m.vertex(a, n, u, finish)
+    let _ = m.vertex(b, n, u, finish)
+    let _ = m.vertex(c, n, u, finish)
+    m.triangle(i, i + 1, i + 2)
+    let j = m.vertex(a, n.neg(), u, finish)
+    let _ = m.vertex(c, n.neg(), u, finish)
+    let _ = m.vertex(b, n.neg(), u, finish)
+    m.triangle(j, j + 1, j + 2)
+}
+
+fn solid(mut w: bxr.World, hex: u32) -> bxr.MaterialId {
+    w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, color: bxr.ui.light(hex, 1.0) })
+}
+
+fn set(mut w: bxr.World, e: bxr.Entity, p: math.Vec3, q: math.Quat, scale: math.Vec3) {
+    w.set_pos(e, p)
+    w.set_rot(e, q)
+    w.set_scale(e, scale)
+}

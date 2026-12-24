@@ -1,0 +1,157 @@
+/// Every flight is authored here. The home page and the headset read this same catalogue.
+namespace hunt
+
+const STAGES: u32 = 36
+const GUNS: u32 = 8
+const MODS: u32 = 4
+
+const CLASSIC: u32 = 0
+const PAIRS: u32 = 1
+const RUSH: u32 = 2
+const GOLD: u32 = 3
+const ACES: u32 = 4
+const STORM: u32 = 5
+const ENDLESS: u32 = 6
+
+fn reserve(i: u32) -> str {
+    match i {
+        0 => "Ember Marsh"
+        1 => "Frostline Lake"
+        2 => "Copper Canyon"
+        3 => "Willow Bayou"
+        4 => "Midnight Sound"
+        _ => "Ashfall Caldera"
+    }
+}
+
+fn rule_label(i: u32) -> str {
+    match i {
+        CLASSIC => "Open season"
+        PAIRS => "Double flight"
+        RUSH => "Time trial"
+        GOLD => "Gold rush"
+        ACES => "Crown hunt"
+        STORM => "The migration"
+        _ => "Endless"
+    }
+}
+
+struct Stage {
+    name: str
+    rule: u32
+    goal: u32
+    flock: u32
+    /// Seconds before a duck flies out of reach, at normal speed.
+    stay: f32
+    /// Seconds between launches while there are birds in the air.
+    interval: f32
+    /// Size of the figure eight, dip or swoop on top of a crossing.
+    curve: f32
+    timer: f32
+}
+
+priv fn flight(name: str, rule: u32, goal: u32, flock: u32, stay: f32, interval: f32, curve: f32, timer: f32 = 0.0) -> Stage {
+    Stage { name: name.clone(), rule, goal, flock, stay, interval, curve, timer }
+}
+
+/// Six stages in each reserve. A time trial has an unlimited supply of targets.
+/// Gold targets count twice in a gold rush. Only crowned birds count in a crown hunt.
+fn stage(id: u32) -> Stage {
+    match id {
+        0 => flight("First Light", CLASSIC, 5, 9, 6.6, 2.15, 0.25)
+        1 => flight("Reed Runners", CLASSIC, 7, 11, 5.7, 1.70, 0.50)
+        2 => flight("Two by Two", PAIRS, 8, 12, 5.8, 2.90, 0.40)
+        3 => flight("Gilded Wings", GOLD, 11, 12, 5.4, 1.65, 0.55)
+        4 => flight("Last Light", RUSH, 10, 0, 5.4, 1.40, 0.45, 27.0)
+        5 => flight("King of the Marsh", ACES, 3, 12, 6.4, 1.55, 0.65)
+        6 => flight("Cold Snap", CLASSIC, 9, 13, 5.1, 1.55, 0.65)
+        7 => flight("Split Peaks", PAIRS, 10, 14, 5.0, 2.65, 0.65)
+        8 => flight("Alpine Express", RUSH, 12, 0, 4.7, 1.30, 0.52, 27.0)
+        9 => flight("Glacier Gold", GOLD, 14, 14, 4.8, 1.40, 0.68)
+        10 => flight("Whiteout", STORM, 11, 18, 5.1, 3.00, 0.70)
+        11 => flight("Ice Kings", ACES, 4, 15, 5.6, 1.40, 0.75)
+        12 => flight("Gulch Patrol", CLASSIC, 11, 15, 4.7, 1.40, 0.72)
+        13 => flight("Rattlesnake Bend", GOLD, 16, 15, 4.5, 1.35, 0.80)
+        14 => flight("Double Barrel", PAIRS, 12, 16, 4.5, 2.45, 0.75)
+        15 => flight("High Noon", RUSH, 14, 0, 4.2, 1.15, 0.70, 26.0)
+        16 => flight("Dust Devil", STORM, 13, 21, 4.7, 2.95, 0.80)
+        17 => flight("Outlaw Royals", ACES, 5, 18, 5.2, 1.35, 0.82)
+        18 => flight("Low Country", PAIRS, 12, 16, 4.6, 2.40, 0.90)
+        19 => flight("Cypress Swing", CLASSIC, 12, 16, 4.2, 1.30, 1.05)
+        20 => flight("Bayou Bounty", GOLD, 18, 17, 4.4, 1.23, 0.95)
+        21 => flight("Run the River", RUSH, 15, 0, 4.1, 1.10, 0.92, 25.0)
+        22 => flight("Flash Flood", STORM, 15, 21, 4.6, 2.82, 0.88)
+        23 => flight("Moss Monarchs", ACES, 6, 21, 5.0, 1.27, 1.00)
+        24 => flight("Moonrise", CLASSIC, 13, 17, 4.0, 1.24, 0.98)
+        25 => flight("Star Crossed", PAIRS, 14, 18, 4.1, 2.20, 1.10)
+        26 => flight("Polar Rush", RUSH, 17, 0, 4.1, 1.05, 0.92, 26.0)
+        27 => flight("North Star", GOLD, 20, 18, 4.0, 1.18, 1.08)
+        28 => flight("Solar Wind", STORM, 17, 24, 4.3, 2.72, 1.12)
+        29 => flight("Northern Crown", ACES, 6, 21, 4.6, 1.19, 1.12)
+        30 => flight("Ring of Fire", CLASSIC, 15, 19, 3.9, 1.12, 1.05)
+        31 => flight("Falling Embers", GOLD, 23, 20, 3.9, 1.08, 1.14)
+        32 => flight("Twin Suns", PAIRS, 16, 20, 4.0, 2.10, 1.15)
+        33 => flight("Meltdown", RUSH, 19, 0, 3.7, 0.98, 1.02, 25.0)
+        34 => flight("Lords of Ash", ACES, 7, 24, 4.5, 1.12, 1.20)
+        35 => flight("Total Eclipse", STORM, 22, 30, 4.0, 2.52, 1.20)
+        _ => flight("Endless Flight", ENDLESS, 5, 0, 5.3, 1.50, 0.60)
+    }
+}
+
+fn weapon_name(id: u32) -> str {
+    match id {
+        0 => "Old Faithful"
+        1 => "Marsh Pump"
+        2 => "Brushfire"
+        3 => "Longspur"
+        4 => "Night Heron"
+        5 => "Brass Band"
+        6 => "Stormdrum"
+        _ => "Thunderhead"
+    }
+}
+
+fn mod_name(m: u32) -> str {
+    match m {
+        0 => "Capacity"
+        1 => "Quick load"
+        2 => "Spread"
+        _ => "Rapid fire"
+    }
+}
+
+@derive(Copy)
+struct Gun {
+    price: u32
+    capacity: u32
+    /// Time between shots and time to refill the entire magazine.
+    cycle: f32
+    reload: f32
+    /// Half angle of the shot cone as a slope.
+    spread: f32
+    /// Most birds one trigger pull can catch.
+    sweep: u32
+    damage: u32
+    auto: bool = false
+}
+
+priv fn arm(price: u32, capacity: u32, cycle: f32, reload: f32, spread: f32, sweep: u32, damage: u32, auto: bool = false) -> Gun {
+    Gun { price, capacity, cycle, reload, spread, sweep, damage, auto }
+}
+
+fn base_gun(id: u32) -> Gun {
+    match id {
+        0 => arm(0, 2, 0.28, 1.10, 0.042, 2, 1)
+        1 => arm(120, 5, 0.36, 1.22, 0.037, 2, 1)
+        2 => arm(260, 2, 0.19, 1.05, 0.088, 4, 1)
+        3 => arm(380, 7, 0.31, 1.12, 0.019, 1, 2)
+        4 => arm(520, 9, 0.20, 1.35, 0.028, 1, 1, true)
+        5 => arm(740, 4, 0.30, 1.20, 0.065, 3, 2)
+        6 => arm(980, 12, 0.16, 1.50, 0.045, 2, 1, true)
+        _ => arm(1350, 5, 0.25, 1.10, 0.077, 4, 2)
+    }
+}
+
+fn upgrade_price(rank: u32) -> u32 {
+    match rank { 0 => 40, 1 => 85, 2 => 155, _ => 0 }
+}

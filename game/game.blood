@@ -1,0 +1,212 @@
+/// Blood Hunt. The same state machine drives desktop, mobile and immersive play.
+namespace hunt
+
+pub const WANTS: u32 = bxr.abi.WANT_VR | bxr.abi.WANT_HANDS | bxr.abi.WANT_NO_MENU
+
+const BEGIN: u32 = 1
+const PAUSE: u32 = 2
+const RESUME: u32 = 3
+const QUIT: u32 = 4
+const RELOAD: u32 = 5
+const EQUIP: u32 = 6
+const UPGRADE: u32 = 7
+const MOVEMENT: u32 = 8
+const ASSIST: u32 = 9
+const AUDIO: u32 = 10
+const LEFTY: u32 = 11
+const CENTER: u32 = 12
+const SKIP: u32 = 13
+const MUSIC: u32 = 14
+const STEADY: u32 = 15
+const VICTORY: u32 = 69
+const DEFEAT: u32 = 70
+const PURCHASE: u32 = 71
+const SWISH: u32 = 72
+
+pub struct Game {
+    p: Profile
+    run: Round
+    tracker: bxr.input.Tracker
+    aim: bxr.input.Pose = bxr.input.Pose.IDENTITY
+    hand: u32 = 1
+    tracked: bool = false
+    untracked: f32 = 0.0
+    vr: bool = false
+    recenter: bool = true
+    last: u32 = 0
+    seed: u32 = 439
+    /// Offset of the optional dock movement. Physical head motion is always 1:1.
+    offset: f32 = 0.0
+    width: f32 = 0.75
+    clock: f32 = 0.0
+    scene: Scene
+    board: Board
+}
+
+pub fn setup(mut w: bxr.World) -> Game {
+    let p = Profile {}
+    let run = Round { card: stage(0), gun: p.gun(0) }
+    let scene = make_scene(mut w)
+    let board = make_board(mut w)
+    Game { p, run, tracker: bxr.input.Tracker.new(), scene, board }
+}
+
+fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool {
+    let phase = g.run.phase
+    match action {
+        BEGIN => {
+            if value > STAGES || (value != STAGES && value > g.p.completed()) { return false }
+            g.seed = (g.seed + 239) % 999983
+            g.run = start(g.p, value, g.seed, std.num.min(5u32, g.p.completed() / 6))
+            g.hand = if g.p.lefty { 0 } else { 1 }
+            g.board.reset()
+            w.sound_near(SWISH, 0.40, 0.85)
+        }
+        PAUSE => {
+            if phase != PLAY && phase != READY { return false }
+            g.run.paused_from = phase
+            g.run.phase = PAUSED
+            g.run.buffered = 0.0
+            g.board.reset()
+        }
+        RESUME => {
+            if phase != PAUSED { return false }
+            g.run.phase = g.run.paused_from
+            g.board.reset()
+        }
+        QUIT => {
+            g.run.phase = LODGE
+            g.board.reset()
+            if g.vr { w.exit() }
+        }
+        RELOAD => { g.run.reload_now(mut w) }
+        EQUIP | UPGRADE => {
+            if phase != LODGE && phase != FINISHED && phase != PAUSED { return false }
+            let bought = action == UPGRADE || !g.p.owns(value)
+            let ok = if action == EQUIP { g.p.equip(value) } else { g.p.upgrade(value) }
+            if !ok { return false }
+            g.run.gun = g.p.gun(g.p.selected)
+            // Switching guns during a pause doesn't grant a free reload.
+            g.run.ammo = if g.run.paused_from == READY { g.run.gun.capacity } else { std.num.min(g.run.ammo, g.run.gun.capacity) }
+            g.run.reload = std.f32.min(g.run.reload, g.run.gun.reload)
+            if g.vr { w.sound_near(if bought { PURCHASE } else { RACK }, 0.45, 1.1) }
+        }
+        MOVEMENT | ASSIST | AUDIO | LEFTY | MUSIC | STEADY => {
+            let on = value == 1
+            match action {
+                MOVEMENT => { g.p.moving = on; if !on { g.recenter = true } }
+                ASSIST => { g.p.assist = on }
+                AUDIO => { g.p.audio = on }
+                LEFTY => { g.p.lefty = on; g.hand = if on { 0 } else { 1 } }
+                MUSIC => { g.p.music = on }
+                _ => { g.p.steady = on }
+            }
+            g.p.revision += 1
+        }
+        CENTER => { g.recenter = true }
+        SKIP => { if phase == READY { g.run.ready = 0.0 } }
+        _ => { return false }
+    }
+    true
+}
+
+/// Recenter once on entering VR and on explicit request. Never turn a seated
+/// player's head or change their physical height while a flight is in progress.
+fn calibrate(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    let vr = f.mode == bxr.abi.MODE_VR
+    if g.vr != vr {
+        g.vr = vr
+        g.recenter = true
+        g.tracker = bxr.input.Tracker.new()
+        g.last = 0
+    }
+    if g.recenter {
+        w.rig = bxr.input.Rig {}
+        if vr { w.rig.stand(f.head, v(0.0, 1.6 - f.head.pos.y, 0.0), 0.0) }
+        g.offset = 0.0
+        g.recenter = false
+    }
+}
+
+fn flat_ray(f: bxr.input.Frame) -> bxr.input.Pose {
+    let cursor = f.desktop.cursor
+    let lens = f.views[0].proj
+    let x = cursor.x / std.f32.max(0.01, lens.x_axis.x)
+    let y = cursor.y / std.f32.max(0.01, lens.y_axis.y)
+    let yaw = -std.f32.atan2(x, 1.0)
+    let pitch = std.f32.atan2(y, std.f32.sqrt(1.0 + x * x))
+    bxr.input.Pose { pos: f.head.pos, rot: f.head.rot.mul(math.Quat.from_euler(.Yxz, yaw, pitch, 0.0)) }
+}
+
+pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    let dt = std.f32.clamp(f.dt, 0.0, 0.1)
+    let side = f.desktop.move_x
+    let held = (f.desktop.buttons & 1) != 0
+    let fire = (f.desktop.buttons & 4) != 0
+    let focus = (f.desktop.buttons & 2) != 0
+    let buttons: u32 = 0
+    let tap = false
+    if g.vr {
+        g.tracker.update(f)
+        let hands = bxr.interact.actors(g.tracker, f)
+        let other = 1u32 - g.hand
+        if hands[other.to_u64()].active && (!hands[g.hand.to_u64()].active || hands[other.to_u64()].select.down) {
+            g.hand = other
+        }
+        let h = hands[g.hand.to_u64()]
+        g.tracked = h.active
+        g.untracked = if h.active { 0.0 } else { g.untracked + dt }
+        if g.untracked > 1.25 && (g.run.phase == PLAY || g.run.phase == READY) {
+            let _ = g.command(mut w, PAUSE, 0)
+        }
+        if h.active { g.aim = h.aim }
+        fire = h.active && h.select.down
+        held = h.active && h.select.held
+        focus = (hands[0].active && hands[0].kind == bxr.abi.HAND_CONTROLLER && hands[0].grab.held)
+            || (hands[1].active && hands[1].kind == bxr.abi.HAND_CONTROLLER && hands[1].grab.held)
+        side = if hands[0].active { hands[0].stick.x } else { 0.0 }
+        buttons = f.hands[0].buttons | f.hands[1].buttons
+        let pressed = buttons & ~g.last
+        if (pressed & (bxr.abi.BTN_SECONDARY | bxr.abi.BTN_MENU)) != 0 {
+            tap = true
+            if g.board.page != 0 { g.board.reset() }
+            else { let _ = g.command(mut w, if g.run.phase == PAUSED { RESUME } else { PAUSE }, 0) }
+        } else if fire && g.run.phase == PLAY && over_pause(g.aim, g.offset) {
+            tap = true
+            let _ = g.command(mut w, PAUSE, 0)
+        }
+        if (pressed & bxr.abi.BTN_PRIMARY) != 0 { g.run.reload_now(mut w) }
+        if (pressed & bxr.abi.BTN_STICK) != 0 { g.recenter = true }
+    } else {
+        g.aim = flat_ray(f)
+        g.tracked = true
+        g.hand = if g.p.lefty { 0 } else { 1 }
+    }
+    g.last = buttons
+    g.width = if g.vr { 0.65 } else { std.f32.clamp(0.86 / std.f32.max(0.01, f.views[0].proj.x_axis.x), 0.19, 0.84) }
+    if g.p.moving && g.run.phase == PLAY {
+        let limit = std.f32.min(1.35, g.width * 1.8)
+        let x = std.f32.clamp(g.offset + std.f32.clamp(side, -1.0, 1.0) * dt * 1.25, -limit, limit)
+        w.rig.pos.x += x - g.offset
+        g.offset = x
+    }
+    if g.run.phase != PAUSED { g.clock += dt }
+    let phase = g.run.phase
+    let focused = g.run.slowed
+    g.run.advance(mut w, dt, focus, g.width)
+    if !focused && g.run.slowed { w.sound_near(SWISH, 0.38, 0.67) }
+    if phase == PLAY && !tap {
+        if fire { g.run.buffered = 0.115 }
+        if g.run.buffered > 0.0 || (g.run.gun.auto && held) {
+            g.run.fire(mut w, g.aim.pos, g.aim.forward(), g.p.assist, g.hand, g.p.selected)
+        }
+    } else if phase == READY && fire { g.run.ready = 0.0 }
+    g.run.settle(mut g.p)
+    if g.run.phase == FINISHED && phase != FINISHED {
+        g.board.reset()
+        w.sound_near(if g.run.won || g.run.id == STAGES { VICTORY } else { DEFEAT }, 0.45, 1.0)
+    }
+    draw_scene(mut g, mut w, f)
+    if g.vr { draw_board(mut g, mut w, fire && !tap && phase == g.run.phase) }
+    else { g.board.hide(mut w) }
+}

@@ -1,5 +1,82 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="assets/icon.svg" width="56" height="56" alt="">
 
 # Blood Hunt
 
-Created in [T3 Code](https://t3.codes).
+[**Play in your browser or on Meta Quest**](https://nearbycoder.github.io/blood-hunt/) · [Pick a level](https://nearbycoder.github.io/blood-hunt/#levels) · [Visit the armory](https://nearbycoder.github.io/blood-hunt/#armory)
+
+A first-person arcade duck shooter written in [Blood](https://blood-lang.org) with [Blood XR](https://github.com/nearbycoder/blood-xr). Try to keep a perfect streak while a curious fox watches from the dock.
+
+[![Two mallards above Ember Marsh in the playable browser game](assets/gameplay.webp)](https://nearbycoder.github.io/blood-hunt/)
+
+## Play
+
+The entire game runs on a static website. Open the [game](https://nearbycoder.github.io/blood-hunt/) in a WebGL 2 browser and choose **Play now**. On Quest 3, open the same URL in Meta Quest Browser and choose **Enter VR**. Face forward when entering. The game places the dock around your seated position. You can finish every hunt without walking or turning around.
+
+| Action | Desktop | Touch | Quest |
+| --- | --- | --- | --- |
+| Shoot | Point and click, or arrow keys and Space | Tap a duck | Point and pull either trigger, or pinch |
+| Automatic fire | Hold the button | Hold and drag | Hold the trigger |
+| Focus | Hold Shift or right-click | Tap Focus | Hold either grip |
+| Reload | R | Tap the shells | A or X |
+| Pause | Escape or P | Pause button | B, Y or point at Pause |
+| Move along the dock | A and D | Left and right buttons | Left thumbstick |
+| Recenter | Turn dock movement off | Turn dock movement off | Click either thumbstick |
+
+**Dock movement** is off by default. The settings also include left-handed play, aim assist, reduced effects, music and a master sound switch. Hand tracking supports aiming, shooting and selecting menus. Controllers provide the full set of shortcuts.
+
+- Each of the six hunting grounds has six levels. Fly through pairs, triple flights, time trials, gold rushes and crown hunts. Five escapes end an endless run.
+- Reach the target to earn a star. Earn two more for at least 75% accuracy and a streak of five. A miss or an escape breaks the streak. Each three consecutive catches raise the multiplier for the next shot, up to 5×.
+- A golden duck pays 12 extra coins. It counts twice in a gold rush. Only crowned ducks advance the goal during a crown hunt. They take two standard hits or one heavy hit.
+- Earn coins on completed runs, even if you miss the target. Unlock eight weapons and buy three ranks each of capacity, quick load, spread and rapid fire for each weapon. Empty guns reload automatically. Focus slows the birds and recharges over time and on catches.
+
+Your progress and settings stay in this browser's local storage under `blood-hunt/v1`. There are no accounts, analytics or payments. A different browser or headset has its own save.
+
+## Run locally
+
+The compiled [WebAssembly game](docs/hunt.wasm) is checked in. With a current Node.js installation, a fresh checkout can play immediately.
+
+```sh
+git clone https://github.com/nearbycoder/blood-hunt.git
+cd blood-hunt
+npm start
+```
+
+Open [localhost](http://127.0.0.1:4173/). The server also serves [/blood-hunt/](http://127.0.0.1:4173/blood-hunt/) to test the Pages path. For a headset, use the public HTTPS link or serve `docs/` at a trusted HTTPS origin reachable from your device. Opening the files with `file://` does not work.
+
+## Build and test
+
+To edit the simulation or 3D world, install [Blood](https://github.com/anomalyco/blood), Clang 16 or newer and LLD with `wasm-ld`. The [workspace](workspace.blood) pins Blood 0.0.19 and [package.lock](package.lock) pins its math library. The engine packages are vendored. The build script checks the system path, the default Blood installation and common Homebrew LLD paths.
+
+```sh
+npm ci
+npm run build
+npm test
+npm run test:web
+```
+
+- `npm run build` compiles the Blood sources and checks that the result has no host imports before replacing `docs/hunt.wasm`.
+- `npm test` runs the native Blood tests, rebuilds the module and runs the WebAssembly suite. It shoots at projected world positions across the campaign and exercises the save format and all 96 upgrades.
+- `npm run test:web` needs Google Chrome. Playwright drives mouse and touch play, purchases, reloads, graphics fallback and [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) Quest 3 emulation. Use `SOFTWARE=1 npm run test:web` for SwiftShader or `HUNT_URL=https://nearbycoder.github.io/blood-hunt/ npm run test:web` against a deployment. The tests use disposable browser contexts.
+- Emulation checks interaction and rendering paths. Use a physical headset to assess comfort, controller feel and sustained frame rate. The game asks for 90 Hz and uses Blood XR's adaptive resolution and foveation support.
+
+## Where to change things
+
+| Area | Files |
+| --- | --- |
+| Level goals, flight rules, weapons, upgrades | [Catalog](game/catalog.blood), [profile](game/profile.blood) |
+| Simulation, scoring, focus, reloads | [Round](game/round.blood), [flight paths](game/flights.blood) |
+| 3D world and procedural models | [Scene](game/scene.blood), [marsh](game/marsh.blood), [birds](game/birds.blood), [weapons](game/arms.blood), [fox](game/spotter.blood) |
+| Headset interactions and menus | [Game](game/game.blood), [board](game/board.blood) |
+| WebAssembly boundary and saved data | [Exports](game/exports.blood), [bridge](game/bridge.blood), [browser wrapper](docs/js/game.js) |
+| Website, accessible menus and input | [HTML](docs/index.html), [site](docs/js/main.js), [views](docs/js/view.js), [runtime](docs/js/runtime.js) |
+| Blood XR and custom drawing | [Engine notes](vendor/blood-xr/README.md), [renderer](docs/host/gl/renderer.js), [game shaders](docs/host/gl/hunt.js) |
+
+The browser and headset share the same Blood state machine, 3D geometry, hit detection, progression, shop and save data. JavaScript provides the browser services, flat-screen interface, Web Audio and WebXR frame loop. The production site needs no runtime framework or backend.
+
+## Contribute and publish
+
+Issues and pull requests are welcome. For a bug, include the level, weapon, browser or headset and steps to reproduce it. For a change to Blood code, rebuild the module and include it with the source. Run the suites above before submitting. To deploy a fork, update the repository and public game links in the site, then publish the contents of `docs/`. This repository uses GitHub Pages from `main` and `/docs`.
+
+## License and credits
+
+[MIT](LICENSE). The vendored [Blood XR code](vendor/blood-xr/LICENSE) keeps its MIT notice. The self-hosted fonts keep their SIL Open Font Licenses. [Art and sound notes](ART.md) include the illustration prompts, tools, UI references and asset credits.

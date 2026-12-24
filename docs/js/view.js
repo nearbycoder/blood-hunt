@@ -1,0 +1,195 @@
+import { ENDLESS, ZONES } from './game.js';
+
+export const $ = (selector, node = document) => node.querySelector(selector);
+export const $$ = (selector, node = document) => Array.from(node.querySelectorAll(selector));
+export const icon = id => `<svg aria-hidden="true"><use href="assets/icons.svg#${id}"/></svg>`;
+export const number = n => n.toLocaleString('en-US');
+export const pad = n => String(n).padStart(2, '0');
+export const btn = (cmd, label, glyph, css = 'ghost', attr = '') => `<button class="btn ${css}" data-action="${cmd}" ${attr}>${glyph ? icon(glyph) : ''}${label}</button>`;
+export const tool = (cmd, label, glyph, css = '') =>
+  `<button class="icon-button ${css}" data-action="${cmd}" title="${label}" aria-label="${label}">${icon(glyph)}</button>`;
+const coin = value => `<span class="coins">${icon('coin')}${number(value)}</span>`;
+const stars = n => `<span class="stars" aria-label="${n} of 3 stars">${[1,2,3].map(k => `<i class="${k <= n ? 'lit' : ''}">${icon('star')}</i>`).join('')}</span>`;
+const levelTitle = (id, zone) => id === ENDLESS ? `Endless · ${zone}` : `Level ${pad(id + 1)} · ${zone}`;
+
+export function objective({ rule, goal, flock, seconds }) {
+  switch (rule) {
+    case 2: return `Hit ${goal} ducks in ${seconds} seconds`;
+    case 3: return `Reach ${goal} · Gold counts twice`;
+    case 4: return `Take down ${goal} crowned ducks`;
+    case 6: return 'Keep going until five escape';
+    default: return `Hit ${goal} of ${flock} ducks`;
+  }
+}
+
+export function regions(h) {
+  return h.zones.map((zone, i) => {
+    const locks = h.next < i * 6;
+    return `<button class="region" data-action="zone" data-n="${i}" aria-pressed="false">
+      <img src="assets/art/${ZONES[i]}.webp" alt="" loading="lazy" width="1902" height="827">
+      <span class="region-state">${locks ? icon('lock') : icon('pin')}</span>
+      <span class="region-name"><small>Levels ${pad(i * 6 + 1)}–${pad((i + 1) * 6)}</small>${zone}</span>
+    </button>`;
+  }).join('');
+}
+
+export function missions(h, zone) {
+  return h.stages.slice(6 * zone, 6 * zone + 6).map((stage, n) => {
+    const id = 6 * zone + n;
+    const locked = id > h.next;
+    const best = h.save[48 + id];
+    const count = h.save[84 + id];
+    return `<button class="level" data-action="level" data-n="${id}" ${locked ? 'disabled' : ''}
+      title="${locked ? 'Complete level ' + id + ' to unlock' : 'Play ' + stage.name} · ${objective(stage)}">
+      <span class="rank">${pad(id + 1)}</span>
+      <span class="stage-name">${stage.name}<small>${h.rules[stage.rule]}${best ? ' · Best ' + number(best) : ''}</small></span>
+      ${locked ? icon('lock') : count ? stars(count) : icon('play')}
+    </button>`;
+  }).join('');
+}
+
+const notes = [
+  'Two quick shots. A reliable double barrel with a forgiving spread.',
+  'Five shells per reload. Keep a steady rhythm through a double flight.',
+  'A wide spray that can take out four ducks in one shot.',
+  'A tight shot that drops a crowned duck in a single hit.',
+  'Hold the trigger for a continuous burst. A fast, precise automatic.',
+  'Heavy shot for dense flocks. Each blast hits up to three birds.',
+  'Sustained automatic fire with the largest drum in the armory.',
+  'Enough power to drop four crowned ducks in a single blast.',
+];
+const rows = [[0,350],[351,350],[701,350],[1052,350],[0,370],[371,321],[692,364],[1056,346]];
+function gunImage(i) {
+  const [y, height] = rows[i];
+  const src = `assets/art/armory-${Math.floor(i / 4)}.webp`;
+  return `<span aria-hidden="true" class="gun-art" style="aspect-ratio:1122/${height};background-image:url(${src});background-position:50% ${y / (1402 - height) * 100}%"></span>`;
+}
+
+export function armory(h, selected) {
+  const info = h.info(3, selected);
+  const [price, capacity, cycle, reload, cone] = info;
+  const balance = h.save[1];
+  const owned = h.save[2] & (1 << selected);
+  const equipped = h.save[3] === selected;
+  const buy = owned ? 'Equip' : `Unlock ${coin(price)}`;
+  const stats = [`${capacity} shells`, `${reload.toFixed(2)} s`, `${(Math.atan(cone) * 360 / Math.PI).toFixed(1)}°`, `${(1 / cycle).toFixed(1)} / s`];
+  return `<div class="workbench">
+    <div class="weapon-view">
+      <div class="gun-label">
+        <span class="eyebrow">Weapon ${pad(selected + 1)} <i>/</i> 08</span>
+        ${equipped ? `<span class="equipped">${icon('check')} Equipped</span>` :
+          btn('equip', buy, owned ? 'gun' : '', 'primary', !owned && balance < price ? 'disabled title="Earn coins by completing hunts"' : '')}
+      </div>
+      <div class="weapon-art">${gunImage(selected)}</div>
+      <h3>${h.guns[selected]}</h3><p>${notes[selected]}</p>
+    </div>
+    <div class="mod-list">
+      <div class="mod-heading"><h3>Upgrades</h3><span>${[...info.slice(8,12)].reduce((a,b)=>a+b)} / 12</span></div>
+      ${h.mods.map((name, m) => {
+        const rank = info[8 + m], cost = info[12 + m];
+        const disabled = !equipped || !cost || balance < cost;
+        return `<div class="mod">
+          <div><span>${name} <small>${stats[m]}</small></span>
+            <div class="meter" aria-label="${rank} of 3">${[1,2,3].map(k=>`<i class="${rank >= k ? 'filled' : ''}"></i>`).join('')}</div>
+          </div>
+          <button data-action="upgrade" data-n="${m}" ${disabled ? 'disabled' : ''} aria-label="${name}, ${cost ? cost + ' coins' : 'maxed'}">
+            ${cost ? coin(cost) : 'Max'}
+          </button>
+        </div>`;
+      }).join('')}
+      <p>${!equipped ? (owned ? 'Equip this weapon to upgrade it.' : 'Unlock this weapon to equip and upgrade it.') :
+        'Spend coins earned on your hunts. Upgrades are permanent.'}</p>
+    </div>
+  </div><div class="rack" aria-label="Choose a weapon">${h.guns.map((name, i) =>
+    `<button data-action="weapon" data-n="${i}" aria-label="${name}" title="${name}" aria-pressed="${selected===i}">
+      ${gunImage(i)}${i === h.save[3] ? icon('check') : (h.save[2] & (1 << i)) ? '' : icon('lock')}
+    </button>`).join('')}</div>`;
+}
+
+const controls = [
+  [['Aim & shoot','Move + click'], ['Focus','Hold Shift or right-click'], ['Reload','R or empty the gun'], ['Move on dock','A / D when enabled'], ['Pause','Esc or P']],
+  [['Aim & shoot','Tap a duck'], ['Automatic fire','Hold and drag'], ['Slow time','Tap Focus'], ['Reload','Tap the shells'], ['Pause','Tap Ⅱ']],
+  [['Aim & shoot','Point + trigger or pinch'], ['Focus','Hold either grip'], ['Reload','A / X or empty the gun'], ['Pause','B / Y or aim at Pause'], ['Recenter','Click either stick'], ['Move on dock','Left stick when enabled']],
+];
+export function bindings(tab) {
+  return `<div class="tabs" role="group" aria-label="Control scheme">${['Mouse','Touch','Quest'].map((label, i) =>
+    `<button data-action="controls" data-n="${i}" aria-pressed="${tab===i}">${icon(['mouse','touch','vr'][i])}${label}</button>`).join('')}</div>
+    <dl>${controls[tab].map(([key, value])=>`<div><dt>${key}</dt><dd>${value}</dd></div>`).join('')}</dl>
+    <p>${['Keyboard aim uses the arrow keys. Press Space to shoot.', 'On a smaller screen, turn your phone sideways for a wider view.', 'Sit facing the flock. Your starting position sets the center of the dock.'][tab]}</p>`;
+}
+
+const options = [
+  ['moving','Dock movement','Use A / D or the left stick to slide sideways.'],
+  ['assist','Aim assist','Gives your shot a wider margin.'],
+  ['audio','Sound','Controls all game audio.'],
+  ['music','Music','Play the soundtrack during a hunt.'],
+  ['lefty','Left-handed','Holds the gun on the left by default.'],
+  ['steady','Reduced effects','Soften recoil and muzzle flashes.'],
+];
+export function settings(h, compact = false) {
+  return `<div class="options">${options.slice(0,compact ? 1 : options.length).map(([id, name, hint],i) =>
+    `<button role="switch" aria-checked="${!!h.save[4+i]}" data-action="toggle" data-pref="${id}"><span>${name}<small>${hint}</small></span><i></i></button>`).join('')}</div>`;
+}
+export function headset(h, available, message) {
+  return `<div class="headset">
+    <div class="eyebrow">${icon('vr')} WebXR</div>
+    <h2 id="dialog-title">${available ? 'Ready for VR?' : 'Play on Quest'}</h2>
+    <p>${message || (available ? 'Face forward and sit comfortably. Point either controller at the flock and squeeze the trigger.' :
+      'Open this link in Meta Quest Browser, then choose Enter VR. You can also play the full game here with a mouse or touch.')}</p>
+    ${available ? '' : `<button class="copy" data-action="copy"><span>nearbycoder.github.io/blood-hunt/</span>${icon('copy')}</button>`}
+    ${settings(h, true)}
+    <div class="actions">${available ? btn('launch-vr', 'Enter VR', 'vr', 'primary') : btn('play', 'Play in browser', 'play', 'primary')}
+    ${btn('close','Back')}</div>
+  </div>`;
+}
+
+export function intro(h, touch) {
+  const { hud, current } = h;
+  const instruction = current.rule === 4 ? 'Crowned ducks have two health points.' :
+    current.rule === 5 ? 'Watch for groups of three.' :
+    touch ? 'Tap to shoot · Tap Focus to slow time' : 'Click to shoot · Hold Shift to slow time';
+  return `<div class="brief">
+    <div class="eyebrow">${icon('pin')}${levelTitle(hud[1], h.zones[hud[2]])}</div>
+    <h2>${current.name}</h2><h3>${objective(current)}</h3>
+    <p>${instruction}</p><div class="start-line"><i></i></div>
+  </div>`;
+}
+
+export function pausePanel(h, canVR) {
+  const {hud} = h;
+  return `<div class="card pause-card" role="group" aria-label="Game paused">
+    <div class="eyebrow">${levelTitle(hud[1],h.zones[hud[2]])}</div>
+    <h2>Paused</h2><p>${objective(h.current)}</p>
+    <div class="menu-list">
+      ${btn('resume','Resume','play','primary')}
+      ${btn('retry','Restart','restart')}
+      ${btn('shop','Armory','gun')}
+      ${btn('settings','Settings','gear')}
+      ${canVR ? btn('vr','Enter VR','vr') : ''}
+      ${btn('home','Main menu','home')}
+    </div>
+  </div>`;
+}
+
+export function results(h) {
+  const d=h.hud, won=d[21], endless=d[1]===ENDLESS, last=d[1]===35;
+  const title=endless ? 'Flight over' : won ? last ? 'Season complete' : 'Level clear' : 'Try again';
+  const main = won && !last ? btn('next','Next level','arrow','primary') : won && last ?
+    btn('endless','Play endless','endless','primary') : btn('retry','Play again','restart','primary');
+  const reason = endless ? `${d[8]} ducks · ${d[6]} escaped` : won ?
+    `${d[7]} / ${h.current.goal} · ${h.rules[h.current.rule]}` : `${d[7]} / ${h.current.goal} · ${objective(h.current)}`;
+  return `<div class="card result-card" role="group" aria-label="Hunt results">
+    <div class="eyebrow">${levelTitle(d[1],h.zones[d[2]])}</div>
+    <h2>${title}</h2>
+    ${won ? stars(d[22]) : ''}
+    <p>${reason}</p>
+    <div class="tally">
+      <div><strong>${number(d[9])}</strong>${d[25] ? 'New best' : 'Score'}</div>
+      <div><strong>${d[24]}%</strong>Accuracy</div>
+      <div><strong>${d[11]}</strong>Best streak</div>
+      <div><strong>${coin(d[23])}</strong>Coins won</div>
+    </div>
+    <div class="actions">${main}${btn('shop','Armory','gun')}</div>
+    <div class="minor-actions">${won ? btn('retry','Replay','restart','link') : ''}${btn('levels','Levels','levels','link')}${btn('home','Home','home','link')}</div>
+  </div>`;
+}

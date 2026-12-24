@@ -1,0 +1,7 @@
+.blood/
+.work/
+node_modules/
+.DS_Store
+*.log
+*.fresh
+coverage/

@@ -1,0 +1,25 @@
+namespace hunt
+
+struct Scene {
+    marsh: Marsh
+    flock: Flock
+    kit: Arsenal
+    fox: Spotter
+}
+
+fn make_scene(mut w: bxr.World) -> Scene {
+    let t = tools()
+    let ink = w.material(bxr.Material { shade: INK })
+    let marsh = make_marsh(mut w, t, ink)
+    let flock = make_flock(mut w, t, ink)
+    let kit = make_arsenal(mut w, t, ink)
+    let fox = make_spotter(mut w, t, ink)
+    Scene { marsh, flock, kit, fox }
+}
+
+fn draw_scene(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
+    g.scene.marsh.tick(mut w, g.run.zone, g.clock, g.p.steady)
+    g.scene.fox.draw(mut w, g.run, g.p, g.clock, if g.run.phase == PAUSED { 0.0 } else { f.dt })
+    g.scene.flock.draw(mut w, g.run, g.p.steady)
+    g.scene.kit.draw(mut w, g.p, g.run, f, g.aim, g.hand, g.tracked)
+}

@@ -1,0 +1,222 @@
+/// Painted distant shores, a rippling lake and real geometry close to the blind.
+namespace hunt
+
+struct Marsh {
+    sky: bxr.MaterialId
+    lake: bxr.MaterialId
+    grass: Vec<bxr.Entity>
+    banks: Vec<bxr.Entity>
+    motes: Vec<bxr.Entity>
+    dock: bxr.Entity
+    zone: u32 = 100
+}
+
+priv fn hemisphere() -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    for i in 0..=20u64 {
+        let elevation = (i.to_f32() - 1.0) * (std.f32.PI / 38.0)
+        for j in 0..=80u64 {
+            let a = (j.to_f32() / 80.0 - 0.5) * std.f32.TAU
+            let s = std.f32.sin(a)
+            let p = v(s * std.f32.cos(elevation), std.f32.sin(elevation), -std.f32.cos(a) * std.f32.cos(elevation))
+            let k = m.vertex(p.scale(72.0), p.neg(), std.f32.clamp(0.5 + 0.5 * s, 0.001, 0.999), elevation)
+            if i > 0 && j > 0 {
+                m.triangle(k - 82, k - 81, k - 1)
+                m.triangle(k - 81, k, k - 1)
+            }
+        }
+    }
+    m
+}
+
+/// The boards run across the blind. Small gaps, knots and irregular ends break
+/// up its straight edges, particularly when the player looks down in VR.
+priv fn blind(t: Tools) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    let boards = [0x915537u32, 0xaa6a42, 0x945033, 0x80432d, 0xad6e45]
+    for i in 0..24u64 {
+        let z = i.to_f32() * 0.235 - 3.1
+        let wide = 4.55 + rand(17, i.to_u32(), 1) * 0.12
+        piece(mut m, t.cube, boards[i % 5], v(0.0, 0.15, z), v(wide, 0.14, 0.228), math.Quat.IDENTITY, GRAIN)
+        for j in 0..2u64 {
+            let x = if j == 0 { -2.08f32 } else { 2.08f32 }
+            piece(mut m, t.rod, OIL, v(x, 0.221, z), v(0.016, 0.007, 0.016))
+            let line = rand(60, i.to_u32(), j.to_u32()) * 1.4
+            piece(mut m, t.cube, 0x61361f, v(x / 2.4, 0.221, z + 0.045), v(line, 0.002, 0.007))
+        }
+    }
+    for i in 0..2u64 {
+        let x = if i == 0 { -2.2f32 } else { 2.2f32 }
+        for j in 0..3u64 {
+            let z = -3.0 + j.to_f32() * 2.5
+            piece(mut m, t.rod, 0x6d402a, v(x, 0.4, z), v(0.125, 1.20, 0.125), math.Quat.IDENTITY, GRAIN)
+            for k in 0..4u64 {
+                piece(mut m, t.rod, 0xb6915e, v(x, 0.80 + 0.035 * k.to_f32(), z), v(0.142, 0.031, 0.142))
+            }
+            piece(mut m, t.rod, 0xcca26f, v(x, 1.003, z), v(0.107, 0.009, 0.107))
+            if j > 0 {
+                for k in 0..8u64 {
+                    let a = k.to_f32() * 0.125
+                    let b = a + 0.125
+                    let p = v(x, 0.85 - 0.26 * std.f32.sin(a * std.f32.PI), z - 2.5 * a)
+                    let q = v(x, 0.85 - 0.26 * std.f32.sin(b * std.f32.PI), z - 2.5 * b)
+                    rod(mut m, t, 0xb7925b, p, q, 0.021)
+                }
+            }
+        }
+    }
+    // A field box full of shells on the player's left.
+    piece(mut m, t.soft, 0x284038, v(-1.76, 0.43, -2.77), v(0.69, 0.42, 0.48))
+    for i in 0..2u64 {
+        piece(mut m, t.cube, 0x122622, v(-1.76, 0.29 + 0.30 * i.to_f32(), -2.77), v(0.72, 0.04, 0.51))
+        for j in 0..6u64 {
+            let x = -1.99 + 0.089 * j.to_f32()
+            let z = -2.84 + 0.14 * i.to_f32()
+            piece(mut m, t.rod, RED, v(x, 0.70, z), v(0.034, 0.14, 0.034))
+            piece(mut m, t.rod, BRASS, v(x, 0.77, z), v(0.035, 0.042, 0.035), math.Quat.IDENTITY, METAL)
+        }
+    }
+    m
+}
+
+priv fn reeds(t: Tools, seed: u32) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    let shades = [0x3e573cu32, 0x617638, 0x99a14b, 0xedbf62, 0x283b30, 0xa38b45]
+    for i in 0..30u64 {
+        let j = i.to_u32()
+        let x = rand(seed, j, 0) - 0.5
+        let z = rand(seed, j, 1) - 0.5
+        let a = v(x, -0.05, z)
+        let h = 0.42 + 0.68 * rand(seed, j, 2)
+        let b = v(x * 1.25, h * 0.63, z * 1.25)
+        let c = v(x * 1.63 + 0.16, h, z * 1.7)
+        let side = ry(rand(seed, j, 4) * 3.14).mul_vec3(v(0.03, 0.0, 0.0))
+        let col = shades[i % 6]
+        facet(mut m, col, a.sub(side), b.sub(side), b.add(side))
+        facet(mut m, col, a.sub(side), b.add(side), a.add(side))
+        facet(mut m, col, b.sub(side), c, b.add(side))
+        if i % 10 == 0 {
+            let head = v(0.21 + x * 1.43, h * 1.5 + 0.25, 1.63 * z)
+            let dir = head.sub(a).normalize_or_zero()
+            let cap = head.sub(dir.scale(0.32))
+            rod(mut m, t, 0x736939, a, head.add(dir.scale(0.07)), 0.009)
+            rod(mut m, t, 0x683a24, cap, head, 0.038)
+            piece(mut m, t.bead, 0xa15e30, head, math.Vec3.splat(0.037))
+        }
+    }
+    m
+}
+
+priv fn bank(t: Tools, id: u32) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    let colors = [0x283e38u32, 0xc8ebff, 0xb76137, 0x6e8848, 0x686794, 0x393444]
+    let rock = bxr.geo.icosphere(1.0, 0).flat_shaded()
+    let seed = id + 223
+    for i in 0..32u64 {
+        let j = i.to_u32()
+        let a = 0.84 + 4.60 * i.to_f32() / 31.0
+        let d = 12.5 + rand(seed, j, 0) * 7.0
+        let base = v(std.f32.sin(a) * d, -0.28, -std.f32.cos(a) * d)
+        let h = 0.64 + rand(seed, j, 1) * 1.25
+        piece(mut m, rock, colors[id.to_u64()], base, v(3.2, h, 3.0), ry(a + h))
+        if id == 5 || id == 2 {
+            let lava = if id == 5 { 0xff4d0fu32 } else { 0xfbaf55u32 }
+            piece(mut m, rock, colors[id.to_u64()], base.add(v(0.0, 0.58, 0.0)), v(1.1, h * 1.4, 1.25), ry(h))
+            piece(mut m, rock, lava, base.add(v(0.0, 0.36, 0.0)), v(1.32, 0.42, 1.35), ry(h), FLAT)
+            continue
+        }
+        let tall = (1.0 + rand(seed, j, 2) * 4.3) * std.f32.min(1.0, 0.3 + std.f32.min(a - 0.84, 5.44 - a) * 2.0)
+        let snow = id == 1 || id == 4
+        let leaf = if snow { 0x1c435cu32 } else { 0x123632u32 }
+        piece(mut m, t.rod, 0x372726, base.add(v(0.0, tall * 0.51, 0.0)), v(0.13, tall * 1.2, 0.13))
+        for k in 0..4u64 {
+            let width = (0.35 - k.to_f32() * 0.045) * tall
+            let p = base.add(v(0.0, (0.59 + k.to_f32() * 0.19) * tall, 0.0))
+            piece(mut m, t.spike, leaf, p, v(width, 0.65 * tall, width), ry(h))
+            if snow {
+                piece(mut m, t.spike, if id == 4 { 0x8988b9 } else { 0xeeffff }, p.add(v(0.0, tall * 0.11, 0.0)), v(width * 0.85, tall * 0.55, width * 0.85), ry(h))
+            }
+        }
+    }
+    m
+}
+
+fn make_marsh(mut w: bxr.World, t: Tools, paint: bxr.MaterialId) -> Marsh {
+    let sky = w.material(bxr.Material { shade: DOME, texture: 2, flags: bxr.abi.MATF_TWO_SIDED })
+    let lake = w.material(bxr.Material { shade: LAKE, texture: 2 })
+    let bowl = w.mesh(hemisphere())
+    let plane = w.mesh(bxr.geo.plane(148.0, 148.0))
+    let _ = w.spawn(bowl, sky, math.Vec3.ZERO)
+    let _ = w.spawn(plane, lake, math.Vec3.ZERO)
+    let wood = w.mesh(blind(t))
+    let dock = w.spawn(wood, paint, math.Vec3.ZERO)
+    let banks: Vec<bxr.Entity> = []
+    for i in 0..6u64 {
+        let terrain = w.mesh(bank(t, i.to_u32()))
+        banks.push(w.spawn(terrain, paint, math.Vec3.ZERO))
+    }
+    let grass: Vec<bxr.Entity> = []
+    for k in 0..3u64 {
+        let bush = w.mesh(reeds(t, 81 + k.to_u32()))
+        for i in 0..16u64 {
+            let j = (k * 16 + i).to_u32()
+            let side = if i % 2 == 0 { -1.0f32 } else { 1.0f32 }
+            let x = 2.80 + rand(57, j, 0) * 4.0
+            let z = if i < 12 { -2.0 - rand(57, j, 1) * 5.0 } else { rand(57, j, 1) * 7.5 }
+            let e = w.spawn(bush, paint, v(side * x, 0.0, z))
+            let scale = 0.49 + rand(57, j, 4) * 0.54
+            w.set_scale(e, math.Vec3.splat(scale))
+            w.set_rot(e, ry(rand(57, j, 2) * 6.28))
+            grass.push(e)
+        }
+    }
+    let motes: Vec<bxr.Entity> = []
+    let spark = w.mesh(bxr.geo.icosphere(1.0, 0))
+    let amber = solid(mut w, 0xffe8a8)
+    for _ in 0..98u64 { motes.push(w.spawn(spark, amber, math.Vec3.ZERO)) }
+    Marsh { sky, lake, grass, banks, motes, dock }
+}
+
+fn Marsh.visit(mut a: Marsh, mut w: bxr.World, zone: u32) {
+    let heights = [0.758f32, 0.726, 0.764, 0.768, 0.722, 0.724]
+    let top = [0x6e180eu32, 0x0078c5, 0x077488, 0x35604b, 0x0f1431, 0x440c20]
+    let water = [0x142726u32, 0x036287, 0x0a5d62, 0x04342c, 0x110f33, 0x100e1b]
+    let plant = [0xfda153u32, 0xb9efff, 0xffc08b, 0xe5f492, 0x9b92e6, 0xea5338]
+    let j = zone.to_u64()
+    let params = math.Vec4.new(heights[j], 0.0, 0.0, 0.0)
+    w.update_material(a.sky, bxr.Material {
+        shade: DOME, texture: 2 + zone, flags: bxr.abi.MATF_TWO_SIDED, params
+        color: bxr.ui.light(top[j], 1.0)
+    })
+    w.update_material(a.lake, bxr.Material {
+        shade: LAKE, texture: 2 + zone, params, color: bxr.ui.light(water[j], 1.0)
+        emissive: if zone == 1 || zone == 4 { v(0.45, 0.80, 1.0) } else { v(1.0, 0.6, 0.32) }
+    })
+    for i in 0..a.grass.len() {
+        w.set_color(a.grass[i], tint(plant[j]))
+        w.set_shown(a.grass[i], (zone != 1 && zone != 4) || i % 3 == 0)
+    }
+    for i in 0..6u64 { w.set_shown(a.banks[i], i == j) }
+    w.set_color(a.dock, if zone == 4 { tint(0xb9b9ef) } else { tint(0xffffff) })
+    a.zone = zone
+}
+
+fn Marsh.tick(mut a: Marsh, mut w: bxr.World, zone: u32, clock: f32, steady: bool) {
+    if a.zone != zone { a.visit(mut w, zone) }
+    let snow = zone == 1 || zone == 4
+    for i in 0..a.motes.len() {
+        let e = a.motes[i]
+        if steady || (i > 38 && !snow && zone != 5) { w.set_shown(e, false); continue }
+        w.set_shown(e, true)
+        let j = i.to_u32()
+        let t = clock + 60.0 * rand(84, j, 0)
+        let z = rand(88, j, 1) * -12.0 - 1.0
+        let x = (rand(89, j, 2) - 0.5) * 17.0 + std.f32.sin(t * 0.45) * 1.2
+        let y = if snow { 8.0 - std.f32.rem_euclid(t * 0.72, 8.0) }
+            else { std.f32.rem_euclid(t * 0.46, if zone == 5 { 6.0 } else { 2.8 }) }
+        let radius = (0.006 + rand(87, j, 3) * 0.014) * (0.65 + 0.35 * std.f32.cos(t * 1.7))
+        w.set_scale(e, math.Vec3.splat(radius))
+        w.set_pos(e, v(x, y, z))
+        w.set_color(e, if snow { tint(0xffffff) } else { tint(0xff8c19) })
+    }
+}

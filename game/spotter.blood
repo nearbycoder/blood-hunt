@@ -1,0 +1,160 @@
+/// A red fox sits on a tackle box, watches the birds and looks back on a hit.
+/// Its head, blinking eyes and wagging brush move about separate pivots.
+namespace hunt
+
+const RUSSET: u32 = 0xd44717
+const COPPER: u32 = 0xff7721
+const SOCK: u32 = 0x2c1d1b
+const BISCUIT: u32 = 0xffedbf
+
+struct Spotter {
+    torso: Joint
+    face: Joint
+    eyes: bxr.Entity
+    brush: Joint
+    perch: bxr.Entity
+    turn: f32 = 0.38
+    look: f32 = -0.25
+    perk: f32 = 0.0
+    miss: f32 = 0.0
+    fired: u32 = 0
+    bag: u32 = 0
+}
+
+priv fn fox_body(t: Tools) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    piece(mut m, t.ball, RUSSET, v(0.0, 0.23, -0.03), v(0.151, 0.224, 0.164), rx(0.27))
+    piece(mut m, t.ball, COPPER, v(0.0, 0.343, 0.032), v(0.136, 0.168, 0.131))
+    piece(mut m, t.ball, BISCUIT, v(0.0, 0.301, 0.111), v(0.095, 0.142, 0.059), rx(0.22))
+    for i in 0..2u64 {
+        let s = if i == 0 { -1.0f32 } else { 1.0f32 }
+        piece(mut m, t.bead, RUSSET, v(s * 0.101, 0.108, -0.048), v(0.082, 0.105, 0.135), rx(0.55))
+        piece(mut m, t.bead, COPPER, v(s * 0.082, 0.215, 0.095), v(0.05, 0.112, 0.061), rx(-0.16))
+        piece(mut m, t.bead, SOCK, v(s * 0.082, 0.107, 0.12), v(0.039, 0.104, 0.048), rx(-0.18))
+        piece(mut m, t.bead, SOCK, v(s * 0.082, 0.032, 0.158), v(0.052, 0.036, 0.074))
+        piece(mut m, t.bead, BISCUIT, v(s * 0.082, 0.028, 0.211), v(0.043, 0.029, 0.028))
+    }
+    // The teal kerchief and its brass tag are visible from the seat.
+    piece(mut m, t.ball, 0x008b7f, v(0.0, 0.392, 0.044), v(0.152, 0.06, 0.155), rz(-0.1))
+    piece(mut m, t.bead, 0x005752, v(0.0, 0.367, 0.084), v(0.133, 0.039, 0.113), rz(0.06))
+    piece(mut m, t.bead, 0x00a89c, v(-0.15, 0.395, 0.044), v(0.055, 0.052, 0.05))
+    piece(mut m, t.spike, 0x009082, v(-0.195, 0.343, 0.01), v(0.05, 0.189, 0.025), rz(2.57))
+    piece(mut m, t.rod, BRASS, v(0.0, 0.337, 0.2), v(0.035, 0.019, 0.035), rx(1.57), METAL)
+    m
+}
+
+priv fn fox_head(t: Tools) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    piece(mut m, t.ball, COPPER, v(0.0, 0.03, 0.0), v(0.181, 0.154, 0.16), math.Quat.IDENTITY, FEATHER)
+    for i in 0..2u64 {
+        let s = if i == 0 { -1.0f32 } else { 1.0f32 }
+        // Black tipped ears, pale interiors and the swept cheek tufts.
+        let ear = angles(0.3*s, 0.09, -0.35*s)
+        piece(mut m, t.spike, SOCK, v(0.132*s, 0.184, -0.018), v(0.104, 0.221, 0.087), ear)
+        piece(mut m, t.spike, RUSSET, v(0.124*s, 0.162, -0.013), v(0.101, 0.181, 0.089), ear)
+        piece(mut m, t.spike, 0xffc19a, v(0.126*s, 0.171, 0.03), v(0.062, 0.13, 0.051), ear)
+        piece(mut m, t.bead, RUSSET, v(0.133*s, -0.006, 0.002), v(0.094, 0.071, 0.085), rz(0.15*s))
+        piece(mut m, t.spike, BISCUIT, v(0.135*s, -0.039, 0.033), v(0.073, 0.201, 0.1), rz(-1.22*s))
+        piece(mut m, t.ball, BISCUIT, v(0.081*s, -0.052, 0.083), v(0.104, 0.064, 0.081), rz(0.41*s))
+        piece(mut m, t.bead, 0xffdf8d, v(s*0.094, 0.091, 0.126), v(0.038, 0.012, 0.015), angles(0.56*s, 0.0, -0.22*s))
+    }
+    // A pointed muzzle, smiling mouth and highlight on the nose.
+    piece(mut m, t.bead, SOCK, v(0.0, -0.066, 0.149), v(0.091, 0.051, 0.072))
+    piece(mut m, t.bead, 0xdc5650, v(0.0, -0.097, 0.188), v(0.043, 0.025, 0.032))
+    piece(mut m, t.ball, BISCUIT, v(0.0, -0.039, 0.144), v(0.105, 0.052, 0.089))
+    piece(mut m, t.bead, COPPER, v(0.0, 0.003, 0.153), v(0.052, 0.054, 0.082), rx(0.34))
+    piece(mut m, t.bead, BLACK, v(0.0, -0.005, 0.226), v(0.05, 0.035, 0.036))
+    piece(mut m, t.bead, 0xd1dfdf, v(-0.014, 0.012, 0.249), v(0.014, 0.006, 0.008), math.Quat.IDENTITY, FLAT)
+    m
+}
+
+priv fn fox_eyes(t: Tools) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    for i in 0..2u64 {
+        let s = if i == 0 { -1.0f32 } else { 1.0f32 }
+        let q = ry(0.44 * s)
+        piece(mut m, t.ball, 0x321a12, v(s*0.081, 0.0, 0.14), v(0.035, 0.043, 0.019), q, FLAT)
+        piece(mut m, t.bead, 0x100f13, v(s*0.083, 0.005, 0.15), v(0.029, 0.034, 0.015), q, FLAT)
+        piece(mut m, t.bead, 0xffffff, v(s*0.085-0.006, 0.019, 0.164), v(0.01, 0.01, 0.007), q, FLAT)
+        piece(mut m, t.bead, BRASS, v(s*0.089, -0.022, 0.152), v(0.016, 0.008, 0.007), q, FLAT)
+    }
+    m
+}
+
+priv fn fox_tail(t: Tools) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    piece(mut m, t.bead, RUSSET, v(0.0, 0.05, -0.132), v(0.076, 0.069, 0.204), rx(0.25))
+    piece(mut m, t.ball, COPPER, v(0.0, 0.145, -0.321), v(0.119, 0.109, 0.195), rx(0.64))
+    piece(mut m, t.ball, BISCUIT, v(0.0, 0.245, -0.44), v(0.091, 0.093, 0.129), rx(0.87))
+    piece(mut m, t.spike, BISCUIT, v(0.0, 0.345, -0.488), v(0.068, 0.16, 0.063), rx(-0.33))
+    m
+}
+
+fn make_spotter(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Spotter {
+    let line = w.material(bxr.Material {
+        shade: LINE, flags: bxr.abi.MATF_TWO_SIDED, params: math.Vec4.new(0.005, 0.0, 0.0, 0.0)
+    })
+    let body = w.mesh(fox_body(t))
+    let face = w.mesh(fox_head(t))
+    let eyes = w.mesh(fox_eyes(t))
+    let tail = w.mesh(fox_tail(t))
+    let m = bxr.geo.Mesh.new()
+    piece(mut m, t.soft, 0x825132, v(0.0, 0.36, 0.0), v(0.51, 0.28, 0.49), math.Quat.IDENTITY, GRAIN)
+    for i in 0..2u64 {
+        let s = if i == 0 { -1.0f32 } else { 1.0f32 }
+        piece(mut m, t.cube, 0x522e20, v(0.0, 0.36 + s*0.121, 0.0), v(0.55, 0.049, 0.51))
+        piece(mut m, t.cube, 0x374438, v(s*0.206, 0.36, 0.0), v(0.045, 0.31, 0.521))
+        piece(mut m, t.bead, BRASS, v(s*0.206, 0.444, 0.26), math.Vec3.splat(0.013))
+    }
+    let box_id = w.mesh(m)
+    Spotter {
+        torso: joint(mut w, body, ink, line)
+        face: joint(mut w, face, ink, line)
+        eyes: w.spawn(eyes, ink, math.Vec3.ZERO)
+        brush: joint(mut w, tail, ink, line)
+        perch: w.spawn(box_id, ink, math.Vec3.ZERO)
+    }
+}
+
+fn Spotter.draw(mut a: Spotter, mut w: bxr.World, r: Round, p: Profile, t: f32, dt: f32) {
+    if r.fired == 0 { a.perk = 0.0; a.miss = 0.0 }
+    if r.bag > a.bag { a.perk = 1.27 }
+    else if r.fired > a.fired && r.marker < 0.0 { a.miss = 0.86 }
+    a.fired = r.fired
+    a.bag = r.bag
+    a.perk = std.f32.max(0.0, a.perk - dt)
+    a.miss = std.f32.max(0.0, a.miss - dt)
+    let side = if p.lefty { -1.0f32 } else { 1.0f32 }
+    let root = v(-1.10 * side, 0.51, -2.815)
+    w.set_pos(a.perch, v(root.x, 0.0, root.z))
+    let head = 0.57f32
+    let up = -0.21f32
+    if a.perk <= 0.0 && !p.steady {
+        for i in 0..SLOTS {
+            let b = r.birds[i]
+            if b.state == FLYING {
+                head = std.f32.clamp(1.7 - 0.42 * side * b.pos.x / (root.z - b.pos.z), 0.8, 2.18)
+                up = -std.f32.clamp((b.pos.y - 1.0) * 0.085, -0.11, 0.41)
+                break
+            }
+        }
+    }
+    let k = std.f32.min(1.0, 8.4 * dt)
+    a.turn += k * (head - a.turn)
+    a.look += k * (up - a.look)
+    let wags = if p.steady { 0.0 } else { std.f32.min(1.0, a.perk * 2.0) }
+    let joy = wags * std.f32.sin(a.perk * 13.0)
+    let excited = if p.steady { 0.0 } else { a.miss * std.f32.sin(a.miss * 4.0) }
+    let breath = 0.007 * std.f32.sin(t * 3.4) + joy * 0.011
+    let collar = ry(1.04 * side)
+    let neck = angles(a.turn * side, a.look + joy * 0.11, (0.05 + excited * 0.68) * side)
+    let skull = root.add(collar.mul_vec3(v(0.0, 0.53 + breath, 0.062)))
+    a.torso.place(mut w, root, collar, 1.0, 0.0)
+    a.face.place(mut w, skull, neck, 1.0, 0.0)
+    let eyes = skull.add(neck.mul_vec3(v(0.0, 0.044, 0.0)))
+    let blink = if std.f32.rem_euclid(t, 3.87) > 3.72 { 0.15f32 } else { 1.0f32 }
+    set(mut w, a.eyes, eyes, neck, v(1.0, blink, 1.0))
+    let wag = joy * 0.45 + std.f32.sin(t * 2.7) * 0.16
+    let tail = angles(-1.94 * side, wag + 0.18, 0.0)
+    a.brush.place(mut w, root.add(v(-0.10*side, 0.055, -0.065)), tail, 1.0, 0.0)
+}

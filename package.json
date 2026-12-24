@@ -1,0 +1,17 @@
+{
+  "name": "blood-hunt",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "An open source arcade duck shooter for WebXR and the browser, built in Blood.",
+  "license": "MIT",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "build": "node tools/build.mjs",
+    "test": "node tools/build.mjs test && node --test tests/*.test.mjs",
+    "test:web": "node --test --test-timeout=150000 tests/web/*.test.mjs"
+  },
+  "devDependencies": {
+    "iwer": "^2.10.0",
+    "playwright-core": "^1.66.1"
+  }
+}

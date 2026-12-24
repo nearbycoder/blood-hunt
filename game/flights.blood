@@ -1,0 +1,184 @@
+/// Flight paths are continuous in world space. A duck's launch seed fixes its lane,
+/// elevation and banking pattern until it escapes or hits the water.
+namespace hunt
+
+const SLOTS: u64 = 12
+const MALLARD: u32 = 0
+const TEAL: u32 = 1
+const DRAKE: u32 = 2
+const GOLDEN: u32 = 3
+const KING: u32 = 4
+
+const FREE: u32 = 0
+const FLYING: u32 = 1
+const FALLING: u32 = 2
+const SPLASH: u32 = 3
+
+fn v(x: f32, y: f32, z: f32) -> math.Vec3 { math.Vec3.new(x, y, z) }
+fn unit(x: f32) -> f32 { std.f32.clamp(x, 0.0, 1.0) }
+fn ease(x: f32) -> f32 { let y = unit(x); y * y * (3.0 - 2.0 * y) }
+fn rand(seed: u32, i: u32, channel: u32) -> f32 {
+    bxr.geo.unit(bxr.geo.hash2(seed, i.to_i32(), channel.to_i32()))
+}
+
+@derive(Copy)
+struct Bird {
+    state: u32 = FREE
+    kind: u32 = MALLARD
+    hp: u32 = 1
+    age: f32 = 0.0
+    duration: f32 = 0.0
+    pos: math.Vec3 = math.Vec3.ZERO
+    velocity: math.Vec3 = math.Vec3.ZERO
+    /// Left-to-right is positive.
+    side: f32 = 1.0
+    span: f32 = 0.75
+    altitude: f32 = 0.25
+    depth: f32 = 10.0
+    curve: f32 = 0.0
+    route: u32 = 0
+    phase: f32 = 0.0
+    size: f32 = 1.0
+    shift: f32 = 0.0
+    flash: f32 = 0.0
+    reward: u32 = 0
+    hit_at: math.Vec3 = math.Vec3.ZERO
+}
+
+/// `span` is half the width of the firing lane at one metre. A narrow phone
+/// gets a narrower route, not ducks trying to fly across a hidden desktop.
+fn launch(run: Round, width: f32) -> Bird {
+    let n = run.launched
+    let seed = run.seed
+    let rule = run.card.rule
+    let kind = if n < 2 && run.id == 0 { MALLARD } else { (rand(seed, n, 0) * 3.0).to_u32() }
+    if (rule == GOLD && n % 3 == 1) || (rule != ACES && n % 9 == 7) { kind = GOLDEN }
+    if (rule == ACES && n % 3 == 0) || ((rule == ENDLESS || rule == STORM) && n % 10 == 9) { kind = KING }
+    let challenge = if rule == ENDLESS { unit(run.bag.to_f32() / 65.0) } else { 0.0 }
+    let side: f32 = if (n + seed) % 2 == 0 { 1.0 } else { -1.0 }
+    let route = (n + run.id) % 5
+    if run.id == 0 { route = n % 2 }
+    if rule == PAIRS && n % 2 == 1 { route = (n - 1 + run.id) % 5 }
+    let big = kind == KING
+    let depth: f32 = 7.6 + rand(seed, n, 2) * 3.6
+    let size: f32 = if big { 1.31 } else if kind == TEAL { 0.9 } else { 1.0 }
+    let stay = run.card.stay * (0.91 + rand(seed, n, 4) * 0.16) * (1.0 - 0.46 * challenge)
+    let altitude = 0.13 + rand(seed, n, 3) * 0.20
+    if rule == STORM { altitude = 0.11 + (n % 3).to_f32() * 0.125 }
+    if rule == PAIRS { altitude = if n % 2 == 0 { 0.12 } else { 0.32 } }
+    let b = Bird {
+        state: FLYING
+        kind
+        hp: if big { 2 } else { 1 }
+        side
+        depth
+        size: size * (if run.id < 3 { 1.15 } else { 1.0 })
+        span: width * (0.82 + rand(seed, n, 1) * 0.16)
+        altitude
+        route
+        curve: run.card.curve + challenge * 0.45
+        duration: stay * (if big { 1.20 } else if kind == TEAL { 0.92 } else { 1.0 })
+        phase: rand(seed, n, 5) * std.f32.TAU
+    }
+    b.pos = b.path(0.0)
+    b
+}
+
+fn Bird.path(b: Bird, t: f32) -> math.Vec3 {
+    let arc = std.f32.sin(t * std.f32.PI)
+    let a = b.phase + t * std.f32.TAU
+    let x = (t * 2.0 - 1.0) * 0.90
+    let y = b.altitude
+    let distance = b.depth - 1.6 * arc
+    match b.route {
+        0 => { y += b.curve * 0.10 * std.f32.sin(1.6 * a) }
+        1 => {
+            x += b.curve * 0.13 * std.f32.sin(a * 2.0)
+            y += b.curve * 0.10 * std.f32.cos(2.0 * a)
+        }
+        2 => {
+            x = -0.78 * std.f32.cos(t * 2.65 * std.f32.PI)
+            y += b.curve * 0.105 * std.f32.sin(a * 2.45)
+        }
+        3 => {
+            distance += 1.8 * std.f32.sin(a)
+            x += 0.20 * std.f32.sin(a * 2.0)
+            y += b.curve * 0.12 * std.f32.sin(a * 2.3)
+        }
+        _ => {
+            x = -0.87 * std.f32.cos(t * std.f32.TAU)
+            y += b.curve * 0.12 * std.f32.sin(a * 1.6)
+        }
+    }
+    // The bird rises out of the water, then banks up and away into the distance.
+    let lift = ease(t / 0.14)
+    let flee = ease((t - 0.86) / 0.14)
+    distance += flee * 7.0
+    let height = 1.5 + distance * (std.f32.clamp(y, 0.035, 0.405) + flee * 0.42)
+    v(b.side * b.span * x * distance, 0.32 + (height - 0.32) * lift, -distance)
+}
+
+fn Bird.fly(mut b: Bird, dt: f32) {
+    b.age += dt
+    b.flash = std.f32.max(0.0, b.flash - dt)
+    if b.state == FLYING {
+        let t = b.age / b.duration
+        b.pos = b.path(t)
+        b.velocity = b.path(t + 0.002).sub(b.pos).scale(500.0 / b.duration)
+        if t >= 1.0 { b.state = FREE }
+    } else if b.state == FALLING {
+        b.velocity.y -= dt * 17.0
+        b.pos = b.pos.add(b.velocity.scale(dt))
+        if b.pos.y < 0.02 {
+            b.pos.y = 0.02
+            b.state = SPLASH
+            b.age = 0.0
+        }
+    } else if b.state == SPLASH && b.age > 0.52 { b.state = FREE }
+}
+
+/// Scores the aim ray against the body and head. The point nearest the ray
+/// wins when there are more targets in the cone than this weapon can sweep.
+fn Bird.distance(b: Bird, origin: math.Vec3, dir: math.Vec3, spread: f32) -> f32 {
+    if b.state != FLYING { return 100.0 }
+    let offset = b.pos.sub(origin)
+    let along = offset.dot(dir)
+    if along < 0.2 { return 100.0 }
+    let delta = offset.sub(dir.scale(along))
+    let radius = 0.42 * b.size + spread * along
+    let facing: f32 = if b.velocity.x < 0.0 { -1.0 } else { 1.0 }
+    let head = delta.add(v(0.46 * facing, 0.18, 0.0).scale(b.size))
+    let miss = std.f32.min(delta.length() / radius, head.length() / (0.20 * b.size + spread * along))
+    miss
+}
+
+/// Break up close crossings with a gentle rise or dive. Work with angular
+/// separation in the seated view so distant targets don't hide behind nearer ones.
+fn Round.separate(mut r: Round, dt: f32) {
+    let lifts = [0.0f32; 12]
+    for i in 0..SLOTS {
+        let b = r.birds[i]
+        if b.state != FLYING { continue }
+        for j in 0..i {
+            let other = r.birds[j]
+            if other.state != FLYING { continue }
+            let x = b.pos.x / b.pos.z - other.pos.x / other.pos.z
+            let y = (1.6 - b.pos.y) / b.pos.z - (1.6 - other.pos.y) / other.pos.z
+            let delta = y + b.shift - other.shift
+            let sign: f32 = if delta >= 0.0 { 1.0 } else { -1.0 }
+            let push = sign * 0.5 * ease(1.0 - x.abs() / 0.29) * std.f32.max(0.0, 0.15 - delta.abs())
+            lifts[i] += push
+            lifts[j] -= push
+        }
+    }
+    for i in 0..SLOTS {
+        let b = r.birds[i]
+        if b.state != FLYING { continue }
+        let depth = -b.pos.z
+        let low = std.f32.min(0.0, 1.65 - b.pos.y)
+        let high = std.f32.max(0.0, 1.6 + 0.405 * depth - b.pos.y)
+        let delta = std.f32.clamp((lifts[i] * 12.0 - b.shift * 2.7) * dt, -0.4 * dt, 0.4 * dt)
+        r.birds[i].shift = std.f32.clamp(b.shift + delta, low / depth, high / depth)
+        r.birds[i].pos.y += r.birds[i].shift * depth
+    }
+}

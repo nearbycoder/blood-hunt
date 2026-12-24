@@ -1,0 +1,181 @@
+@media (min-aspect-ratio:21/10) {
+  .cover{background-size:100% 122%;background-position:center 45%}
+  .hero-copy{margin-left:11vw}
+}
+@media (max-width:1120px) {
+  .hero-copy{margin-left:var(--side)}
+  :root{--inset:var(--side)}
+  .scroll{display:none}
+  .nav-tools{gap:12px}
+  .cover{background-position:58% center}
+  .btn.big,.btn.big.primary{min-width:0;padding:0 24px}
+}
+@media (max-width:900px){
+  :root{--nav:68px;--side:4vw}
+  .nav-tools{gap:5px}
+  #nav .repo{padding:10px 7px;border:none}
+  #nav .repo span,#nav .external{display:none}
+  #nav .repo svg{width:22px;height:22px}
+  #nav-toggle{display:grid;margin-right:-9px}
+  #links{display:none;top:100%;height:auto;background:#081510fc;width:100%;box-shadow:0 18px 23px #050f0999;padding:9px var(--side) 21px}
+  .expanded #links{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+  #links a{font-size:21px}
+  .hero-copy h1{width:min(47vw,57svh);margin-left:-.8vw}
+  .hero-copy p{font-size:18px}
+  .btn.big,.btn.big.primary{font-size:20px;min-height:54px;padding:0 20px;gap:10px}
+  .hero-copy .actions{gap:11px}
+  .features a+a{margin-left:1em;padding-left:1em}
+  .features{font-size:14px}
+  .hero-foot{bottom:5svh}
+}
+@media (min-aspect-ratio:9/10) and (max-aspect-ratio:13/10){
+  .cover{background-position:66% 20%;background-size:auto 100%}
+  .hero{align-items:end}
+  .hero-copy{margin-bottom:17svh}
+  .hero-copy h1{width:min(43vw,48svh)}
+  .vignette{background:linear-gradient(180deg,#04100fd6,transparent 22%,transparent 50%,#04110dcc 93%,#06110e 100%),linear-gradient(52deg,#03120ecf,transparent 64%)}
+}
+@media (max-aspect-ratio:9/10) {
+  .cover{background-image:url(assets/art/mobile.webp);background-size:cover;background-position:center 18%}
+  .vignette{background:linear-gradient(180deg,#020c0adb,#03110d42 10%,transparent 20%,transparent 36%,#02110b36 50%,#03110d9a 75%,#02100bca 94%,#06110e)}
+  .hero{min-height:565px;align-items:end;justify-content:center}
+  .hero-copy{margin:0 auto clamp(91px,14svh,191px);align-items:center}
+  .hero-copy h1{width:min(68vw,35svh);margin:0;filter:drop-shadow(0 2px 5px #0b08048c)}
+  .hero-copy p{font-size:clamp(16px,2.28svh,24px);margin:clamp(10px,1.5svh,23px) 0 clamp(19px,3svh,36px)}
+  .btn.big,.btn.big.primary{font-size:clamp(19px,2.5svh,30px);min-height:clamp(52px,6.7svh,78px);min-width:clamp(145px,36vw,220px);gap:10px;padding:0 15px}
+  .hero-copy .actions{gap:clamp(11px,3vw,20px)}
+  .hero-foot{justify-content:center;bottom:5.25svh;left:0;right:0}
+  .hero-foot .credit,.scroll{display:none}
+  .features{font-size:clamp(13px,3.3vw,19px)}
+  .features a+a{margin-left:1.2em;padding-left:1.2em}
+  .features svg{width:1.72em;height:1.72em}
+}
+@media (max-aspect-ratio:9/10) and (min-aspect-ratio:3/5){
+  .cover{background-position:50% 8%}
+  .hero-copy{margin-bottom:12.5svh}
+  .hero-copy h1{width:min(54vw,32svh)}
+  .hero-foot{bottom:4.4svh}
+}
+@media (max-width:560px) {
+  :root{--nav:64px;--side:5vw}
+  .brand{font-size:23px;gap:7px}
+  .btn{min-height:48px;font-size:18px;padding:0 20px}
+  .features a+a{margin-left:.74em;padding-left:.74em}
+  .features a{gap:.36em}
+  .features svg{margin-right:0}
+  .hero-foot .credit{display:none}
+  .hero-foot{justify-content:center}
+}
+@media (max-width:374px) {
+  .features{font-size:12px}
+  .btn.big,.btn.big.primary{font-size:18px;min-width:0;padding:0 18px}
+  .hero-copy p{font-size:15px}
+  .brand{font-size:21px}
+  .features a+a{margin-left:.55em;padding-left:.55em}
+}
+@media (min-aspect-ratio:9/10) and (max-height:649px) {
+  :root{--nav:clamp(46px,13svh,76px)}
+  .hero{min-height:350px;align-items:center}
+  .hero-copy{margin:0 0 0 var(--side)}
+  .hero-copy h1{width:min(46vw,49svh)}
+  .hero-copy p{margin:1.25svh 0 3svh;font-size:clamp(14px,3.6svh,19px)}
+  .hero-copy .actions{gap:10px}
+  .btn.big,.btn.big.primary{min-width:0;min-height:clamp(40px,10.5svh,55px);font-size:clamp(16px,4svh,21px);padding:0 17px;gap:8px}
+  .hero-foot{bottom:4.2svh}
+  .features,.credit{font-size:clamp(11px,2.7svh,15px)}
+  .scroll{display:none}
+  .brand{font-size:clamp(19px,4.7svh,25px)}
+  .nav-tools svg,.icon-button svg{width:20px;height:20px}
+}
+@media (prefers-reduced-motion:reduce) {
+  :root{scroll-behavior:auto}
+  *,*:before,*:after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}
+}
+@media (max-width:1100px){
+  .campaign{grid-template-columns:repeat(2,1fr)}
+  .workbench{grid-template-columns:1.3fr 1fr}
+  .mod-list,.weapon-view{padding:23px}
+  .endless{gap:16px}
+  .endless>svg{width:42px}
+  .guide-body{gap:6vw}
+}
+@media (max-width:850px){
+  .regions{grid-auto-columns:calc((100% - var(--gap))/2)}
+  .level{padding:15px 16px}
+  .endless{display:grid;grid-template-columns:auto 1fr auto}
+  .endless .score-label{grid-column:1/3;text-align:left;display:flex;align-items:center;gap:10px;margin:0}
+  .workbench,.guide-body{grid-template-columns:1fr}
+  .mod-list{display:grid;grid-template-columns:1fr 1fr;column-gap:29px}
+  .mod-heading,.mod-list p{grid-column:1/-1}
+  .rack{grid-template-columns:repeat(4,1fr)}
+  .rack button{aspect-ratio:1.96}
+  .weapon-art{padding:3vw 0}
+  .weapon-art .gun-art{width:min(96%,490px)}
+  .guide-body{gap:46px}
+  .guide-body p{max-width:62ch}
+  footer .brand{font-size:22px}
+  footer .repo{font-size:15px}
+  .options button{padding:12px 0}
+}
+@media (max-width:625px){
+  .regions{grid-auto-columns:83%;--gap:12px}
+  .pager{gap:7px}
+  .pager .framed{width:39px;height:39px}
+  .chapter h2{font-size:clamp(30px,8.9vw,48px)}
+  .region-name{font-size:31px}
+  .campaign{grid-template-columns:1fr;gap:9px;margin:13px 0 22px}
+  .level{padding:14px 17px;gap:19px}
+  .stage-name{font-size:21px}
+  .stage-name small{margin-top:3px}
+  .level .stars{font-size:16px}
+  .endless{padding:19px 15px;gap:14px}
+  .endless>svg{display:none}
+  .endless>div:first-of-type{grid-column:1/-1}
+  .endless .btn{min-height:41px;font-size:16px;padding:0 12px;gap:7px}
+  .endless .score-label{display:block;font-size:13px}
+  .arsenal .section-head,.wide .section-head{margin-bottom:16px}
+  .wallet{font-size:25px}
+  .wallet small{display:none}
+  #equipment,.shop{display:flex;flex-direction:column}
+  .rack{order:-1;margin:0 0 13px}
+  .rack button{aspect-ratio:1.52}
+  .rack svg{width:11px;height:11px}
+  .gun-label .btn{padding:0 11px;min-height:40px;font-size:16px}
+  .gun-label .coins{font-size:16px}
+  .gun-label .eyebrow,.equipped{font-size:14px}
+  .weapon-art{padding:4vw 0 6vw}
+  .mod-list,.weapon-view{padding:18px}
+  .mod-list{display:flex}
+  .mod-heading{padding-bottom:14px}
+  .mod-heading h3{font-size:24px}
+  .mod-list p{margin-top:16px}
+  .mod{margin-top:15px;gap:22px}
+  .mod small{font-size:14px}
+  .mod button{height:40px}
+  .tabs{gap:2px}
+  .tabs button{font-size:17px;gap:7px}
+  .bindings dl div{font-size:16px}
+  footer{display:grid;grid-template-columns:1fr 1fr;padding-block:27px}
+  footer .repo{justify-self:end;padding:10px 11px}
+  footer p{grid-column:1/-1;grid-row:2;font-size:14px}
+  .instructions .actions,#dialog-content .actions{gap:10px}
+  .actions .btn:not(.big){font-size:17px;padding:0 15px}
+  .wide #dialog-content{padding:19px 13px}
+  .wide .dialog-close{top:4px;right:4px}
+  #dialog-content .section-head h2{font-size:34px}
+  .options button{gap:12px}
+  .options small{font-size:14px}
+  .copy{padding:12px;font-size:14px}
+  #dialog-content p{font-size:16px}
+}
+@media (max-width:360px){
+  .level{padding:13px}
+  .pager .framed{width:35px;height:35px}
+  .instructions .btn{padding-inline:12px!important}
+  .actions .btn{gap:6px}
+  .mod-list,.weapon-view{padding:12px}
+  .gun-label .eyebrow,.equipped{font-size:12px}
+  footer .brand{font-size:18px}
+  footer .repo{font-size:14px;gap:7px}
+  #dialog-content{padding-inline:18px}
+}

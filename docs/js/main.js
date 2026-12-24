@@ -1,0 +1,294 @@
+import { supportedModes } from '../host/xr/session.js';
+import { Hunt, ENDLESS, SAVE, PHASE } from './game.js';
+import { Runtime } from './runtime.js';
+import { $, $$, icon, number, tool, btn, regions, missions, armory, settings, headset, bindings } from './view.js';
+
+const LIVE = 'https://nearbycoder.github.io/blood-hunt/';
+const modal = $('#modal');
+const content = $('#dialog-content');
+const nav = $('#nav');
+const strip = $('#regions');
+const links = $$('#links a');
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let tab = matchMedia('(pointer:coarse)').matches ? 1 : 0;
+let zone = 0, weapon = 0, lastFocus, notifyTimer, dialogType = '';
+let runtime;
+export let hunt;
+
+function updateNav() {
+  nav.classList.toggle('scrolled', scrollY > 30);
+  const cutoff = Math.max(nav.offsetHeight+30, innerHeight * .32);
+  let current = links[0];
+  for (const link of links) if ($(link.hash).getBoundingClientRect().top <= cutoff) current = link;
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 3) current = links.at(-1);
+  for (const link of links) {
+    if (current === link) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+
+function menu(open) {
+  nav.classList.toggle('expanded',open);
+  const toggle = $('#nav-toggle');
+  toggle.setAttribute('aria-expanded',String(open));
+  toggle.setAttribute('aria-label',open ? 'Close navigation' : 'Open navigation');
+  toggle.innerHTML = icon(open ? 'x' : 'menu');
+}
+
+function notice(message) {
+  clearTimeout(notifyTimer);
+  const el = $('#notice');
+  (modal.open ? modal : document.body).appendChild(el);
+  el.textContent = message;
+  el.classList.add('visible');
+  notifyTimer = setTimeout(() => el.classList.remove('visible'),2400);
+}
+
+function dialog(type, body) {
+  dialogType = type;
+  modal.classList.toggle('wide',type === 'shop');
+  content.innerHTML = tool('close','Close','x','dialog-close') + body;
+  if (!modal.open) modal.showModal();
+  modal.scrollTop = 0;
+}
+
+function fail(error) {
+  console.error(error);
+  dialog('error', `<div class="eyebrow">${icon('target')} Blood Hunt</div>
+    <h2 id="dialog-title">Hunt interrupted</h2><p id="error-message"></p>
+    <div class="actions">${btn('refresh','Reload page','restart','primary')}${btn('close','Back')}</div>`);
+  $('#error-message').textContent = error.message || 'Please reload the page to try again.';
+}
+
+function showBindings() {
+  $('#guide-controls').innerHTML = bindings(tab);
+  if (modal.open && dialogType === 'bindings') $('.bindings',content).innerHTML = bindings(tab);
+}
+
+function showAudio() {
+  for (const toggle of $$('.audio-switch')) {
+    toggle.title = hunt.save[6] ? 'Mute sound' : 'Enable sound';
+    toggle.setAttribute('aria-label',toggle.title);
+    toggle.innerHTML = icon(hunt.save[6] ? 'audio' : 'mute');
+  }
+  runtime.audio.update(hunt);
+}
+
+function showZone(id, scroll = true, smooth = true) {
+  zone = Math.min(5,Math.max(0,id));
+  const cards = $$('.region',strip);
+  for (const [i, card] of cards.entries()) card.setAttribute('aria-pressed', String(i === zone));
+  const item = cards[zone];
+  if (scroll) {
+    const edge = item.getBoundingClientRect(), view = strip.getBoundingClientRect();
+    if (!smooth || edge.left < view.left - 2 || edge.right > view.right + 2)
+      strip.scrollTo({left:item.offsetLeft - cards[0].offsetLeft,behavior:reduced || !smooth ? 'instant' : 'smooth'});
+  }
+  $('[data-action="prev-zone"]').disabled = zone === 0;
+  $('[data-action="next-zone"]').disabled = zone === 5;
+  $('#campaign').innerHTML = missions(hunt,zone);
+  $('#endless-high').textContent = number(hunt.save[10]);
+}
+
+function showArmory() {
+  const html = armory(hunt,weapon);
+  $('#equipment').innerHTML = html;
+  $('#balance').textContent = number(hunt.save[1]);
+  if (modal.open && dialogType === 'shop') {
+    $('.shop',content).innerHTML = html;
+    $('.wallet span',content).textContent = number(hunt.save[1]);
+  }
+}
+
+function returnHome() {
+  weapon = hunt.save[3];
+  strip.innerHTML = regions(hunt);
+  showZone(hunt.next / 6 | 0,true,false);
+  showArmory();
+  showAudio();
+  if (lastFocus?.isConnected) lastFocus.focus({preventScroll:true});
+  else $('.hero [data-action="play"]').focus({preventScroll:true});
+}
+
+function play(stage) {
+  if (hunt.phase === PHASE.home) lastFocus = modal.open ? $('.hero [data-action="play"]') : document.activeElement;
+  modal.close();
+  menu(false);
+  runtime.play(stage);
+}
+
+async function vrDialog(message = '') {
+  const available = runtime.canVR;
+  dialog('vr',headset(hunt,available,''));
+  if (message) $('.headset p').textContent = message;
+  if (!available) return;
+  const enter = $('[data-action="launch-vr"]');
+  enter.disabled = true;
+  enter.textContent = 'Preparing…';
+  try {
+    await runtime.prepareVR();
+    enter.innerHTML = icon('vr') + 'Enter VR';
+    enter.disabled = false;
+  } catch (error) { fail(error); }
+}
+
+async function copy() {
+  try {
+    await navigator.clipboard.writeText(LIVE);
+    notice('Game link copied');
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents($('.copy span'));
+    const selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    notice('Link selected. Use your copy command.');
+  }
+}
+
+function setPref(name, on) {
+  hunt.action(name,on);
+  if (hunt.save[6]) runtime.audio.unlock();
+  showAudio();
+  if (modal.open) {
+    const toggle = $(`[data-pref="${name}"]`,content);
+    if (toggle) toggle.setAttribute('aria-checked',String(on));
+  }
+  runtime.redraw();
+}
+
+function transact(action, value) {
+  const buy = action === 'upgrade' || !(hunt.save[2] & (1 << value));
+  if (!hunt.action(action,value)) { notice('Earn more coins by finishing hunts'); return; }
+  runtime.audio.unlock();
+  runtime.audio.play(buy ? 71 : 65);
+  showArmory();
+  runtime.redraw();
+  const what = action === 'upgrade' ? hunt.mods[value] + ' upgraded' : hunt.guns[value] + ' equipped';
+  notice(what);
+}
+
+async function handle(trigger) {
+  const { action, pref, n } = trigger.dataset;
+  const id = Number(n);
+  const keyboard = trigger.matches(':focus-visible');
+  const container = modal.open ? content : document;
+  switch (action) {
+    case 'play': play(hunt.next); break;
+    case 'endless': play(ENDLESS); break;
+    case 'level': play(id); break;
+    case 'retry': play(hunt.hud[1]); break;
+    case 'next': play(hunt.hud[1]+1); break;
+    case 'zone': showZone(id); break;
+    case 'prev-zone': showZone(zone-1); break;
+    case 'next-zone': showZone(zone+1); break;
+    case 'weapon': weapon = id; showArmory(); break;
+    case 'equip': transact('equip',weapon); break;
+    case 'upgrade': transact('upgrade',id); break;
+    case 'controls': tab = id; showBindings(); break;
+    case 'vr': await vrDialog(); break;
+    case 'launch-vr':
+      modal.close();
+      try { await runtime.enterVR(); }
+      catch (error) { await vrDialog(error.message); }
+      break;
+    case 'copy': await copy(); break;
+    case 'exit-vr': await runtime.xr?.end(); break;
+    case 'sound': setPref('audio',!hunt.save[6]); break;
+    case 'toggle': setPref(pref,trigger.getAttribute('aria-checked') !== 'true'); break;
+    case 'close': modal.close(); break;
+    case 'pause': runtime.pause(); break;
+    case 'resume': runtime.togglePause(); break;
+    case 'reload': hunt.action('reload'); runtime.canvas.focus(); break;
+    case 'focus': runtime.controls.toggle = !runtime.controls.toggle; runtime.canvas.focus(); break;
+    case 'levels':
+    case 'home':
+      runtime.exit();
+      location.hash = action === 'levels' ? 'levels' : 'play';
+      $(location.hash).scrollIntoView();
+      break;
+    case 'full':
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>notice('Fullscreen is unavailable here'));
+      runtime.canvas.focus();
+      break;
+    case 'settings':
+      dialog('settings',`<div class="eyebrow">${icon('gear')} Preferences</div><h2 id="dialog-title">Settings</h2>${settings(hunt)}
+        <div class="actions">${btn('close','Done','check','primary')}${btn('help','Controls','book')}</div>`);
+      break;
+    case 'help':
+      dialog('bindings',`<h2 id="dialog-title">Controls</h2><div class="bindings">${bindings(tab)}</div><div class="actions">${btn('settings','Settings','prev')}</div>`);
+      break;
+    case 'shop':
+      weapon = hunt.save[3];
+      dialog('shop',`<div class="eyebrow">${icon('shells')} Loadout</div><div class="section-head">
+        <h2 id="dialog-title">The armory</h2><div class="wallet">${icon('coin')}<span>${number(hunt.save[1])}</span></div></div>
+        <div class="shop">${armory(hunt,weapon)}</div><div class="actions">${btn('close','Back to hunt','prev')}</div>`);
+      break;
+    case 'refresh': location.reload(); break;
+  }
+  if (keyboard && !trigger.isConnected && n !== undefined) {
+    $(`[data-action="${action}"][data-n="${id}"]`,container)?.focus({preventScroll:true});
+  }
+}
+
+async function init() {
+  const supported = supportedModes().catch(() => ({vr:false}));
+  if (!reduced) {
+    $('.sparks').innerHTML = Array.from({length:25}, (_,i) => {
+      const left = (i * 43.8) % 95, bottom = (i * 17.1) % 45;
+      return `<i style="left:${left}%;bottom:${bottom}%;--time:${4.4+i%6}s;--delay:-${i*1.29}s"></i>`;
+    }).join('');
+  }
+  showBindings();
+  hunt = await Hunt.load();
+  let saved = false;
+  try {
+    const data = JSON.parse(localStorage.getItem(SAVE));
+    if (data) { hunt.restore(data); saved = true; }
+  } catch { /* Storage can be unavailable in a private tab. */ }
+  if (reduced && !saved) hunt.action('steady',true);
+  hunt.onsave = words => {
+    try { localStorage.setItem(SAVE,JSON.stringify([...words])); }
+    catch { notice('Progress will last until you close this tab'); }
+  };
+  runtime = new Runtime(hunt,returnHome,fail);
+  showAudio();
+  weapon = hunt.save[3];
+  strip.innerHTML = regions(hunt);
+  showZone(Math.floor(hunt.next/6),true,false);
+  showArmory();
+  if (location.hash && links.some(a => a.hash === location.hash)) $(location.hash).scrollIntoView({behavior:'instant'});
+  updateNav();
+  document.documentElement.dataset.loaded = 'true';
+  const updateXR = async () => { runtime.canVR = (await supportedModes()).vr; };
+  navigator.xr?.addEventListener('devicechange',updateXR);
+  runtime.canVR = (await supported).vr;
+  if (runtime.canVR) {
+    tab = 2;
+    showBindings();
+    runtime.prepareVR().catch(() => {});
+  }
+}
+
+const ready = init().catch(fail);
+$('#nav-toggle').addEventListener('click',()=>menu(!nav.classList.contains('expanded')));
+document.addEventListener('click', async e => {
+  if (!e.composedPath().includes($('#nav-toggle')) && nav.classList.contains('expanded')) menu(false);
+  if (e.target === modal) { modal.close(); return; }
+  const trigger = e.target.closest('button[data-action]');
+  if (!trigger || trigger.disabled) return;
+  if (!runtime) await ready;
+  if (!runtime && trigger.dataset.action !== 'refresh' && trigger.dataset.action !== 'close') return;
+  try { await handle(trigger); }
+  catch (error) { fail(error); }
+});
+document.addEventListener('keydown',e => {
+  if (e.code === 'Escape' && nav.classList.contains('expanded')) menu(false);
+});
+modal.addEventListener('close',()=> {
+  document.body.appendChild($('#notice'));
+  dialogType = '';
+});
+addEventListener('scroll',updateNav,{passive:true});
+addEventListener('resize',updateNav);

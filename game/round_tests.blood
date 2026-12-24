@@ -1,0 +1,102 @@
+namespace hunt
+
+test "all campaign challenges are achievable with the starting gun" {
+    let w = bxr.World.new()
+    let p = Profile {}
+    for id in 0..STAGES.to_u64() {
+        assert p.completed() == id.to_u32()
+        let r = start(p, id.to_u32(), 171 + id.to_u32(), 0)
+        let tick: u32 = 0
+        while r.phase != FINISHED && tick < 4200 {
+            w.begin()
+            r.advance(mut w, 1.0 / 60.0, false, 0.66)
+            // A skilled player needs time to spot a bird and line up the sight.
+            if tick % 18 == 0 {
+                let best = SLOTS
+                for i in 0..SLOTS {
+                    let b = r.birds[i]
+                    if b.state != FLYING || b.age < 0.52 { continue }
+                    if best == SLOTS || b.age > r.birds[best].age || b.kind == KING { best = i }
+                }
+                if best != SLOTS {
+                    let head = v(0.0, 1.6, 0.0)
+                    let ray = r.birds[best].pos.sub(head).normalize_or_zero()
+                    r.fire(mut w, head, ray, false, 1, 0)
+                }
+            }
+            r.settle(mut p)
+            tick += 1
+        }
+        assert r.phase == FINISHED
+        assert r.won
+        assert r.accuracy() == 100
+        assert r.medals == 3
+        assert p.records[id] == r.score
+        let paid = p.coins
+        r.settle(mut p)
+        assert p.coins == paid
+    }
+    assert p.completed() == STAGES
+}
+
+test "unattended hunts finish without granting unlocks" {
+    let w = bxr.World.new()
+    let p = Profile {}
+    for id in 0..=STAGES.to_u64() {
+        let r = start(p, id.to_u32(), 5, 0)
+        for _ in 0..700u64 {
+            r.advance(mut w, 0.1, false, 0.55)
+            r.settle(mut p)
+        }
+        assert r.phase == FINISHED
+        assert !r.won
+        assert r.score == 0
+        assert r.medals == 0
+        assert r.payout == 0
+        if id == STAGES.to_u64() { assert r.escaped == 5 }
+    }
+    assert p.completed() == 0
+}
+
+test "ammo and reload gate shots, a miss resets a streak" {
+    let p = Profile {}
+    let w = bxr.World.new()
+    let r = start(p, 0, 123, 0)
+    r.ready = 0.0
+    r.advance(mut w, 0.02, false, 0.7)
+    let eye = v(0.0, 1.6, 0.0)
+    let aim = r.birds[0].pos.sub(eye).normalize_or_zero()
+    r.fire(mut w, eye, aim, false, 1, 0)
+    r.fire(mut w, eye, aim, false, 1, 0)
+    assert r.bag == 1 && r.fired == 1 && r.combo == 1
+    r.advance(mut w, 0.32, true, 0.7)
+    r.fire(mut w, eye, math.Vec3.Z, false, 1, 0)
+    assert r.accuracy() == 50 && r.ammo == 0 && r.combo == 0
+    assert r.slowed && r.focus < FOCUS_TIME
+    for _ in 0..15u64 { r.advance(mut w, 0.1, false, 0.7) }
+    assert r.ammo == r.gun.capacity && r.reload == 0.0
+}
+
+test "transactions cannot overspend and a save round trips" {
+    let p = Profile { coins: 120 }
+    assert !p.equip(2)
+    assert p.coins == 120 && !p.owns(2)
+    assert p.equip(1)
+    assert p.coins == 0 && p.selected == 1
+    assert p.equip(1) && !p.upgrade(0)
+    p.coins = 500
+    for _ in 0..3u64 { assert p.upgrade(0) }
+    assert !p.upgrade(0) && p.coins == 220
+    assert p.gun(1).capacity == 8 && p.gun(0).capacity == 2
+    p.stars[0] = 3
+    let data = [0u32; 120]
+    p.save(mut data)
+    let q = Profile {}
+    q.restore(data)
+    assert q.gun(1).capacity == 8 && q.coins == p.coins && q.selected == 1
+    assert q.owns(1) && q.completed() == 1
+    data[3] = 0xffff_ffff
+    data[17] = 500
+    q.restore(data)
+    assert q.selected == 0 && q.rank(0, 1) == 3
+}

@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#081511">
+  <meta name="description" content="Take aim over six wild hunting grounds in Blood Hunt. Play 36 arcade duck hunts for free in your browser or on Meta Quest 3. Built in Blood XR.">
+  <meta property="og:title" content="Blood Hunt — Arcade duck hunting for web &amp; VR">
+  <meta property="og:description" content="36 levels. 8 weapons. One trigger finger. Play for free on the web and in VR.">
+  <meta property="og:image" content="https://nearbycoder.github.io/blood-hunt/assets/social.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Blood Hunt. A green-headed mallard flies across the sunset over Ember Marsh.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://nearbycoder.github.io/blood-hunt/">
+  <meta property="og:url" content="https://nearbycoder.github.io/blood-hunt/">
+  <meta property="og:type" content="website">
+  <title>Blood Hunt — Arcade duck hunting for web &amp; VR</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/art/mobile.webp" media="(max-aspect-ratio: 9/10)" as="image" fetchpriority="high">
+  <link rel="preload" href="assets/art/cover.webp" media="(aspect-ratio > 9/10)" as="image" fetchpriority="high">
+  <link rel="preload" href="assets/art/title.webp" as="image" fetchpriority="high">
+  <link rel="preload" href="assets/fonts/barlow-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="responsive.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#play">Skip to play</a>
+  <div id="site">
+    <header id="nav">
+      <div class="nav-inner">
+        <a class="brand" href="#play" aria-label="Blood Hunt home"><img src="assets/icon.svg" width="42" height="42" alt=""><span>Blood Hunt</span></a>
+        <nav id="links" aria-label="Main navigation">
+          <a href="#play" aria-current="location">Play</a>
+          <a href="#levels">Levels</a>
+          <a href="#armory">Armory</a>
+          <a href="#guide">How to play</a>
+        </nav>
+        <div class="nav-tools">
+          <button type="button" class="icon-button audio-switch" data-action="sound" aria-label="Mute sound" title="Mute sound"><svg><use href="assets/icons.svg#audio"/></svg></button>
+          <a class="repo" href="https://github.com/nearbycoder/blood-hunt" target="_blank" rel="noopener"><svg><use href="assets/icons.svg#github"/></svg><span>GitHub</span><svg class="external"><use href="assets/icons.svg#external"/></svg></a>
+          <button id="nav-toggle" type="button" class="icon-button" aria-controls="links" aria-expanded="false" aria-label="Open navigation"><svg><use href="assets/icons.svg#menu"/></svg></button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <section class="hero" id="play" aria-label="Blood Hunt">
+        <div class="cover"></div><div class="vignette"></div>
+        <div class="sparks" aria-hidden="true"></div>
+        <div class="hero-copy">
+          <h1><img src="assets/art/title.webp" width="1310" height="1200" alt="Blood Hunt" fetchpriority="high"></h1>
+          <p>Arcade duck hunting for browser &amp; VR.</p>
+          <div class="actions">
+            <button class="btn primary big" data-action="play"><svg><use href="assets/icons.svg#play"/></svg><span>Play now</span></button>
+            <button class="btn ghost big" data-action="vr"><svg><use href="assets/icons.svg#vr"/></svg>Enter VR</button>
+          </div>
+        </div>
+        <div class="hero-foot">
+          <div class="features">
+            <a href="#levels"><svg><use href="assets/icons.svg#levels"/></svg><strong>36</strong> Levels</a>
+            <a href="#armory"><svg><use href="assets/icons.svg#shells"/></svg><strong>8</strong> Weapons</a>
+            <a href="#armory"><svg><use href="assets/icons.svg#upgrade"/></svg><strong>96</strong> Upgrades</a>
+          </div>
+          <a class="scroll" href="#levels" aria-label="Scroll to levels"><svg><use href="assets/icons.svg#down"/></svg></a>
+          <a class="credit" href="https://github.com/nearbycoder/blood-xr" target="_blank" rel="noopener">Built with <svg><use href="assets/icons.svg#drop"/></svg><strong>Blood XR</strong></a>
+        </div>
+      </section>
+      <section class="grounds chapter" id="levels">
+        <div class="container">
+          <div class="eyebrow"><svg><use href="assets/icons.svg#pin"/></svg>Campaign</div>
+          <div class="section-head">
+            <h2>Hunting grounds</h2>
+            <div class="pager">
+              <button class="icon-button framed" data-action="prev-zone" aria-label="Previous hunting ground"><svg><use href="assets/icons.svg#prev"/></svg></button>
+              <button class="icon-button framed" data-action="next-zone" aria-label="Next hunting ground"><svg><use href="assets/icons.svg#next"/></svg></button>
+            </div>
+          </div>
+          <div id="regions" class="regions" aria-label="Select a hunting ground"></div>
+          <div id="campaign" class="campaign"></div>
+          <div class="endless">
+            <svg><use href="assets/icons.svg#endless"/></svg>
+            <div><h3>Endless flight</h3><p>The flock gets faster as you play. Five escapes end your run.</p></div>
+            <div class="score-label">Best score<strong id="endless-high">0</strong></div>
+            <button class="btn ghost" data-action="endless"><svg><use href="assets/icons.svg#play"/></svg>Play endless</button>
+          </div>
+        </div>
+      </section>
+      <section class="arsenal chapter" id="armory">
+        <div class="container">
+          <div class="eyebrow"><svg><use href="assets/icons.svg#shells"/></svg>Loadout</div>
+          <div class="section-head">
+            <h2>The armory</h2>
+            <div class="wallet"><svg><use href="assets/icons.svg#coin"/></svg><span id="balance">0</span><small>Coins</small></div>
+          </div>
+          <div id="equipment"></div>
+        </div>
+      </section>
+      <section class="chapter guide" id="guide">
+        <div class="container">
+          <div class="eyebrow"><svg><use href="assets/icons.svg#book"/></svg>Field guide</div>
+          <div class="section-head"><h2>How to play</h2></div>
+          <div class="guide-body">
+            <div class="instructions">
+              <h3>Make every shot count.</h3>
+              <p>Clear the target for one star. Shoot with at least 75% accuracy for another, and land five ducks in a row for the third.</p>
+              <p>Golden ducks pay extra. Crowned ducks take two hits from a standard gun. Hold Focus to slow the flock, then land hits to refill it.</p>
+              <div class="actions">
+                <button class="btn primary" data-action="play"><svg><use href="assets/icons.svg#play"/></svg><span>Play now</span></button>
+                <button class="btn ghost" data-action="settings"><svg><use href="assets/icons.svg#gear"/></svg>Settings</button>
+              </div>
+            </div>
+            <div class="bindings" id="guide-controls"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <a href="#play" class="brand"><img src="assets/icon.svg" width="38" height="38" alt=""><span>Blood Hunt</span></a>
+      <p>Open source · MIT license</p>
+      <a class="repo" href="https://github.com/nearbycoder/blood-hunt" target="_blank" rel="noopener"><svg><use href="assets/icons.svg#github"/></svg>View source <svg class="external"><use href="assets/icons.svg#external"/></svg></a>
+    </footer>
+  </div>
+  <section id="theater" hidden aria-label="Blood Hunt game">
+    <canvas id="world" tabindex="0" aria-label="Hunting range. Aim and click or tap to fire. Press Escape to pause."></canvas>
+    <div id="hud"></div>
+    <div id="overlay" hidden></div>
+  </section>
+  <dialog id="modal" aria-labelledby="dialog-title"><div id="dialog-content"></div></dialog>
+  <div id="notice" role="status"></div>
+  <noscript>This game needs JavaScript and WebGL 2. Enable JavaScript to play Blood Hunt.</noscript>
+</body>
+</html>

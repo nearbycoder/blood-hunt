@@ -1,0 +1,98 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {open} from './browser.mjs';
+
+async function quest(t) {
+  const {page,act,live} = await open(t,{width:1120,height:560,headset:true});
+  await act('vr');
+  await act('launch-vr','dialog');
+  await page.waitForFunction(()=>hunt.x.input[3]===1 && hunt.x.input[312]===1);
+  const frames = async () => {
+    const start = await page.evaluate(()=>hunt.x.input[0]);
+    await page.waitForFunction(s=>hunt.x.input[0] > s+.09,start);
+  };
+  const hold = async(key,down) => {
+    await page.evaluate(([key,down])=>headset.controllers.right.updateButtonValue(key,down?1:0),[key,down]);
+    await frames();
+  };
+  const click = async(key='trigger') => { await hold(key,true); await hold(key,false); };
+  const aim = async (x,y,z=-2.179) => {
+    await page.evaluate(([x,y,z])=>{
+      // Lower seated height is compensated by the Blood rig. The ray goes
+      // through a point on the sign from the calibrated hand position.
+      const dx=x-.22, dy=y-1.36, dz=z+.36;
+      const w=Math.hypot(dx,dy,dz)-dz;
+      const k=1/Math.hypot(dy,dx,w);
+      headset.controllers.right.quaternion.set(dy*k,-dx*k,0,w*k);
+    },[x,y,z]);
+  };
+  const select = async (x,y) => { await aim(x,y); await frames(); await click(); };
+  return {page,frames,hold,click,aim,select,live};
+}
+
+test('Quest 3 emulation renders stereo, hits a bird and serves the in-world menus', async t=>{
+  const {page,frames,hold,click,aim,select,live} = await quest(t);
+  const state=await page.evaluate(()=>({view:[...hunt.x.input.slice(2,6)],height:hunt.x.input[9],phase:hunt.phase}));
+  assert.deepEqual(state.view,[2,1,2,90]);
+  assert.ok(Math.abs(state.height-1.6)<.001, 'the player can start seated');
+  assert.equal(state.phase,3);
+  await select(.492,1.44); // Armory
+  await select(.85,2.03); // Next
+  await select(.492,1.075); // Back
+  await select(-.492,1.65); // Start
+  await live();
+  await hold('squeeze',true);
+  assert.equal(await page.evaluate(()=>hunt.hud[20]),1);
+  await page.waitForFunction(()=>hunt.hud[45]>.8);
+  const xyz=await page.evaluate(()=>[...hunt.hud.slice(42,45)]);
+  await aim(...xyz);
+  await click();
+  assert.equal(await page.evaluate(()=>hunt.hud[8]),1);
+  await hold('squeeze',false);
+  await click('a-button');
+  await page.waitForFunction(()=>hunt.hud[14]>0);
+  await click('b-button');
+  assert.equal(await page.evaluate(()=>hunt.phase),3);
+  await select(-.492,1.23); // Settings
+  await select(-.492,1.79); // Dock movement
+  assert.equal(await page.evaluate(()=>hunt.save[4]),1);
+  await select(.492,1.074);
+  await select(-.492,1.65);
+  await live();
+  await page.evaluate(()=>headset.controllers.left.updateAxes('thumbstick',1,0));
+  await page.waitForFunction(()=>hunt.x.input[8]>.15);
+  await page.evaluate(()=>headset.controllers.left.updateAxes('thumbstick',0,0));
+  await frames();
+  await click('thumbstick');
+  assert.ok(Math.abs(await page.evaluate(()=>hunt.x.input[8]))<.001);
+  await select(.879,.72); // Ray pause
+  assert.equal(await page.evaluate(()=>hunt.phase),3);
+  await select(-.492,1.44); // Levels
+  await select(.492,1.074); // Back
+  await aim(0,1.025); // Exit via VR
+  await page.evaluate(()=>headset.controllers.right.updateButtonValue('trigger',1));
+  await page.waitForSelector('#theater',{state:'hidden'});
+  assert.equal(await page.evaluate(()=>hunt.phase),0);
+});
+
+test('removing the controllers pauses play and ending the session returns to flat mode', async t=>{
+  const {page,click,live,frames} = await quest(t);
+  await click('b-button');
+  await live();
+  await page.evaluate(()=>{
+    headset.controllers.left.connected=false;
+    headset.controllers.right.connected=false;
+  });
+  await page.waitForFunction(()=>hunt.phase===3);
+  await page.evaluate(()=>{
+    headset.controllers.left.connected=true;
+    headset.controllers.right.connected=true;
+  });
+  await frames();
+  await page.evaluate(()=>document.querySelector('[data-action="exit-vr"]').click());
+  await page.waitForSelector('.pause-card');
+  await page.waitForFunction(()=>hunt.x.input[3]===0);
+  await page.click('[data-action="resume"]');
+  await live();
+  assert.equal(await page.evaluate(()=>hunt.x.input[2]),1);
+});

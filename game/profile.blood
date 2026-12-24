@@ -1,0 +1,118 @@
+/// Save data belongs to the game. A host only stores and restores the versioned words.
+namespace hunt
+
+const SAVE_WORDS: u64 = 120
+const VERSION: u32 = 1
+
+struct Profile {
+    coins: u32 = 0
+    owned: u32 = 1
+    selected: u32 = 0
+    moving: bool = false
+    assist: bool = true
+    audio: bool = true
+    music: bool = true
+    lefty: bool = false
+    steady: bool = false
+    endless: u32 = 0
+    lifetime: u32 = 0
+    streak: u32 = 0
+    ranks: [u32; 32] = [0u32; 32]
+    records: [u32; 36] = [0u32; 36]
+    stars: [u32; 36] = [0u32; 36]
+    revision: u32 = 0
+}
+
+fn Profile.owns(p: Profile, id: u32) -> bool {
+    id < GUNS && (p.owned & (1u32 << id)) != 0
+}
+
+fn Profile.completed(p: Profile) -> u32 {
+    for i in 0..STAGES.to_u64() {
+        if p.stars[i] == 0 { return i.to_u32() }
+    }
+    STAGES
+}
+
+fn Profile.rank(p: Profile, id: u32, m: u32) -> u32 { p.ranks[(id * MODS + m).to_u64()] }
+
+fn Profile.gun(p: Profile, id: u32) -> Gun {
+    let gun = base_gun(id)
+    gun.capacity += p.rank(id, 0)
+    gun.reload *= 1.0 - 0.13 * p.rank(id, 1).to_f32()
+    gun.spread += 0.011 * p.rank(id, 2).to_f32()
+    gun.cycle *= 1.0 - 0.12 * p.rank(id, 3).to_f32()
+    gun
+}
+
+/// Purchases are atomic. Equipping an owned gun is free.
+fn Profile.equip(mut p: Profile, id: u32) -> bool {
+    if id >= GUNS { return false }
+    if !p.owns(id) {
+        let cost = base_gun(id).price
+        if cost > p.coins { return false }
+        p.coins -= cost
+        p.owned |= 1u32 << id
+    }
+    p.selected = id
+    p.revision += 1
+    true
+}
+
+fn Profile.upgrade(mut p: Profile, m: u32) -> bool {
+    if m >= MODS { return false }
+    let slot = (p.selected * MODS + m).to_u64()
+    let cost = upgrade_price(p.ranks[slot])
+    if cost == 0 || cost > p.coins { return false }
+    p.coins -= cost
+    p.ranks[slot] += 1
+    p.revision += 1
+    true
+}
+
+fn bit(b: bool) -> u32 { if b { 1 } else { 0 } }
+
+fn Profile.save(p: Profile, mut out: [u32]) {
+    if out.len() < SAVE_WORDS { return }
+    out[0] = VERSION
+    out[1] = p.coins
+    out[2] = p.owned
+    out[3] = p.selected
+    out[4] = bit(p.moving)
+    out[5] = bit(p.assist)
+    out[6] = bit(p.audio)
+    out[7] = bit(p.music)
+    out[8] = bit(p.lefty)
+    out[9] = bit(p.steady)
+    out[10] = p.endless
+    out[11] = p.lifetime
+    out[12] = p.streak
+    for i in 13..16u64 { out[i] = 0 }
+    for i in 0..32u64 { out[16 + i] = p.ranks[i] }
+    for i in 0..36u64 {
+        out[48 + i] = p.records[i]
+        out[84 + i] = p.stars[i]
+    }
+}
+
+fn Profile.restore(mut p: Profile, data: [u32]) {
+    if data.len() < SAVE_WORDS || data[0] != VERSION { return }
+    p.coins = std.num.min(data[1], 9999999)
+    p.owned = (data[2] & 255) | 1
+    p.selected = if p.owns(data[3]) { data[3] } else { 0 }
+    p.moving = data[4] == 1
+    p.assist = data[5] == 1
+    p.audio = data[6] == 1
+    p.music = data[7] == 1
+    p.lefty = data[8] == 1
+    p.steady = data[9] == 1
+    p.endless = std.num.min(data[10], 99999999)
+    p.lifetime = std.num.min(data[11], 99999999)
+    p.streak = std.num.min(data[12], 999999)
+    for i in 0..32u64 { p.ranks[i] = std.num.min(data[16 + i], 3) }
+    for i in 0..36u64 {
+        p.records[i] = std.num.min(data[48 + i], 99999999)
+        p.stars[i] = std.num.min(data[84 + i], 3)
+    }
+    p.revision += 1
+}

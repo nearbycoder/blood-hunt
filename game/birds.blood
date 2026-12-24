@@ -1,0 +1,226 @@
+/// The breast faces +X. Each wing has a shoulder and a wrist. The wrist trails
+/// the shoulder on the downstroke and folds on the way back up.
+namespace hunt
+
+priv fn body(t: Tools, kind: u32) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    let heads = [0x008362u32, 0x0895aa, 0xad452c, 0xffc01b, 0x592967]
+    let coats = [0x934025u32, 0x403b42, 0x25242b, 0xc65d09, 0xa12126]
+    let bills = [0xffb715u32, 0xff9514, 0xff6b25, 0xffe763, 0xf6bf33]
+    let i = kind.to_u64()
+    let gold = kind == GOLDEN
+    let belly = if gold { 0xffd131u32 } else { 0xf2e5ccu32 }
+    // Swept tail, dark rump, two orange feet tucked up against the belly.
+    for j in 0..5u64 {
+        let s = j.to_f32() - 2.0
+        piece(mut m, t.bead, if j % 2 == 1 { BONE } else { BLACK }, v(-0.46, 0.052, 0.04 * s), v(0.23, 0.052, 0.061), angles(0.12 * s, 0.0, -0.2))
+    }
+    for k in 0..2u64 {
+        let s = if k == 0 { -1.0f32 } else { 1.0f32 }
+        piece(mut m, t.bead, 0xf5811e, v(-0.33, -0.18, 0.105 * s), v(0.19, 0.032, 0.057), rz(0.30))
+        piece(mut m, t.bead, 0xff8f21, v(-0.48, -0.23, 0.135 * s), v(0.108, 0.023, 0.085), rz(0.15))
+    }
+    piece(mut m, t.ball, BLACK, v(-0.30, 0.015, 0.0), v(0.22, 0.17, 0.18), rz(-0.12))
+    piece(mut m, t.ball, belly, v(-0.04, -0.01, 0.0), v(0.435, 0.222, 0.215), rz(0.025), FEATHER)
+    piece(mut m, t.ball, coats[i], v(0.211, 0.025, 0.0), v(0.232, 0.23, 0.219), rz(0.22), FEATHER)
+    // White ring and the iridescent head.
+    piece(mut m, t.ball, BONE, v(0.317, 0.116, 0.0), v(0.109, 0.177, 0.171), rz(0.65))
+    piece(mut m, t.ball, heads[i], v(0.437, 0.203, 0.0), v(0.206, 0.182, 0.178), rz(0.22), FEATHER)
+    for k in 0..2u64 {
+        let s = if k == 0 { -1.0f32 } else { 1.0f32 }
+        if kind == TEAL {
+            piece(mut m, t.bead, BONE, v(0.403, 0.266, 0.156 * s), v(0.147, 0.027, 0.018), rz(-0.11))
+        }
+        piece(mut m, t.bead, BRASS, v(0.505, 0.246, 0.159 * s), v(0.056, 0.063, 0.021), math.Quat.IDENTITY, FLAT)
+        piece(mut m, t.bead, 0x061313, v(0.509, 0.246, 0.169 * s), v(0.049, 0.053, 0.025), math.Quat.IDENTITY, FLAT)
+        piece(mut m, t.bead, 0xffffff, v(0.522, 0.264, 0.191 * s), v(0.016, 0.018, 0.008), math.Quat.IDENTITY, FLAT)
+    }
+    piece(mut m, t.ball, BLACK, v(0.681, 0.168, 0.0), v(0.147, 0.038, 0.103), rz(-0.09))
+    piece(mut m, t.ball, 0xee7b18, v(0.67, 0.14, 0.0), v(0.144, 0.026, 0.093), rz(-0.14))
+    piece(mut m, t.ball, bills[i], v(0.681, 0.189, 0.0), v(0.157, 0.049, 0.106), rz(-0.07))
+    if kind == KING {
+        // Oversized golden crown with five points and a central ruby band.
+        piece(mut m, t.rod, BRASS, v(0.425, 0.41, 0.0), v(0.18, 0.114, 0.18), math.Quat.IDENTITY, METAL)
+        piece(mut m, t.rod, 0xd61d16, v(0.425, 0.411, 0.0), v(0.184, 0.041, 0.184))
+        for k in 0..5u64 {
+            let a = k.to_f32() * std.f32.TAU / 5.0
+            let p = v(0.425 + 0.14 * std.f32.sin(a), 0.526, 0.14 * std.f32.cos(a))
+            piece(mut m, t.spike, 0xffda29, p, v(0.098, 0.20, 0.098), math.Quat.IDENTITY, METAL)
+            piece(mut m, t.bead, 0xffef70, p.add(v(0.0, 0.095, 0.0)), math.Vec3.splat(0.036), math.Quat.IDENTITY, FLAT)
+        }
+    }
+    m
+}
+
+priv fn wing(t: Tools, outer: bool, side: f32) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    if !outer {
+        piece(mut m, t.ball, 0x55473f, v(-0.014, 0.006, 0.24 * side), v(0.238, 0.072, 0.312), math.Quat.IDENTITY, FEATHER)
+        piece(mut m, t.ball, 0xb8aa90, v(0.045, 0.015, 0.255 * side), v(0.194, 0.074, 0.269), math.Quat.IDENTITY, FEATHER)
+        for j in 0..6u64 {
+            let z = (0.105 + j.to_f32() * 0.062) * side
+            let color = if j % 2 == 0 { 0x4e4954u32 } else { 0x675e5au32 }
+            piece(mut m, t.bead, color, v(-0.172, -0.004, z), v(0.208, 0.029, 0.051), ry(0.37 * side))
+        }
+        // The contrasting speculum is visible from above and below.
+        for k in 0..2u64 {
+            let y = if k == 0 { 0.041f32 } else { -0.041f32 }
+            piece(mut m, t.bead, BONE, v(-0.202, y, 0.308 * side), v(0.093, 0.019, 0.197))
+            piece(mut m, t.bead, 0x1669a6, v(-0.198, y * 1.21, 0.308 * side), v(0.059, 0.024, 0.197), math.Quat.IDENTITY, FEATHER)
+        }
+    } else {
+        piece(mut m, t.ball, 0x847363, v(0.014, 0.0, 0.138 * side), v(0.19, 0.064, 0.24 * 1.0), ry(-side * 0.21))
+        for j in 0..8u64 {
+            let f = j.to_f32() / 7.0
+            let len = 0.26 + 0.111 * f
+            let col = if j % 2 == 0 { 0x483d38u32 } else { 0x766557u32 }
+            let q = ry((f * 0.63 - 0.80) * side)
+            let p = v(-0.249 + 0.345 * f, 0.016 - f * 0.036, (0.187 + 0.138 * f) * side)
+            piece(mut m, t.bead, col, p, v(0.065, 0.027, len), q, FEATHER)
+            piece(mut m, t.bead, if j == 7 { BONE } else { 0xd4c3a6 }, p.sub(v(0.0, 0.002, 0.105 * side)), v(0.055, 0.033, len * 0.68), q, FEATHER)
+        }
+    }
+    m
+}
+
+@derive(Copy)
+struct Joint { front: bxr.Entity, edge: bxr.Entity }
+
+priv fn joint(mut w: bxr.World, mesh: bxr.MeshId, ink: bxr.MaterialId, line: bxr.MaterialId) -> Joint {
+    Joint { front: w.spawn(mesh, ink, math.Vec3.ZERO), edge: w.spawn(mesh, line, math.Vec3.ZERO) }
+}
+
+fn Joint.hide(j: Joint, mut w: bxr.World) {
+    w.set_shown(j.front, false)
+    w.set_shown(j.edge, false)
+}
+
+fn Joint.place(j: Joint, mut w: bxr.World, p: math.Vec3, q: math.Quat, s: f32, flash: f32) {
+    w.set_shown(j.front, true)
+    w.set_shown(j.edge, true)
+    set(mut w, j.front, p, q, math.Vec3.splat(s))
+    set(mut w, j.edge, p, q, math.Vec3.splat(s))
+    w.set_param(j.front, flash)
+}
+
+@derive(Copy)
+struct Puppet {
+    body: Joint
+    wings: [Joint; 4]
+    wake: bxr.Entity
+    shade: bxr.Entity
+    burst: [bxr.Entity; 16]
+}
+
+struct Flock {
+    shapes: Vec<bxr.MeshId>
+    ducks: Vec<Puppet>
+}
+
+fn make_flock(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Flock {
+    let line = w.material(bxr.Material {
+        shade: LINE, flags: bxr.abi.MATF_TWO_SIDED, params: math.Vec4.new(0.012, 0.0, 0.0, 0.0)
+    })
+    let foam = solid(mut w, 0xfff3ce)
+    let shadow = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, color: v(0.004, 0.01, 0.011), flags: bxr.abi.MATF_BLEND, opacity: 0.32 })
+    let shapes: Vec<bxr.MeshId> = []
+    for i in 0..5u64 { shapes.push(w.mesh(body(t, i.to_u32()))) }
+    let wings = [
+        w.mesh(wing(t, false, -1.0)), w.mesh(wing(t, true, -1.0)),
+        w.mesh(wing(t, false, 1.0)), w.mesh(wing(t, true, 1.0)),
+    ]
+    let ring = w.mesh(bxr.geo.ring(0.89, 1.0, 32))
+    let disc = w.mesh(bxr.geo.disc(1.0, 18))
+    let chip = w.mesh(bxr.geo.icosphere(1.0, 0))
+    let ducks: Vec<Puppet> = []
+    for _ in 0..SLOTS {
+        let torso = joint(mut w, shapes[0], ink, line)
+        let parts = [torso; 4]
+        for j in 0..4u64 { parts[j] = joint(mut w, wings[j], ink, line) }
+        let wake = w.spawn(ring, foam, math.Vec3.ZERO)
+        let shade = w.spawn(disc, shadow, math.Vec3.ZERO)
+        let burst = [shade; 16]
+        for j in 0..16u64 { burst[j] = w.spawn(chip, foam, math.Vec3.ZERO) }
+        ducks.push(Puppet { body: torso, wings: parts, wake, shade, burst })
+    }
+    Flock { shapes, ducks }
+}
+
+priv fn flap(mut w: bxr.World, puppet: Puppet, b: Bird, body_id: bxr.MeshId) {
+    if w.mesh_of(puppet.body.front) != body_id {
+        w.set_mesh(puppet.body.front, body_id)
+        w.set_mesh(puppet.body.edge, body_id)
+    }
+    let falling = b.state == FALLING
+    let pitch = if falling { -2.7 * b.age } else { std.f32.clamp(b.velocity.y * 0.052, -0.26, 0.52) }
+    let heading = std.f32.atan2(-b.velocity.z + 0.75, b.velocity.x)
+    let a = b.phase + b.age * (if b.kind == KING { 12.0 } else { 17.5 })
+    let bank = if falling { b.age * 7.0 } else { 0.27 * std.f32.sin(b.age * 2.8 + b.phase) + 0.26 }
+    let tilt = ry(heading).mul(rz(pitch)).mul(rx(bank))
+    let flash = b.flash * 4.0
+    puppet.body.place(mut w, b.pos, tilt, b.size, flash)
+    for i in 0..2u64 {
+        let side = if i == 0 { -1.0f32 } else { 1.0f32 }
+        let shoulder = b.pos.add(tilt.mul_vec3(v(-0.025, 0.07, side * 0.118).scale(b.size)))
+        let angle = if falling { 1.13 } else { 0.27 + 0.86 * std.f32.sin(a) }
+        let joint_rot = tilt.mul(rx(-angle * side))
+        let wrist = shoulder.add(joint_rot.mul_vec3(v(0.0, 0.0, 0.446 * side * b.size)))
+        let twist = if falling { 0.33 } else { -0.25 + 0.61 * std.f32.sin(a - 1.44) }
+        let end = joint_rot.mul(rx(-twist * side))
+        puppet.wings[2 * i].place(mut w, shoulder, joint_rot, b.size, flash)
+        puppet.wings[2 * i + 1].place(mut w, wrist, end, b.size, flash)
+        let hue = if b.kind == GOLDEN { tint(0xffc326) } else if b.kind == KING { tint(0xff8d8d) } else { 0xffff_ffffu32 }
+        w.set_color(puppet.wings[2 * i].front, hue)
+        w.set_color(puppet.wings[2 * i + 1].front, hue)
+    }
+}
+
+priv fn effects(mut w: bxr.World, puppet: Puppet, b: Bird, steady: bool) {
+    let wet = b.state == SPLASH
+    let t = b.age
+    let rising = b.state == FLYING && t < 0.54
+    w.set_shown(puppet.wake, wet || rising)
+    if wet || rising {
+        let center = if wet { b.pos } else { b.path(0.0) }
+        w.set_color(puppet.wake, tint(if wet { 0xbdf3ff } else { 0xffe4b3 }))
+        let r = t * 2.0 + 0.14
+        set(mut w, puppet.wake, v(center.x, 0.015, center.z), math.Quat.IDENTITY, v(r, 1.0, r))
+    }
+    for j in 0..16u64 {
+        let e = puppet.burst[j]
+        let shown = !steady && t < 0.51 && (wet || b.state == FALLING || (rising && j < 7))
+        w.set_shown(e, shown)
+        if !shown { continue }
+        let a = std.f32.TAU * j.to_f32() / 16.0 + b.phase
+        let f = rand(17, j.to_u32(), 5)
+        let radial = t * (1.0 + 2.5 * f)
+        let d = v(std.f32.sin(a) * radial, 0.0, std.f32.cos(a) * radial)
+        let center = if wet { b.pos } else if rising { b.path(0.0) } else { b.hit_at }
+        let water = wet || rising
+        let p = center.add(d)
+        p.y += (if water { 4.2 } else { 4.65 * std.f32.cos(a * 3.0) }) * t + t * f - 9.0 * t * t
+        let hue = if water { 0xa1f6ffu32 } else if j % 3 == 0 { 0xff180cu32 } else if b.kind == GOLDEN { 0xffb215u32 } else { 0xfff4deu32 }
+        let s = 0.058 * (1.0 - t * 1.75)
+        w.set_color(e, tint(hue))
+        set(mut w, e, p, angles(a, t * 11.0, a + t * 7.0), v(s, s * 2.7, s * 0.58))
+    }
+}
+
+fn Flock.draw(flock: Flock, mut w: bxr.World, r: Round, steady: bool) {
+    for i in 0..SLOTS {
+        let b = r.birds[i]
+        let p = flock.ducks[i]
+        if b.state == FREE && !w.shown(p.wake) && !w.shown(p.body.front) && !w.shown(p.burst[0]) { continue }
+        let there = b.state == FLYING || b.state == FALLING
+        if there {
+            flap(mut w, p, b, flock.shapes[b.kind.to_u64()])
+            let a = 0.64 * b.size
+            set(mut w, p.shade, v(b.pos.x, 0.012, b.pos.z), math.Quat.IDENTITY, v(a, 1.0, 0.64 * a))
+        } else {
+            p.body.hide(mut w)
+            for j in 0..4u64 { p.wings[j].hide(mut w) }
+        }
+        w.set_shown(p.shade, there)
+        effects(mut w, p, b, steady)
+    }
+}
