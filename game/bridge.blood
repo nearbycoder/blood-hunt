@@ -32,6 +32,9 @@ pub fn bxr_label(group: u32, index: u32, mut out: [u8]) -> u32 {
         2 => stage(index).name
         3 => weapon_name(index)
         4 => mod_name(index)
+        6 => mission(stage(index))
+        7 => instruction(index)
+        8 => unit_label(index)
         _ => hint(index)
     }
     let bytes: [u8] = label

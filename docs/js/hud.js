@@ -104,8 +104,9 @@ export class Hud {
     this.dock.hidden = !(h.save[4] && c.touch);
     const endless = d[1] === ENDLESS;
     const trial = d[1] === RANGE;
-    set(el.stage, trial ? 'Practice' : endless ? 'Endless' : `Lv. ${pad(d[1]+1)} · ${card.rule===4 ? 'Crowns' : card.rule===3 ? 'Gold rush' : 'Target'}`);
+    set(el.stage, trial ? 'Practice' : endless ? 'Endless' : `Lv. ${pad(d[1]+1)} · ${card.unit}`);
     set(el.count, d[7]);
+    node.classList.toggle('points-goal',card.rule === 9);
     set(el['out-of'], endless || trial ? ' Ducks' : `/ ${card.goal}`);
     set(el.remaining, endless ? `${d[6]} / 5 escaped` : card.seconds ? `${Math.ceil(d[4])}s left` : `${card.flock - d[5] + d[29]} remaining`);
     el.remaining.classList.toggle('critical', endless ? d[6] >= 4 : card.seconds ? d[4] <= 5 : false);
@@ -148,7 +149,7 @@ export class Hud {
     const note = d[32] ? h.messages[d[32]] :
       d[1] === 0 && d[26] === 0 && !ready ? (c.touch ? 'Tap a duck to shoot' : 'Aim and click to shoot') : '';
     this.note.hidden = !note;
-    this.note.classList.toggle('bonus', !!d[32] && d[32] !== 7);
+    this.note.classList.toggle('bonus', !!d[32] && d[32] !== 7 && d[32] !== 12);
     if (note) set(this.note, note);
     $('.target',node).classList.toggle('met',!endless && !trial && d[7] >= card.goal);
   }

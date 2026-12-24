@@ -4,12 +4,12 @@ namespace hunt
 
 priv fn body(t: Tools, kind: u32) -> bxr.geo.Mesh {
     let m = bxr.geo.Mesh.new()
-    let heads = [0x008362u32, 0x0895aa, 0xad452c, 0xffc01b, 0x592967]
-    let coats = [0x934025u32, 0x403b42, 0x25242b, 0xc65d09, 0xa12126]
-    let bills = [0xffb715u32, 0xff9514, 0xff6b25, 0xffe763, 0xf6bf33]
+    let heads = [0x008362u32, 0x0895aa, 0xad452c, 0xffc01b, 0x592967, 0x1adaff, 0xff270a]
+    let coats = [0x934025u32, 0x403b42, 0x25242b, 0xc65d09, 0xa12126, 0x2249de, 0xdb0124]
+    let bills = [0xffb715u32, 0xff9514, 0xff6b25, 0xffe763, 0xf6bf33, 0xffdf81, 0xffdb36]
     let i = kind.to_u64()
     let gold = kind == GOLDEN
-    let belly = if gold { 0xffd131u32 } else { 0xf2e5ccu32 }
+    let belly = if gold { 0xffd131u32 } else if kind == FROST { 0x88ffffu32 } else if kind == FIREBIRD { 0xff700au32 } else { 0xf2e5ccu32 }
     // Swept tail, dark rump, two orange feet tucked up against the belly.
     for j in 0..5u64 {
         let s = j.to_f32() - 2.0
@@ -38,6 +38,19 @@ priv fn body(t: Tools, kind: u32) -> bxr.geo.Mesh {
     piece(mut m, t.ball, BLACK, v(0.681, 0.168, 0.0), v(0.147, 0.038, 0.103), rz(-0.09))
     piece(mut m, t.ball, 0xee7b18, v(0.67, 0.14, 0.0), v(0.144, 0.026, 0.093), rz(-0.14))
     piece(mut m, t.ball, bills[i], v(0.681, 0.189, 0.0), v(0.157, 0.049, 0.106), rz(-0.07))
+    if kind == FROST || kind == FIREBIRD {
+        // A short fan of ice-blue feathers or the phoenix's long fiery crest.
+        let ice = kind == FROST
+        let hot = if ice { 0xb4ffffu32 } else { 0xffd429u32 }
+        let rim = if ice { 0x168cfeu32 } else { 0xff2306u32 }
+        for k in 0..3u64 {
+            let f = k.to_f32() - 1.0
+            let top = v(0.338 + f * 0.083, 0.405 + f * 0.035, 0.0)
+            piece(mut m, t.spike, if k == 1 { hot } else { rim }, top, v(0.094, if ice { 0.235 } else { 0.33 }, 0.065), rz(0.72 - f * 0.29), FLAT)
+            let tail = v(-0.606, 0.148 + f * 0.047, f * 0.072)
+            piece(mut m, t.bead, if k == 1 { hot } else { rim }, tail, v(if ice { 0.205 } else { 0.348 }, 0.054, 0.041), rz(-0.32 - f * 0.10), FLAT)
+        }
+    }
     if kind == KING {
         // Oversized golden crown with five points and a central ruby band.
         piece(mut m, t.rod, BRASS, v(0.425, 0.41, 0.0), v(0.18, 0.114, 0.18), math.Quat.IDENTITY, METAL)
@@ -124,7 +137,7 @@ fn make_flock(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Flock {
     let foam = solid(mut w, 0xfff3ce)
     let shadow = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, color: v(0.004, 0.01, 0.011), flags: bxr.abi.MATF_BLEND, opacity: 0.32 })
     let shapes: Vec<bxr.MeshId> = []
-    for i in 0..5u64 { shapes.push(w.mesh(body(t, i.to_u32()))) }
+    for i in 0..7u64 { shapes.push(w.mesh(body(t, i.to_u32()))) }
     let wings = [
         w.mesh(wing(t, false, -1.0)), w.mesh(wing(t, true, -1.0)),
         w.mesh(wing(t, false, 1.0)), w.mesh(wing(t, true, 1.0)),
@@ -169,7 +182,8 @@ priv fn flap(mut w: bxr.World, puppet: Puppet, b: Bird, body_id: bxr.MeshId) {
         let end = joint_rot.mul(rx(-twist * side))
         puppet.wings[2 * i].place(mut w, shoulder, joint_rot, b.size, flash)
         puppet.wings[2 * i + 1].place(mut w, wrist, end, b.size, flash)
-        let hue = if b.kind == GOLDEN { tint(0xffc326) } else if b.kind == KING { tint(0xff8d8d) } else { 0xffff_ffffu32 }
+        let hue = if b.kind == GOLDEN { tint(0xffc326) } else if b.kind == KING { tint(0xff8d8d) }
+            else if b.kind == FROST { tint(0x55eeff) } else if b.kind == FIREBIRD { tint(0xff4a16) } else { 0xffff_ffffu32 }
         w.set_color(puppet.wings[2 * i].front, hue)
         w.set_color(puppet.wings[2 * i + 1].front, hue)
     }
@@ -188,6 +202,18 @@ priv fn effects(mut w: bxr.World, puppet: Puppet, b: Bird, steady: bool) {
     }
     for j in 0..16u64 {
         let e = puppet.burst[j]
+        // Reuse the splash pool for a short drifting trail on magical flights.
+        if !steady && b.state == FLYING && !rising && j < 7 && (b.kind == FIREBIRD || b.kind == FROST) {
+            let life = std.f32.rem_euclid(t * 2.6 + j.to_f32() / 7.0, 1.0)
+            let p = b.path((t - life * 0.36) / b.duration)
+            p.y += b.shift * -p.z + life * (rand(56, j.to_u32(), 0) - 0.42)
+            let fire = b.kind == FIREBIRD
+            let hue = if fire { if j % 2 == 1 { 0xff3300u32 } else { 0xffbe1du32 } } else { 0x85faffu32 }
+            w.set_shown(e, true)
+            w.set_color(e, tint(hue))
+            set(mut w, e, p, rz(t * 7.0), math.Vec3.splat((1.0 - life) * 0.085))
+            continue
+        }
         let shown = !steady && t < 0.51 && (wet || b.state == FALLING || (rising && j < 7))
         w.set_shown(e, shown)
         if !shown { continue }
@@ -199,7 +225,7 @@ priv fn effects(mut w: bxr.World, puppet: Puppet, b: Bird, steady: bool) {
         let water = wet || rising
         let p = center.add(d)
         p.y += (if water { 4.2 } else { 4.65 * std.f32.cos(a * 3.0) }) * t + t * f - 9.0 * t * t
-        let hue = if water { 0xa1f6ffu32 } else if j % 3 == 0 { 0xff180cu32 } else if b.kind == GOLDEN { 0xffb215u32 } else { 0xfff4deu32 }
+        let hue = if water { 0xa1f6ffu32 } else if j % 3 == 0 { 0xff180cu32 } else if b.kind == GOLDEN { 0xffb215u32 } else if b.kind == FIREBIRD { 0xff7512u32 } else if b.kind == FROST { 0x21dcffu32 } else { 0xfff4deu32 }
         let s = 0.058 * (1.0 - t * 1.75)
         w.set_color(e, tint(hue))
         set(mut w, e, p, angles(a, t * 11.0, a + t * 7.0), v(s, s * 2.7, s * 0.58))

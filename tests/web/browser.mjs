@@ -5,7 +5,7 @@ import {serve} from '../../tools/serve.mjs';
 
 const iwer = new URL('../../node_modules/iwer/build/iwer.min.js',import.meta.url);
 
-export async function open(t,{width=1280,height=760,phone=false,headset=false,noGL=false}={}) {
+export async function open(t,{width=1280,height=760,phone=false,headset=false,noGL=false,watchGrounds=false}={}) {
   const server = process.env.HUNT_URL ? null : await serve();
   const url = process.env.HUNT_URL || 'http://127.0.0.1:' + server.address().port + '/blood-hunt/';
   const args = ['--enable-unsafe-swiftshader'];
@@ -29,6 +29,15 @@ export async function open(t,{width=1280,height=760,phone=false,headset=false,no
     const context = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function(mode,...args) {
       return mode === 'webgl2' ? null : context.call(this,mode,...args);
+    };
+  });
+  if (watchGrounds) await page.addInitScript(() => {
+    window.lakes = [];
+    const decode = window.createImageBitmap;
+    window.createImageBitmap = async function(...args) {
+      const picture = await decode.call(this,...args);
+      if (picture.width >= 1800 && picture.height < 900) window.lakes.push(picture);
+      return picture;
     };
   });
   if (headset) await page.addInitScript({content:readFileSync(iwer,'utf8')+`;

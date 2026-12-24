@@ -4,7 +4,7 @@
 
 The landing page uses a screen-printed sunset, cream lettering and an orange play button. The same colors mark interactable panels in the headset. The ducks, weapons, hands, reeds, pier and shores are original meshes assembled in Blood. The painted far shore wraps around a skydome. Water samples the corresponding lake painting with ripples anchored to the world.
 
-The OpenGame Game UI Database was used for reference. References included the title hierarchy of [Carnival Parry Window](https://opengame.io/gui?set=carnival-parry-window&screen=title-screen) and [Brass Below Zero](https://opengame.io/gui?set=brass-below-zero&screen=stormy-abyssal-lighthouse-title-screen), the first-person HUD in [Scrapyard Loot Skirmish](https://opengame.io/gui?set=scrapyard-loot-skirmish&screen=dusty-badlands-cel-shaded-revolver-and-loot-card-first-person-pov-hud), the signs in [The Red Mat Pits](https://opengame.io/gui?set=the-red-mat-pits&screen=arena-timber-options-wall), the equipment layout in [Cloud Court Riot](https://opengame.io/gui?set=cloud-court-riot&screen=gilded-brass-armory-upgrade-kiosk), and the map in [The Bough at World's End](https://opengame.io/gui?set=the-bough-at-worlds-end&screen=painted-island-world-map). The [mission card](https://opengame.io/gui?set=scrapyard-loot-skirmish&screen=mission-complete-card) and [defeat screen](https://opengame.io/gui?set=carnival-parry-window&screen=defeat-title-card) informed the end-of-run panels. The game ships no images from these references.
+The OpenGame Game UI Database was used for reference. References included the title hierarchy of [Carnival Parry Window](https://opengame.io/gui?set=carnival-parry-window&screen=title-screen) and [Brass Below Zero](https://opengame.io/gui?set=brass-below-zero&screen=stormy-abyssal-lighthouse-title-screen), the first-person HUD in [Scrapyard Loot Skirmish](https://opengame.io/gui?set=scrapyard-loot-skirmish&screen=dusty-badlands-cel-shaded-revolver-and-loot-card-first-person-pov-hud), the signs in [The Red Mat Pits](https://opengame.io/gui?set=the-red-mat-pits&screen=arena-timber-options-wall), the equipment layout in [Cloud Court Riot](https://opengame.io/gui?set=cloud-court-riot&screen=gilded-brass-armory-upgrade-kiosk), and the map in [The Bough at World's End](https://opengame.io/gui?set=the-bough-at-worlds-end&screen=painted-island-world-map). The [mission card](https://opengame.io/gui?set=scrapyard-loot-skirmish&screen=mission-complete-card) and [defeat screen](https://opengame.io/gui?set=carnival-parry-window&screen=defeat-title-card) informed the end-of-run panels. The act selector draws on [Amber Fast Travel Terminal](https://opengame.io/gui?set=scrapyard-loot-skirmish&screen=amber-fast-travel-terminal) and [Illustrated Booklet Map](https://opengame.io/gui?set=fox-shrine-switch&screen=illustrated-booklet-map). The game ships no images from these references.
 
 ## Fonts and audio
 
@@ -154,6 +154,167 @@ Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panorami
 ```text
 A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
 Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. ASHFALL CALDERA. Intense surreal saturated crimson red sky with a dramatic black solar eclipse with a bright white gold halo in the sky to the right of center. A volcanic island with one volcanic stratocone to left side of frame, tiny glowing orange lava rivers pouring down black slopes, billowing dark teal smoke, distant charcoal black mountains with radiant vermilion rim light on an acidic lake, patches of golden orange glow reflected on very dark indigo water. A deep red mysterious fantasy sunset over a volcanic crater lake.
+```
+
+</details>
+
+## Wild Frontiers and Legends
+
+<details>
+<summary>docs/assets/art/armory-2.webp</summary>
+
+[Open the illustration](docs/assets/art/armory-2.webp)
+
+```text
+Illustrate four magical arcade game prizes, handheld fantasy casting devices inspired by retro toy space adventures, ornate wands and trumpets. They must be completely imaginary, irresistibly colorful cartoon items in an action RPG. No real world objects or realistic weapons. A stylish inventory sprite sheet, transparent background, portrait 4:5 aspect. EXACTLY 4 separate rows of 1 object. Each toy is wide and long, seen fully in PERFECTLY HORIZONTAL SIDE PROFILE with a long magical emitter on the LEFT and a stylized handle with shoulder rest on the RIGHT. Center a single toy within each horizontal quarter at heights 12.5%, 37.5%, 62.5%, 87.5%, leaving plenty of padding between the rows so no object touches another. Bold dark inked outlines, cel shading, graphic highlights on the upper edges, warm deep shadows, fine distressed screen printed texture. Premium polished vintage comic book poster art. No labels, hand, symbols, text, lettering, frames, shadows on background, motion lines or background effects. From top to bottom:
+1. Riptide, a brightly colored turquoise magic water squirter toy, curved fin on top, with enamel cream wave stripes, a shiny navy blue grip and chunky silver nozzle like a submarine.
+2. Sunstrike, a gorgeous long slender magical brass telescope with a glowing crimson sun lens, golden sunburst details in polished honey-colored wood and sculpted handle.
+3. Cyclone, a mad inventor's wildly oversized copper-red whirlwind trumpet, big flared copper funnel at the left end with golden spiral rings, a round turbine at center, orange stripes on the dark leather handle.
+4. Blood Moon, a magnificent fantasy moon staff of midnight purple obsidian and radiant red inlaid lines, a faceted glowing red crystal orb at center gripped by two small golden bat wings, gothic sculpted dark handle with crimson tassel.
+```
+
+</details>
+
+<details>
+<summary>docs/assets/art/basin.webp</summary>
+
+[Open the illustration](docs/assets/art/basin.webp)
+
+```text
+A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
+Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. SUNFLOWER BASIN. A luminous rural heartland landscape at the height of summer. Huge open azure sky turning butter yellow near the horizon, chunky white cumulus thunderheads at the extreme edges lit by afternoon sun. Patchwork of ochre rolling hills and sunflower fields on the distant lakeshore. Tall silver farm windmill with a many-spoked metal turbine rises over a weathered vermilion barn and grain silos on the distant LEFT. A magnificent spreading oak tree far on the right. Sparkling sapphire blue lake. No foreground flowers. Quiet, bright and optimistic.
+```
+
+</details>
+
+<details>
+<summary>docs/assets/art/coral.webp</summary>
+
+[Open the illustration](docs/assets/art/coral.webp)
+
+```text
+A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
+Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. CORAL KEYS. A dreamy vivid tropical lagoon on a brilliantly sunny afternoon. Pale cyan and cobalt blue sky streaked with elongated bright peach clouds. A rounded ancient emerald island volcano on the far left and a few far islands, warm ivory beaches, tiny palms leaning into the wind, scarlet clusters of hibiscus on shore and a single thatched island house on stilts in the distance at right, unbelievably luminous turquoise and aqua sea glistening in the sunlight. Rich saturated tropical color.
+```
+
+</details>
+
+<details>
+<summary>docs/assets/art/maple.webp</summary>
+
+[Open the illustration](docs/assets/art/maple.webp)
+
+```text
+A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
+Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. MAPLE NARROWS. A luminous autumn afternoon in the northern Appalachian hills. Pale yellow peach sky with soft pale blue upper corners. Brilliant orange, gold and scarlet maple woods cover a succession of rolling hills. A rustic New England red covered wooden bridge on a few stone piers at the RIGHT side of the distant shore leads into the trees. Dark alpine evergreens to contrast the bright fall colors. Rich navy and russet reflections on a calm mountain reservoir. Nostalgic autumn day.
+```
+
+</details>
+
+<details>
+<summary>docs/assets/art/tempest.webp</summary>
+
+[Open the illustration](docs/assets/art/tempest.webp)
+
+```text
+A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
+Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. TEMPEST CAPE. Dramatic storm at sea with cold blue-black slate thunderclouds. A brilliant warm honey-colored rift of sunlight breaks through the clouds over the calm water on the horizon, a single thin white lightning bolt amid the clouds at far left. A slender historic red and white striped lighthouse shining a beam and a tiny white cottage stand on top of slate cliffs along the far RIGHT shore. Low distant rocky islands. Slate-blue ocean and glints of yellow. A beautiful high contrast stormy coast.
+```
+
+</details>
+
+<details>
+<summary>docs/assets/art/jade.webp</summary>
+
+[Open the illustration](docs/assets/art/jade.webp)
+
+```text
+A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
+Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. JADE FALLS. A misty jungle mountain lake with towering limestone karst mountains on left and right, far away. A glistening multi-tier white WATERFALL pours down into the lagoon at LEFT, a mossy solitary stone arch on the right. Layered intensely lush emerald tropical jungle forests. Beautiful open creamy golden-green sky with pale turquoise at the top, hazy sunlight and a few illuminating shafts slanting through the peaks. Mirror reflection in green-jade lake water. Almost mythical, quiet and wild.
+```
+
+</details>
+
+<details>
+<summary>docs/assets/art/dunes.webp</summary>
+
+[Open the illustration](docs/assets/art/dunes.webp)
+
+```text
+A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
+Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. GILDED DUNES. An enchanting North African desert oasis at golden hour. Two grand ancient ochre Egyptian pyramids on the right, across water, with a long row of tiny silhouetted date palms at the distant shoreline. Layered silky amber and apricot dunes on the left, a single distant sandstone obelisk on a distant ridge. A brilliant flat ivory sun in the pale golden lemon yellow sky to the left, deepening to tangerine near the top, a dust veil. Reflections of amber on rich peacock teal water.
+```
+
+</details>
+
+<details>
+<summary>docs/assets/art/lantern.webp</summary>
+
+[Open the illustration](docs/assets/art/lantern.webp)
+
+```text
+A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
+Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. LANTERN REACH. A lyrical Japanese lakeside vista in cherry blossom season under a lavender and coral pink dusk sky. A single very distant vermilion torii gate on the far left bank, a far-away elegant dark sloping pagoda with little warm lit windows to the RIGHT. Blooming candy pink sakura trees on the distant shore. Misty receding hills and a distant small cone of Mount Fuji with snow at the top. An ivory crescent moon at upper left. Brilliant rose and indigo ripples. No cherry blossoms in the foreground.
+```
+
+</details>
+
+<details>
+<summary>docs/assets/art/rail.webp</summary>
+
+[Open the illustration](docs/assets/art/rail.webp)
+
+```text
+A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
+Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. IRONWOOD BEND. A romantic Pacific Northwest logging valley at early dawn. A distant little antique black and crimson steam locomotive with two carriages crosses an elevated timber trestle bridge along the far left lakeshore. Thin curling plume of white steam goes up-left. Massive distant stands of tall redwood and Douglas fir along the opposite bank with blue dark ink shadows, glowing amber sunlight streaming behind the trees. Vast open luminous powder-blue and pale saffron sky. Foggy layered mountain ridges. Inky spruce green water lit with bright morning gold.
+```
+
+</details>
+
+<details>
+<summary>docs/assets/art/cavern.webp</summary>
+
+[Open the illustration](docs/assets/art/cavern.webp)
+
+```text
+A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
+Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. MIRROR CAVERNS. A fantastical, vast, luminous subterranean cave lake under a magical OPEN expanse of radiant turquoise-blue and lavender mist at center. Cave roof so high it is offscreen. Distant banks at far left and right made of striking massive faceted deep violet, indigo and ultraviolet glowing cyan quartz crystals, grottoes and a few glowing giant mushroom caps. Tiny diamonds of cobalt light drift in the air. Brilliant gradients of light, sci-fi fantasy. Smooth open center sky for wildlife. Reflections of glowing blue on the deep midnight violet lake. No foreground objects anywhere.
+```
+
+</details>
+
+<details>
+<summary>docs/assets/art/harbor.webp</summary>
+
+[Open the illustration](docs/assets/art/harbor.webp)
+
+```text
+A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
+Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. CLOUD HARBOR. At radiant apricot sunset high over a cloud ocean, fantastic distant rocky islands, a few of them floating above the horizon on the extreme far left and far right, trailing thin white waterfalls from their grassy tops. A small old-world port town of towers and spires with brass domes and tiny warm windows perches on the distant shoreline on the right. Exquisite lavender, peach pink, gold and blue clouds, glowing shafts of light. Magical, dreamy sky islands. The whole lower 28 percent of the image is rich periwinkle rippling lake water with golden reflections. No aircraft.
+```
+
+</details>
+
+<details>
+<summary>docs/assets/art/starfall.webp</summary>
+
+[Open the illustration](docs/assets/art/starfall.webp)
+
+```text
+A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
+Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. STARFALL FJORD. A majestic, otherworldly glacier on a bright alien moon. An immense, spectacular pale blue and ivory RINGED PLANET low in the luminous ultramarine starry sky at the left. Rings are tilted at a slight diagonal. Behind the planet the sky is deep sapphire blue at the top, fading to an electric bright ice-blue horizon with a few wisps of lavender nebula. Distant icy mountains, tall white and blue ice shelves and jagged icebergs at the edges of a deep cobalt glacial lake. Lunar arctic fantasy.
+```
+
+</details>
+
+<details>
+<summary>docs/assets/art/bloodmoon.webp</summary>
+
+[Open the illustration](docs/assets/art/bloodmoon.webp)
+
+```text
+A stunning original hand painted panorama for the far scenery of a first person outdoor arcade hunting game, very WIDE landscape format 2.3:1. Authentic beautiful graphic screen printed vintage national park travel poster meets cel shaded action comic environment painting, flat bold graphic shapes, beautifully painted brush textures, vibrant richly saturated color, atmospheric depth with receding layers, inked edges & subtle grain. Full bleed all the way to all edges.
+Essential composition: all terrain is VERY FAR AWAY, a quiet horizontal panoramic scenic vista looking straight over a lake, the OPEN SKY occupies the top SIXTY PERCENT of the entire picture; the far shoreline is a flat continuous water line 72% from the top, and rippling lake water fills the whole bottom 28%. Shoreline stretches all the way across in the distance. Dramatic landscape landmarks at LEFT or RIGHT. Keep middle half of sky clear, bright and open for game targets to be overlaid later. NO foreground objects or animals. No objects intruding on the lake at bottom or sides. NO text, birds, ducks, people, guns, labels, HUD, boats, border, branches or foreground plants anywhere. Not photorealistic, not 3D. No distortion, clean graphic painterly poster art. BLOOD MOON LAKE. The breathtaking dramatic final level of a gothic adventure. One ENORMOUS blazing scarlet-orange full moon with subtle surface detail low in the sky to the RIGHT at 69% across and 44% down, a thin fleck of crimson clouds crossing it. Against the moon, jagged black forested mountain crags and a magnificent distant sinister castle silhouette with pointed spires and a few tiny glowing slit windows on the LEFT. Charcoal black pine forests. Radiant red rim light and mist. The wide sky goes from deep ink purple with glowing vermilion streaks above to scarlet at the horizon. Onyx blue-black lake with a streak of crimson moonlight. Stunning rich red and indigo palette.
 ```
 
 </details>

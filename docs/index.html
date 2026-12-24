@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#081511">
-  <meta name="description" content="Take aim over six wild hunting grounds in Blood Hunt. Play 36 arcade duck hunts for free in your browser or on Meta Quest 3. Built in Blood XR.">
+  <meta name="description" content="Take aim over 18 wild hunting grounds in Blood Hunt. Play 108 arcade duck hunts for free in your browser or on Meta Quest 3. Built in Blood XR.">
   <meta property="og:title" content="Blood Hunt — Arcade duck hunting for web &amp; VR">
-  <meta property="og:description" content="36 levels. 8 weapons. One trigger finger. Play for free on the web and in VR.">
+  <meta property="og:description" content="108 levels. 12 weapons. 144 upgrades. Play for free on the web and in VR.">
   <meta property="og:image" content="https://nearbycoder.github.io/blood-hunt/assets/social.jpg">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -59,9 +59,9 @@
         </div>
         <div class="hero-foot">
           <div class="features">
-            <a href="#levels"><svg><use href="assets/icons.svg#levels"/></svg><strong>36</strong> Levels</a>
-            <a href="#armory"><svg><use href="assets/icons.svg#shells"/></svg><strong>8</strong> Weapons</a>
-            <a href="#armory"><svg><use href="assets/icons.svg#upgrade"/></svg><strong>96</strong> Upgrades</a>
+            <a href="#levels"><svg><use href="assets/icons.svg#levels"/></svg><strong>108</strong> Levels</a>
+            <a href="#armory"><svg><use href="assets/icons.svg#shells"/></svg><strong>12</strong> Weapons</a>
+            <a href="#armory"><svg><use href="assets/icons.svg#upgrade"/></svg><strong>144</strong> Upgrades</a>
           </div>
           <a class="scroll" href="#levels" aria-label="Scroll to levels"><svg><use href="assets/icons.svg#down"/></svg></a>
           <a class="credit" href="https://github.com/nearbycoder/blood-xr" target="_blank" rel="noopener">Built with <svg><use href="assets/icons.svg#drop"/></svg><strong>Blood XR</strong></a>
@@ -77,8 +77,13 @@
               <button class="icon-button framed" data-action="next-zone" aria-label="Next hunting ground"><svg><use href="assets/icons.svg#next"/></svg></button>
             </div>
           </div>
+          <div class="acts" id="acts" role="group" aria-label="Campaign acts"></div>
           <div id="regions" class="regions" aria-label="Select a hunting ground"></div>
-          <div id="campaign" class="campaign"></div>
+          <div class="region-summary">
+            <h3 id="region-title" aria-live="polite"></h3>
+            <button class="btn link" data-action="visit" title="Practice here for 20 seconds with your equipped weapon"><svg><use href="assets/icons.svg#target"/></svg>Test fire</button>
+          </div>
+          <div id="campaign" class="campaign" aria-labelledby="region-title"></div>
           <div class="endless">
             <svg><use href="assets/icons.svg#endless"/></svg>
             <div><h3>Endless flight</h3><p>The flock gets faster as you play. Five escapes end your run.</p></div>
@@ -105,7 +110,7 @@
             <div class="instructions">
               <h3>Make every shot count.</h3>
               <p>Clear the target for one star. Shoot with at least 75% accuracy for another, and land five ducks in a row for the third.</p>
-              <p>Golden ducks pay extra. Crowned ducks take two hits from a standard gun. Hold Focus to slow the flock, then land hits to refill it.</p>
+              <p>Golden ducks pay extra. Crowns take two standard hits. Hold Focus to slow the flock. In later acts, blue crests refill Focus and red crests refill ammo.</p>
               <div class="actions">
                 <button class="btn primary" data-action="play"><svg><use href="assets/icons.svg#play"/></svg><span>Play now</span></button>
                 <button class="btn ghost" data-action="settings"><svg><use href="assets/icons.svg#gear"/></svg>Settings</button>

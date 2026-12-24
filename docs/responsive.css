@@ -71,7 +71,13 @@
   .btn.big,.btn.big.primary{font-size:18px;min-width:0;padding:0 18px}
   .hero-copy p{font-size:15px}
   .brand{font-size:21px}
-  .features a+a{margin-left:.55em;padding-left:.55em}
+  .features a+a{margin-left:.44em;padding-left:.44em}
+  .features a{gap:.29em}
+  .features svg{width:1.47em}
+  .acts{gap:6px}
+  .acts button{font-size:13px}
+  .acts small,.acts b{font-size:11px}
+  .region-summary .btn svg{display:none}
 }
 @media (min-aspect-ratio:9/10) and (max-height:649px) {
   :root{--nav:clamp(46px,13svh,76px)}
@@ -100,6 +106,9 @@
   .guide-body{gap:6vw}
 }
 @media (max-width:850px){
+  .acts button{display:grid;grid-template-columns:auto 1fr;gap:6px;padding-top:5px}
+  .acts button span{grid-column:1/-1;grid-row:2}
+  .acts small,.acts b{font-size:13px}
   .regions{grid-auto-columns:calc((100% - var(--gap))/2)}
   .level{padding:15px 16px}
   .endless{display:grid;grid-template-columns:auto 1fr auto}
@@ -118,6 +127,14 @@
   .options button{padding:12px 0}
 }
 @media (max-width:625px){
+  .acts{gap:10px}
+  .acts b{font-size:12px;letter-spacing:0}
+  .acts b svg{display:none}
+  .acts button{font-size:clamp(14px,3.8vw,20px);column-gap:4px;padding-bottom:11px}
+  .acts small{font-size:12px;letter-spacing:.03em}
+  .region-summary h3{font-size:clamp(17px,4.5vw,22px);gap:9px}
+  .region-summary .btn,.region-summary small{font-size:14px;letter-spacing:.02em;gap:5px}
+  .region-summary{margin:10px 0 -9px}
   .regions{grid-auto-columns:83%;--gap:12px}
   .pager{gap:7px}
   .pager .framed{width:39px;height:39px}

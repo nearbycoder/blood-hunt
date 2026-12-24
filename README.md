@@ -4,7 +4,7 @@
 
 [**Play in your browser or on Meta Quest**](https://nearbycoder.github.io/blood-hunt/) · [Pick a level](https://nearbycoder.github.io/blood-hunt/#levels) · [Visit the armory](https://nearbycoder.github.io/blood-hunt/#armory)
 
-A first-person arcade duck shooter written in [Blood](https://blood-lang.org) with [Blood XR](https://github.com/nearbycoder/blood-xr). Try to keep a perfect streak while a curious fox watches from the dock.
+A first-person arcade duck shooter written in [Blood](https://blood-lang.org) with [Blood XR](https://github.com/nearbycoder/blood-xr). Keep your streak alive across **108 hunts in 18 locations** while a curious fox watches from the dock. Try any of the 12 weapons for free, then spend your winnings on 144 permanent upgrades.
 
 [![Two mallards above Ember Marsh in the playable browser game](assets/gameplay.webp)](https://nearbycoder.github.io/blood-hunt/)
 
@@ -25,12 +25,22 @@ The entire game runs on a static website. Open the [game](https://nearbycoder.gi
 **Dock movement** is off by default. The settings also include left-handed play, aim assist, reduced effects, music and a master sound switch. Hand tracking supports aiming, shooting and selecting menus. Controllers provide the full set of shortcuts.
 
 - Choose **Test fire** in the armory to try any weapon, including locked ones. Pick any hunting ground for a 20-second practice run. Your coins, equipment and records stay the same.
-- Each of the six hunting grounds has six levels. Fly through pairs, triple flights, time trials, gold rushes and crown hunts. Five escapes end an endless run.
+- Each hunting ground has six levels. Clear one to open the next. In **Endless flight**, five escapes end the run.
 - Reach the target to earn a star. Earn two more for at least 75% accuracy and a streak of five. A miss or an escape breaks the streak. Each three consecutive catches raise the multiplier for the next shot, up to 5×.
 - A golden duck pays 12 extra coins. It counts twice in a gold rush. Only crowned ducks advance the goal during a crown hunt. They take two standard hits or one heavy hit.
-- Earn coins on completed runs, even if you miss the target. Unlock eight weapons and buy three ranks each of capacity, quick load, spread and rapid fire for each weapon. Empty guns reload automatically. Focus slows the birds and recharges over time and on catches.
+- Earn coins on completed runs, even if you miss the target. Unlock twelve weapons and buy three ranks each of capacity, quick load, spread and rapid fire for each weapon. Empty guns reload automatically. Focus slows the birds and recharges over time and on catches.
 
-Your progress and settings stay in this browser's local storage under `blood-hunt/v1`. There are no accounts, analytics or payments. A different browser or headset has its own save.
+### Campaign
+
+| Act | Levels | What to expect |
+| --- | --- | --- |
+| I · Home Waters | 1–36 | Learn the rhythm of pairs and triple flights. Race the clock, chase gold and hunt crowns from Ember Marsh to Ashfall Caldera. |
+| II · Wild Frontiers | 37–72 | Pursue streaks and high scores, pick the gold duck in a pair or race the royal flock. Overtime grants two seconds per gold. In Clean Shot, a miss takes one hit off your tally. Blue crests refill Focus. |
+| III · Legends | 73–108 | Red phoenixes refill your weapon. Track looping flights above a crystal cavern, sky islands and a glacial moon. Finish with three waves over Blood Moon Lake. Gold and crowns earn two marks, phoenixes three and other birds one. |
+
+Riptide restores double Focus on catches. Sunstrike awards 50% more points for precise, single-target play. Cyclone has the widest spread. Blood Moon returns a shell for every third catch in an unbroken streak.
+
+Your progress and settings stay in this browser's local storage under `blood-hunt/v2`. The game imports original `blood-hunt/v1` saves automatically and keeps the old data intact. There are no accounts, analytics or payments. A different browser or headset has its own save.
 
 ## Run locally
 
@@ -56,7 +66,7 @@ npm run test:web
 ```
 
 - `npm run build` compiles the Blood sources and checks that the result has no host imports before replacing `docs/hunt.wasm`.
-- `npm test` runs the native Blood tests, rebuilds the module and runs the WebAssembly suite. It shoots at projected world positions across the campaign and exercises the save format and all 96 upgrades.
+- `npm test` runs the native Blood tests, rebuilds the module and runs the WebAssembly suite. It shoots at projected world positions across the campaign and exercises the save format and all 144 upgrades, all 216 practice combinations and migration from the 36-level release.
 - `npm run test:web` needs Google Chrome. Playwright drives mouse and touch play, purchases, reloads, graphics fallback and [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) Quest 3 emulation. Use `SOFTWARE=1 npm run test:web` for SwiftShader or `HUNT_URL=https://nearbycoder.github.io/blood-hunt/ npm run test:web` against a deployment. The tests use disposable browser contexts.
 - Emulation checks interaction and rendering paths. Use a physical headset to assess comfort, controller feel and sustained frame rate. The game asks for 90 Hz and uses Blood XR's adaptive resolution and foveation support.
 
@@ -66,7 +76,7 @@ npm run test:web
 | --- | --- |
 | Level goals, flight rules, weapons, upgrades | [Catalog](game/catalog.blood), [profile](game/profile.blood) |
 | Simulation, scoring, focus, reloads | [Round](game/round.blood), [flight paths](game/flights.blood) |
-| 3D world and procedural models | [Scene](game/scene.blood), [marsh](game/marsh.blood), [birds](game/birds.blood), [weapons](game/arms.blood), [fox](game/spotter.blood) |
+| 3D world and procedural models | [Scene](game/scene.blood), [marsh](game/marsh.blood), [birds](game/birds.blood), [weapons](game/arms.blood), [relics](game/relics.blood), [fox](game/spotter.blood) |
 | Headset interactions and menus | [Game](game/game.blood), [board](game/board.blood) |
 | WebAssembly boundary and saved data | [Exports](game/exports.blood), [bridge](game/bridge.blood), [browser wrapper](docs/js/game.js) |
 | Website, accessible menus and input | [HTML](docs/index.html), [site](docs/js/main.js), [views](docs/js/view.js), [runtime](docs/js/runtime.js) |

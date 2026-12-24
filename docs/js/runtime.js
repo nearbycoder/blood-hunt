@@ -12,7 +12,8 @@ import { $ } from './view.js';
 export class Runtime {
   canvas = $('#world');
   screen = $('#theater');
-  zones = new Map();
+  ground = -1;
+  requested = -1;
   audio = new Sound();
   time = 0;
   last = 0;
@@ -63,23 +64,36 @@ export class Runtime {
   }
 
   zone(id) {
-    if (this.zones.has(id)) return this.zones.get(id);
+    // One shared GPU texture serves both sky and lake. Keep just its decoded
+    // source for context restoration. A stale request must never replace it.
+    if (this.requested === id) return this.loading;
+    this.requested = id;
+    this.download?.abort();
+    if (this.ground === id) return this.loading = Promise.resolve();
+    const download = this.download = new AbortController();
+    const timeout = setTimeout(() => download.abort(), 20000);
     const load = async () => {
       const url = new URL('../assets/art/' + ZONES[id] + '.webp', import.meta.url);
-      const response = await fetch(url);
+      const response = await fetch(url, {signal:download.signal});
       if (!response.ok) throw new Error('Could not download this hunting ground. Please retry.');
       const bitmap = await createImageBitmap(await response.blob());
-      this.renderer.setTexture(id+2, bitmap);
+      if (this.download !== download || this.requested !== id) { bitmap.close(); return; }
+      this.renderer.setTexture(2, bitmap);
+      this.scenery?.close();
+      this.scenery = bitmap;
+      this.ground = id;
     };
-    const ready = load().catch(error => { this.zones.delete(id); throw error; });
-    this.zones.set(id, ready);
-    return ready;
+    return this.loading = load().catch(error => {
+      if (this.download !== download || this.requested !== id) return;
+      this.requested = -1;
+      throw download.signal.aborted ? new Error('The hunting ground took too long to load. Please retry.') : error;
+    }).finally(() => clearTimeout(timeout));
   }
 
   async prepareVR() {
     await this.prepare();
-    // Switching grounds from an in-world menu should not block a headset frame.
-    await Promise.all(ZONES.map((_,i) => this.zone(i)));
+    const {h} = this;
+    await this.zone(h.phase === PHASE.home ? Math.floor(h.next / 6) : h.hud[2]);
   }
 
   show() {
@@ -159,6 +173,17 @@ export class Runtime {
     x.frame();
     x.sync(renderer);
     h.read();
+    // VR selections happen in Blood. Keep head tracking live, but hold the
+    // countdown and shooting until the new lake is available.
+    if (xr && h.phase !== PHASE.home && h.hud[2] !== this.requested) {
+      const id = h.hud[2];
+      h.action('scenery',1);
+      this.zone(id).then(() => {
+        if (this.xr === xr && this.ground === id) h.action('scenery',0);
+      }).catch(error => {
+        if (this.xr === xr) xr.end().then(() => this.fail(error));
+      });
+    }
     audio.update(h, xr ? !xr.visible : document.hidden);
     const ef = x.eventFloats;
     for (let i=0;i<x.out[abi.OUT_EVENTS];i++) {
@@ -255,6 +280,7 @@ export class Runtime {
   endVR() {
     if (!this.xr) return;
     this.xr = this.xrInput = this.quality = null;
+    this.h.action('scenery',0);
     this.last = 0;
     this.hud.last = -1;
     if (this.h.phase === PHASE.home) this.exit();

@@ -130,17 +130,6 @@ fn Board.sign(mut b: Board, mut w: bxr.World, tag: str, title: str) {
 
 fn Board.back(mut b: Board, mut w: bxr.World) { b.button(mut w, "Back", 0.0, 1.07, 0.91, PAGE, 0, 2) }
 
-priv fn mission(c: Stage) -> str {
-    match c.rule {
-        GOLD => "Reach ${c.goal}. Gold counts twice."
-        ACES => "Take down ${c.goal} crowned ducks."
-        RUSH => "Hit ${c.goal} ducks in ${c.timer.to_u32()} seconds."
-        PRACTICE => "20 seconds. No coins or saves."
-        ENDLESS => "Five escapes end your run."
-        _ => "Hit ${c.goal} of ${c.flock} ducks."
-    }
-}
-
 fn Board.menu(mut b: Board, mut w: bxr.World, r: Round) {
     let welcome = r.paused_from == READY && r.ready > 2.34 && r.id != RANGE
     let name = reserve(r.zone)
@@ -171,13 +160,14 @@ fn Board.finish(mut b: Board, mut w: bxr.World, r: Round) {
     }
     let end = r.id == STAGES
     let final_level = r.id + 1 == STAGES
-    let title = if end { "Flight over" } else if !r.won { "Try again" } else if final_level { "Season complete" } else { "Level clear" }
+    let final_act_hunt = (r.id + 1) % 36 == 0
+    let title = if end { "Flight over" } else if !r.won { "Try again" } else if final_level { "Campaign complete" } else if final_act_hunt { "Act complete" } else { "Level clear" }
     b.sign(mut w, r.card.name, title)
     let badge = if end { "${r.bag} ducks" } else { "${r.medals}/3 stars" }
     b.line(mut w, "${r.score} points    $badge    +${r.payout} coins", 0.0, 1.825, 0.053, AMBER)
     b.line(mut w, "${r.accuracy()}% accuracy     Best streak  ${r.best}", 0.0, 1.69, 0.042)
     let next = if r.won { r.id + 1 } else { r.id }
-    let go = if !r.won { "Play again" } else if final_level { "Endless flight" } else { "Next level" }
+    let go = if !r.won { "Play again" } else if final_level { "Endless flight" } else if final_act_hunt { "Next act" } else { "Next level" }
     b.button(mut w, go, -0.492, 1.48, 0.924, BEGIN, next, 2)
     b.button(mut w, "Armory", 0.492, 1.48, 0.924, PAGE, STORE)
     if end { b.button(mut w, "How to play", -0.492, 1.27, 0.924, PAGE, HELP) }
@@ -210,34 +200,44 @@ fn Board.help(mut b: Board, mut w: bxr.World) {
         "Hold either grip to slow time. A or X reloads.",
         "Press B or Y to pause. Click a stick to recenter.",
         "Gold pays more. Crowns need two standard hits.",
+        "Blue crests give Focus. Red crests refill ammo.",
         "Win, hit 75% accuracy and build a streak of five."
     ]
     for i in 0..lines.len() {
-        b.line(mut w, lines[i], 0.0, 1.828 - i.to_f32() * 0.133, 0.042, if i < 3 { PAPER } else { AMBER })
+        b.line(mut w, lines[i], 0.0, 1.848 - i.to_f32() * 0.114, 0.042, if i < 3 { PAPER } else { AMBER })
     }
     b.back(mut w)
 }
 
-fn Board.levels(mut b: Board, mut w: bxr.World, p: Profile) {
-    b.sign(mut w, "HUNTING GROUNDS    ${b.zone + 1}/6", reserve(b.zone))
-    b.button(mut w, "◀", -0.85, 2.03, 0.20, REGION, (b.zone + 5) % 6)
-    b.button(mut w, "▶", 0.85, 2.03, 0.20, REGION, (b.zone + 1) % 6)
+fn Board.levels(mut b: Board, mut w: bxr.World, p: Profile, trial: bool, weapon: u32) {
     let limit = p.completed()
+    b.plate(mut w, 0.0, 1.60, 2.14, 1.42, 0)
+    let acts = ["I    Home Waters", "II    Wild Frontiers", "III    Legends"]
+    for i in 0..3u64 {
+        let act = i.to_u32()
+        let go = std.num.min(act * 6 + 5, std.num.max(act * 6, limit / 6))
+        b.button(mut w, acts[i], (i.to_f32() - 1.0) * 0.66, 2.171, 0.628, REGION, go, if b.zone / 6 == act { 2 } else { 1 }, 0.147)
+    }
+    b.line(mut w, reserve(b.zone), 0.0, 1.978, 0.076, AMBER, 1.42)
+    b.button(mut w, "◀", -0.85, 1.98, 0.20, REGION, (b.zone + GROUNDS - 1) % GROUNDS)
+    b.button(mut w, "▶", 0.85, 1.98, 0.20, REGION, (b.zone + 1) % GROUNDS)
     for i in 0..6u64 {
         let id = b.zone * 6 + i.to_u32()
         let x = if i % 2 == 0 { -0.492f32 } else { 0.492f32 }
         let c = stage(id)
-        let label = if id > limit { "${id+1}.   Locked" } else { "${id+1}.   ${c.name}" }
-        b.button(mut w, label, x, 1.79 - (i / 2).to_f32() * 0.224, 0.924, if id > limit { 0 } else { BEGIN }, id, if id == limit { 2 } else { 1 })
+        let earned = p.stars[id.to_u64()]
+        let label = if earned > 0 { "${id+1}. ${c.name}   $earned/3" } else { "${id+1}.   ${c.name}" }
+        b.button(mut w, label, x, 1.768 - (i / 2).to_f32() * 0.214, 0.924, if id > limit { 0 } else { BEGIN }, id, if id == limit { 2 } else { 1 })
     }
-    b.button(mut w, "Endless flight", -0.492, 1.074, 0.924, BEGIN, STAGES)
-    b.button(mut w, "Back", 0.492, 1.074, 0.924, PAGE)
+    b.button(mut w, "Endless", -0.66, 1.074, 0.617, BEGIN, STAGES)
+    b.button(mut w, "Test fire", 0.0, 1.074, 0.617, if trial { TEST_FIRE } else { 0 }, b.zone * GUNS + weapon)
+    b.button(mut w, "Back", 0.66, 1.074, 0.617, PAGE)
 }
 
 fn Board.shop(mut b: Board, mut w: bxr.World, p: Profile, trial: bool) {
     let id = b.pick
     let gun = p.gun(id)
-    b.sign(mut w, "ARMORY   ${id + 1}/8      ${p.coins} coins", weapon_name(id))
+    b.sign(mut w, "ARMORY   ${id + 1}/$GUNS      ${p.coins} coins", weapon_name(id))
     b.button(mut w, "◀", -0.85, 2.03, 0.20, PREVIEW, (id + GUNS - 1) % GUNS)
     b.button(mut w, "▶", 0.85, 2.03, 0.20, PREVIEW, (id + 1) % GUNS)
     let active = id == p.selected
@@ -320,7 +320,7 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round) {
         b.loading = r.reload > 0.0
         b.message = msg
         b.plate(mut w, 0.0, DASH_Y, 2.26, 0.304, 0)
-        let goal = if r.id == RANGE { "Ducks  ${r.bag}" } else if r.card.rule == ENDLESS { "Escaped  ${r.escaped}/5" } else if r.card.rule == ACES { "Crowns  ${r.progress}/${r.card.goal}" } else { "Target  ${r.progress}/${r.card.goal}" }
+        let goal = if r.id == RANGE { "Ducks  ${r.bag}" } else if r.card.rule == ENDLESS { "Escaped  ${r.escaped}/5" } else { "${unit_label(r.card.rule)}  ${r.progress}/${r.card.goal}" }
         let score = if msg == 1 { "Hit again!" } else if msg > 1 { "+${r.award}" } else { "Score  ${r.score}" }
         let shots = if b.loading { "Reloading" } else { "Shots  ${r.ammo}/${r.gun.capacity}" }
         let sub = if r.card.timer > 0.0 { "${left}s left" } else if r.card.rule == ENDLESS { "${r.bag} ducks" } else { "${left} escaped" }
@@ -367,13 +367,16 @@ fn draw_board(mut g: Game, mut w: bxr.World, tap: bool) {
             g.board.plate(mut w, 0.0, 1.76, 2.14, 0.60, 0)
             g.board.line(mut w, if g.run.id == RANGE { weapon_name(g.run.weapon) } else { g.run.card.name.clone() }, 0.0, 1.895, 0.086, AMBER)
             g.board.line(mut w, mission(g.run.card), 0.0, 1.731, 0.046)
-            g.board.line(mut w, "Trigger to shoot    Grip for focus", 0.0, 1.585, 0.037, MINT)
+            let guide = instruction(g.run.card.rule)
+            let footer = if g.changing { "Loading ${reserve(g.run.zone)}..." }
+                else if guide.len() > 0 { guide } else { "Trigger to shoot    Grip for focus" }
+            g.board.line(mut w, footer, 0.0, 1.585, 0.037, MINT)
         } else {
             let trial = g.can_practice()
             match g.board.page {
                 STORE => g.board.shop(mut w, g.p, trial)
                 OPTIONS => g.board.options(mut w, g.p)
-                SELECT_LEVEL => g.board.levels(mut w, g.p)
+                SELECT_LEVEL => g.board.levels(mut w, g.p, trial, g.run.weapon)
                 HELP => g.board.help(mut w)
                 _ => {
                     if phase == PAUSED { g.board.menu(mut w, g.run) }

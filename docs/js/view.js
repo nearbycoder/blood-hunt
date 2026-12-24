@@ -12,22 +12,29 @@ const coin = value => `<span class="coins">${icon('coin')}${number(value)}</span
 const stars = n => `<span class="stars" aria-label="${n} of 3 stars">${[1,2,3].map(k => `<i class="${k <= n ? 'lit' : ''}">${icon('star')}</i>`).join('')}</span>`;
 const levelTitle = (id, zone) => id === RANGE ? `Test fire · ${zone}` : id === ENDLESS ? `Endless · ${zone}` : `Level ${pad(id + 1)} · ${zone}`;
 
-export function objective({ rule, goal, flock, seconds }) {
-  switch (rule) {
-    case 2: return `Hit ${goal} ducks in ${seconds} seconds`;
-    case 3: return `Reach ${goal} · Gold counts twice`;
-    case 4: return `Take down ${goal} crowned ducks`;
-    case 6: return 'Keep going until five escape';
-    case 7: return `${seconds} seconds · Free practice`;
-    default: return `Hit ${goal} of ${flock} ducks`;
-  }
+const objective = stage => stage.objective;
+
+const chapters = ['Home Waters', 'Wild Frontiers', 'Legends'];
+export function acts(h) {
+  return chapters.map((title, i) => {
+    const wins = Math.max(0, Math.min(36, h.hud[31] - 36 * i));
+    return `<button data-action="act" data-n="${i}" aria-pressed="false">
+      <small>Act ${['I','II','III'][i]}</small>
+      <span>${title}</span>
+      <b aria-label="${wins} of 36 levels cleared">${wins === 36 ? icon('check') : ''} ${wins} / 36</b>
+      <i style="width:${wins / 36 * 100}%"></i>
+    </button>`;
+  }).join('');
 }
 
-export function regions(h) {
-  return h.zones.map((zone, i) => {
+// Keep the landmark inside each narrower location card.
+const focal = [77,34,67,39,52,67,2,8,98,98,4,82,85,1,14,88,3,74];
+export function regions(h, act) {
+  return h.zones.slice(act * 6, act * 6 + 6).map((zone, n) => {
+    const i = act * 6 + n;
     const locks = h.next < i * 6;
     return `<button class="region" data-action="zone" data-n="${i}" aria-pressed="false">
-      <img src="assets/art/${ZONES[i]}.webp" alt="" loading="lazy" width="1902" height="827">
+      <img src="assets/art/${ZONES[i]}.webp" style="object-position:${focal[i]}% center" alt="" loading="lazy" width="1902" height="827">
       <span class="region-state">${locks ? icon('lock') : icon('pin')}</span>
       <span class="region-name"><small>Levels ${pad(i * 6 + 1)}–${pad((i + 1) * 6)}</small>${zone}</span>
     </button>`;
@@ -38,8 +45,8 @@ export function missions(h, zone) {
   return h.stages.slice(6 * zone, 6 * zone + 6).map((stage, n) => {
     const id = 6 * zone + n;
     const locked = id > h.next;
-    const best = h.save[48 + id];
-    const count = h.save[84 + id];
+    const best = h.best(id);
+    const count = h.stars(id);
     return `<button class="level" data-action="level" data-n="${id}" ${locked ? 'disabled' : ''}
       title="${locked ? 'Complete level ' + id + ' to unlock' : 'Play ' + stage.name} · ${objective(stage)}">
       <span class="rank">${pad(id + 1)}</span>
@@ -56,10 +63,15 @@ const notes = [
   'A tight shot that drops a crowned duck in a single hit.',
   'Hold the trigger for a continuous burst. A fast, precise automatic.',
   'Heavy shot for dense flocks. Each blast hits up to three birds.',
-  'Sustained automatic fire with the largest drum in the armory.',
+  'A drum of twelve shells for sustained automatic fire.',
   'Enough power to drop four crowned ducks in a single blast.',
+  'Hold to spray a rapid stream. Each hit restores twice as much Focus.',
+  'Line up one duck at a time. Every catch scores 50% more points.',
+  'A wide vortex that sweeps up to four birds, even crowned ones.',
+  'Hold for heavy automatic fire. Every third catch in a streak returns a shell.',
 ];
-const rows = [[0,350],[351,350],[701,350],[1052,350],[0,370],[371,321],[692,364],[1056,346]];
+const rows = [[0,350],[351,350],[701,350],[1052,350],[0,370],[371,321],[692,364],[1056,346],
+  [0,356],[357,317],[675,381],[1057,345]];
 function gunImage(i) {
   const [y, height] = rows[i];
   const src = `assets/art/armory-${Math.floor(i / 4)}.webp`;
@@ -77,7 +89,7 @@ export function armory(h, selected, practiceZone) {
   return `<div class="workbench">
     <div class="weapon-view">
       <div class="gun-label">
-        <span class="eyebrow">Weapon ${pad(selected + 1)} <i>/</i> 08</span>
+        <span class="eyebrow">Weapon ${pad(selected + 1)} <i>/</i> ${pad(h.guns.length)}</span>
         ${equipped ? `<span class="equipped">${icon('check')} Equipped</span>` :
           btn('equip', buy, owned ? 'gun' : '', 'primary', !owned && balance < price ? 'disabled title="Earn coins by completing hunts"' : '')}
       </div>
@@ -152,9 +164,7 @@ export function headset(h, available, message) {
 
 export function intro(h, touch) {
   const { hud, current } = h;
-  const instruction = current.rule === 4 ? 'Crowned ducks have two health points.' :
-    current.rule === 5 ? 'Watch for groups of three.' :
-    touch ? 'Tap to shoot · Tap Focus to slow time' : 'Click to shoot · Hold Shift to slow time';
+  const instruction = current.instruction || (touch ? 'Tap to shoot · Tap Focus to slow time' : 'Click to shoot · Hold Shift to slow time');
   return `<div class="brief">
     <div class="eyebrow">${icon('pin')}${levelTitle(hud[1], h.zones[hud[2]])}</div>
     <h2>${hud[1]===RANGE ? h.guns[hud[28]] : current.name}</h2><h3>${objective(current)}</h3>
@@ -179,7 +189,8 @@ export function pausePanel(h, canVR) {
 }
 
 export function results(h) {
-  const d=h.hud, won=d[21], endless=d[1]===ENDLESS, last=d[1]===35;
+  const d=h.hud, won=d[21], endless=d[1]===ENDLESS, last=d[1]===ENDLESS-1;
+  const actEnd = won && (d[1]+1) % 36 === 0;
   if (d[1] === RANGE) {
     return `<div class="card result-card trial" role="group" aria-label="Practice results">
       <div class="eyebrow">${icon('target')}Range report · ${h.zones[d[2]]}</div>
@@ -195,10 +206,10 @@ export function results(h) {
       <div class="minor-actions">${btn('range-exit','Armory','gun','link')}${btn('play','Campaign','play','link')}</div>
     </div>`;
   }
-  const title=endless ? 'Flight over' : won ? last ? 'Season complete' : 'Level clear' : 'Try again';
-  const main = won && !last ? btn('next','Next level','arrow','primary') : won && last ?
+  const title=endless ? 'Flight over' : won ? last ? 'Campaign complete' : actEnd ? 'Act complete' : 'Level clear' : 'Try again';
+  const main = won && !last ? btn('next',actEnd ? 'Next act' : 'Next level','arrow','primary') : won && last ?
     btn('endless','Play endless','endless','primary') : btn('retry','Play again','restart','primary');
-  const reason = endless ? `${d[8]} ducks · ${d[6]} escaped` : won ?
+  const reason = actEnd ? last ? 'All 108 hunts cleared' : `Up next · ${chapters[(d[1]+1)/36]}` : endless ? `${d[8]} ducks · ${d[6]} escaped` : won ?
     `${d[7]} / ${h.current.goal} · ${h.rules[h.current.rule]}` : `${d[7]} / ${h.current.goal} · ${objective(h.current)}`;
   return `<div class="card result-card" role="group" aria-label="Hunt results">
     <div class="eyebrow">${levelTitle(d[1],h.zones[d[2]])}</div>

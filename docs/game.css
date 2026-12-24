@@ -140,6 +140,8 @@ kbd{font:700 14px/1 var(--caps);letter-spacing:.05em;padding:3px 6px 4px;border:
 #hud{z-index:1}
 #overlay{z-index:2}
 
+.points-goal .target-digits{font-size:clamp(24px,3vw,51px)}
+@media(max-width:550px){.points-goal .target-digits svg{display:none}}
 .target.met .target-digits,.target.met svg{color:#a0ffc8}
 .callout.bonus{background:#ffca5a;color:#101c0c;border-color:#ffeeb8;text-shadow:none;animation:announce .2s ease-out}
 @keyframes announce{from{transform:translateX(-50%) scale(1.15) rotate(-3deg)}}

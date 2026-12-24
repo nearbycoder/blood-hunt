@@ -1,7 +1,7 @@
 import { supportedModes } from '../host/xr/session.js';
-import { Hunt, ENDLESS, RANGE, SAVE, PHASE } from './game.js';
+import { Hunt, ENDLESS, RANGE, SAVE, LEGACY_SAVE, PHASE } from './game.js';
 import { Runtime } from './runtime.js';
-import { $, $$, icon, number, tool, btn, regions, missions, armory, settings, headset, bindings } from './view.js';
+import { $, $$, icon, number, tool, btn, acts, regions, missions, armory, settings, headset, bindings } from './view.js';
 
 const LIVE = 'https://nearbycoder.github.io/blood-hunt/';
 const modal = $('#modal');
@@ -75,17 +75,26 @@ function showAudio() {
 }
 
 function showZone(id, scroll = true, smooth = true) {
-  zone = Math.min(5,Math.max(0,id));
+  zone = Math.min(hunt.zones.length - 1,Math.max(0,id));
+  const act = Math.floor(zone / 6);
+  if (strip.dataset.act !== String(act)) {
+    strip.dataset.act = act;
+    strip.innerHTML = regions(hunt,act);
+    smooth = false;
+  }
+  for (const button of $$('#acts button')) button.setAttribute('aria-pressed',String(Number(button.dataset.n) === act));
   const cards = $$('.region',strip);
-  for (const [i, card] of cards.entries()) card.setAttribute('aria-pressed', String(i === zone));
-  const item = cards[zone];
+  for (const card of cards) card.setAttribute('aria-pressed', String(Number(card.dataset.n) === zone));
+  const item = cards[zone % 6];
   if (scroll) {
     const edge = item.getBoundingClientRect(), view = strip.getBoundingClientRect();
     if (!smooth || edge.left < view.left - 2 || edge.right > view.right + 2)
       strip.scrollTo({left:item.offsetLeft - cards[0].offsetLeft,behavior:reduced || !smooth ? 'instant' : 'smooth'});
   }
   $('[data-action="prev-zone"]').disabled = zone === 0;
-  $('[data-action="next-zone"]').disabled = zone === 5;
+  $('[data-action="next-zone"]').disabled = zone === hunt.zones.length - 1;
+  const stars = Array.from({length:6},(_,i)=>hunt.stars(zone * 6 + i)).reduce((a,b)=>a+b,0);
+  $('#region-title').innerHTML = `${hunt.zones[zone]} <small>${icon('star')} ${stars} / 18</small>`;
   $('#campaign').innerHTML = missions(hunt,zone);
   $('#endless-high').textContent = number(hunt.save[10]);
 }
@@ -102,7 +111,8 @@ function showArmory() {
 
 function returnHome() {
   weapon = hunt.save[3];
-  strip.innerHTML = regions(hunt);
+  $('#acts').innerHTML = acts(hunt);
+  delete strip.dataset.act;
   showZone(hunt.next / 6 | 0,true,false);
   showArmory();
   showAudio();
@@ -190,7 +200,12 @@ async function handle(trigger) {
       break;
     }
     case 'next': play(hunt.hud[1]+1); break;
+    case 'act': showZone(Math.max(6*id,Math.min(6*id+5,Math.floor(hunt.next/6)))); break;
     case 'zone': showZone(id); break;
+    case 'visit':
+      practiceZone = zone;
+      play(RANGE,hunt.save[3],zone);
+      break;
     case 'prev-zone': showZone(zone-1); break;
     case 'next-zone': showZone(zone+1); break;
     case 'weapon': weapon = id; showArmory(); break;
@@ -254,10 +269,15 @@ async function init() {
   showBindings();
   hunt = await Hunt.load();
   let saved = false;
-  try {
-    const data = JSON.parse(localStorage.getItem(SAVE));
-    if (data) { hunt.restore(data); saved = true; }
-  } catch { /* Storage can be unavailable in a private tab. */ }
+  for (const key of [SAVE, LEGACY_SAVE]) {
+    try {
+      if (!hunt.restore(JSON.parse(localStorage.getItem(key)))) continue;
+      saved = true;
+      // Keep the original intact as a backup for the first release.
+      if (key === LEGACY_SAVE) localStorage.setItem(SAVE, JSON.stringify([...hunt.save]));
+    } catch { /* Storage can be unavailable in a private tab. */ }
+    if (saved) break;
+  }
   if (reduced && !saved) hunt.action('steady',true);
   hunt.onsave = words => {
     try { localStorage.setItem(SAVE,JSON.stringify([...words])); }
@@ -266,7 +286,8 @@ async function init() {
   runtime = new Runtime(hunt,returnHome,fail);
   showAudio();
   weapon = hunt.save[3];
-  strip.innerHTML = regions(hunt);
+  $('#acts').innerHTML = acts(hunt);
+  delete strip.dataset.act;
   showZone(Math.floor(hunt.next/6),true,false);
   showArmory();
   if (location.hash && links.some(a => a.hash === location.hash)) $(location.hash).scrollIntoView({behavior:'instant'});

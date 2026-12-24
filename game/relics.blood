@@ -1,0 +1,173 @@
+/// Hand-painted arcade relics for the later acts. Each uses the same grip and
+/// forward axis as the original eight guns. The sight stays on the aiming ray.
+namespace hunt
+
+priv fn collar(mut m: bxr.geo.Mesh, t: Tools, color: u32, z: f32, radius: f32, length: f32) {
+    piece(mut m, t.rod, color, v(0.0, 0.0, -z), v(radius, length, radius), rx(1.5708), METAL)
+}
+
+priv fn trumpet(mut m: bxr.geo.Mesh, from: f32, to: f32, inner: f32, outer: f32, color: u32) {
+    for i in 0..20u64 {
+        let a = i.to_f32() * std.f32.TAU / 20.0
+        let b = (i + 1).to_f32() * std.f32.TAU / 20.0
+        let u = v(std.f32.sin(a), std.f32.cos(a), 0.0)
+        let w = v(std.f32.sin(b), std.f32.cos(b), 0.0)
+        let p = v(0.0, 0.0, -from)
+        let q = v(0.0, 0.0, -to)
+        facet(mut m, color, p.add(u.scale(inner)), q.add(u.scale(outer)), q.add(w.scale(outer)), METAL)
+        facet(mut m, color, p.add(u.scale(inner)), q.add(w.scale(outer)), p.add(w.scale(inner)), METAL)
+    }
+}
+
+priv fn tide(mut m: bxr.geo.Mesh, t: Tools, len: f32, metal: u32) {
+    piece(mut m, t.ball, 0x009998, v(0.0, 0.0, -0.321), v(0.056, 0.068, 0.292), math.Quat.IDENTITY, METAL)
+    piece(mut m, t.ball, 0x007487, v(0.0, 0.020, -0.188), v(0.057, 0.075, 0.109), math.Quat.IDENTITY, METAL)
+    let crest = v(0.0, 0.132, -0.260)
+    for k in 0..2u64 {
+        let s = if k == 0 { -1.0f32 } else { 1.0f32 }
+        let foot = v(0.013 * s, 0.040, -0.452)
+        facet(mut m, 0x13c5bd, foot, crest, v(0.017 * s, 0.067, -0.22), METAL)
+        rod(mut m, t, BONE, foot, crest, 0.004)
+        for i in 0..9u64 {
+            let a = i.to_f32() * 0.48
+            let p = v(s * 0.045, std.f32.sin(a) * 0.022, -0.278 - 0.025 * i.to_f32())
+            piece(mut m, t.bead, BONE, p, v(0.009, 0.009, 0.033), rx(std.f32.cos(a) * 0.46))
+        }
+    }
+    collar(mut m, t, metal, 0.48, 0.052, 0.026)
+    trumpet(mut m, 0.482, len - 0.123, 0.046, 0.078, 0x086b85)
+    collar(mut m, t, metal, len - 0.114, 0.081, 0.022)
+    trumpet(mut m, len - 0.105, len, 0.073, 0.029, metal)
+    for i in 0..9u64 {
+        let a = i.to_f32() * std.f32.TAU / 9.0
+        let q = rz(a)
+        let p = v(0.0, 0.0, 0.053 - len).add(q.mul_vec3(v(0.0, 0.050, 0.0)))
+        piece(mut m, t.bead, 0x06355a, p, v(0.010, 0.008, 0.047), q.mul(rx(-0.4)))
+    }
+    collar(mut m, t, 0x173445, len, 0.029, 0.010)
+    piece(mut m, t.ball, 0x0df5ff, v(0.0, 0.0, -len), v(0.024, 0.024, 0.016), math.Quat.IDENTITY, FLAT)
+}
+
+priv fn solar(mut m: bxr.geo.Mesh, t: Tools, len: f32) {
+    collar(mut m, t, 0x9b4318, 0.359, 0.029, 0.54)
+    for i in 0..3u64 {
+        let z = 0.21 + i.to_f32() * 0.17
+        collar(mut m, t, BRASS, z, 0.037, 0.033)
+        collar(mut m, t, BONE, z + 0.012, 0.039, 0.005)
+    }
+    trumpet(mut m, 0.555, len - 0.034, 0.031, 0.089, 0xab4412)
+    collar(mut m, t, BRASS, len - 0.034, 0.096, 0.042)
+    for k in 0..12u64 {
+        let angle = k.to_f32() * std.f32.TAU / 12.0
+        let q = rz(angle)
+        let p = q.mul_vec3(v(0.0, 0.101, 0.065 - len))
+        piece(mut m, t.spike, if k % 2 == 0 { BRASS } else { 0xf5811e }, p, v(0.023, 0.087, 0.017), q.mul(rx(0.50)), METAL)
+        piece(mut m, t.bead, BONE, q.mul_vec3(v(0.0, 0.096, -len + 0.023)), math.Vec3.splat(0.006))
+    }
+    piece(mut m, t.ball, 0xfe2a00, v(0.0, 0.0, 0.024 - len), v(0.087, 0.087, 0.032), math.Quat.IDENTITY, FLAT)
+    // A luminous sight set into the brass housing.
+    piece(mut m, t.rod, BRASS, v(0.0, 0.086, -0.113), v(0.008, 0.040, 0.008))
+    piece(mut m, t.bead, 0xff6400, v(0.0, 0.111, -0.113), math.Vec3.splat(0.014), math.Quat.IDENTITY, METAL)
+}
+
+priv fn vortex(mut m: bxr.geo.Mesh, t: Tools, len: f32) {
+    let copper = 0xe05a1fu32
+    collar(mut m, t, copper, 0.285, 0.045, 0.374)
+    trumpet(mut m, 0.408, 0.549, 0.044, 0.078, copper)
+    trumpet(mut m, 0.549, len, 0.078, 0.132, copper)
+    for i in 0..4u64 {
+        let z = 0.293 + 0.092 * i.to_f32()
+        collar(mut m, t, BRASS, z, 0.055 + i.to_f32() * i.to_f32() * 0.005, 0.019)
+    }
+    collar(mut m, t, BRASS, len, 0.137, 0.017)
+    collar(mut m, t, 0x632510, len + 0.010, 0.127, 0.005)
+    // The coil stamped into the bell is visible in the headset's armory.
+    let pre = v(0.0, 0.0, -len - 0.016)
+    for i in 0..38u64 {
+        let d = (i + 1).to_f32() / 38.0
+        let angle = d * std.f32.TAU * 2.5
+        let next = v(d * 0.118 * std.f32.cos(angle), d * 0.118 * std.f32.sin(angle), -len - 0.016)
+        rod(mut m, t, 0xff9214, pre, next, 0.0065, FLAT)
+        pre = next
+    }
+    for k in 0..3u64 {
+        let z = -0.058 - 0.065 * k.to_f32()
+        piece(mut m, t.rod, BRASS, v(0.0, 0.082, z), v(0.008, 0.033, 0.008))
+        piece(mut m, t.bead, copper, v(0.0, 0.101, z), v(0.021, 0.014, 0.021), math.Quat.IDENTITY, METAL)
+        piece(mut m, t.rod, BRASS, v(0.0, 0.097, z), v(0.023, 0.007, 0.023))
+    }
+}
+
+priv fn lunar(mut m: bxr.geo.Mesh, t: Tools, len: f32) {
+    let plum = 0x422248u32
+    let gem = 0xff053bu32
+    collar(mut m, t, plum, 0.407, 0.027, 0.615)
+    for i in 0..6u64 {
+        let a = i.to_f32() * std.f32.TAU / 6.0
+        let p = rz(a).mul_vec3(v(0.0, 0.026, -0.423))
+        piece(mut m, t.cube, gem, p, v(0.004, 0.005, 0.450), rz(a), FLAT)
+    }
+    for i in 0..4u64 {
+        let z = 0.205 + 0.12 * i.to_f32()
+        piece(mut m, t.spike, plum, v(0.0, 0.0, -z), v(0.051, 0.112, 0.051), rx(-1.5708), METAL)
+        collar(mut m, t, if i == 0 || i == 3 { BRASS } else { gem }, z - 0.042, 0.048, 0.009)
+    }
+    let orb = v(0.0, 0.0, 0.077 - len)
+    piece(mut m, bxr.geo.icosphere(1.0, 2).flat_shaded(), gem, orb, math.Vec3.splat(0.073), math.Quat.IDENTITY, METAL)
+    piece(mut m, t.bead, 0xffbeb1, orb.add(v(-0.042, 0.044, 0.04)), v(0.014, 0.010, 0.009), rz(0.5), FLAT)
+    piece(mut m, bxr.geo.torus(0.078, 0.011, 22, 6), BRASS, orb, math.Vec3.ONE, rz(1.5708), METAL)
+    for i in 0..2u64 {
+        let s = if i == 0 { -1.0f32 } else { 1.0f32 }
+        let b = v(0.057 * s, 0.028, -0.114)
+        let a = v(0.096 * s, 0.096, -0.153)
+        let c = v(0.170 * s, 0.053, -0.170)
+        let d = v(0.123 * s, 0.039, -0.143)
+        let e = v(0.110 * s, 0.008, -0.13)
+        facet(mut m, BRASS, a, b, e, METAL)
+        facet(mut m, 0xff9e1a, a, e, d)
+        facet(mut m, BRASS, a, d, c, METAL)
+        rod(mut m, t, 0xffea7f, a, c, 0.004, METAL)
+        rod(mut m, t, BRASS, a, b, 0.007, METAL)
+        for j in 0..2u64 {
+            let y = if j == 0 { 1.0f32 } else { -1.0f32 }
+            let p = v(0.027 * s, y * 0.063, 0.082 - len)
+            piece(mut m, t.spike, plum, p, v(0.026, 0.138, 0.020), rx(-0.90 * y + 1.57 * (1.0 - y)), METAL)
+        }
+    }
+}
+
+fn relic(t: Tools, id: u32, len: f32) -> bxr.geo.Mesh {
+    let m = bxr.geo.Mesh.new()
+    let tint: u32 = match id { 8 => 0x00a8ad, 9 => 0x924219, 10 => 0xd95416, _ => 0x3d2149 }
+    let metal: u32 = if id == 8 { 0xf1e5c8 } else { BRASS }
+    let light: u32 = match id { 8 => 0x00cdff, 9 => 0xffb126, 10 => 0xff6708, _ => 0xff0239 }
+    let jewel = bxr.geo.icosphere(1.0, 1).flat_shaded()
+    let axis = rz(1.5708)
+    let p = v(0.0, 0.0, -0.116)
+    piece(mut m, t.soft, tint, v(0.0, -0.061, 0.000), v(0.062, 0.161, 0.059), rx(-0.32), GRAIN)
+    piece(mut m, t.bead, metal, v(0.0, -0.138, 0.028), v(0.037, 0.014, 0.036), rx(-0.32), METAL)
+    piece(mut m, t.ball, tint, v(0.0, -0.022, 0.137), v(0.037, 0.028, 0.249), rx(0.13), METAL)
+    piece(mut m, t.bead, tint, v(0.0, -0.043, 0.284), v(0.034, 0.070, 0.094), rx(-0.26))
+    piece(mut m, t.soft, metal, v(0.0, -0.055, 0.350), v(0.055, 0.169, 0.021), rx(0.05), METAL)
+    piece(mut m, bxr.geo.torus(0.040, 0.005, 15, 5), metal, v(0.0, -0.056, -0.063), v(1.0, 1.0, 1.23), axis, METAL)
+    piece(mut m, t.ball, tint, p, v(0.069, 0.084, 0.163), math.Quat.IDENTITY, METAL)
+    for i in 0..2u64 {
+        let s = if i == 0 { -1.0f32 } else { 1.0f32 }
+        let center = p.add(v(0.06 * s, 0.0, 0.0))
+        piece(mut m, t.rod, metal, center, v(0.069, 0.018, 0.069), axis, METAL)
+        piece(mut m, t.rod, OIL, center.add(v(s * 0.011, 0.0, 0.0)), v(0.058, 0.008, 0.058), axis)
+        piece(mut m, jewel, light, center.add(v(s * 0.011, 0.0, 0.0)), v(0.054, 0.031, 0.054), axis, METAL)
+        for j in 0..8u64 {
+            let a = j.to_f32() * std.f32.PI * 0.25
+            let q = center.add(v(s * 0.011, std.f32.cos(a) * 0.063, std.f32.sin(a) * 0.063))
+            piece(mut m, t.bead, BONE, q, math.Vec3.splat(0.0045), math.Quat.IDENTITY, METAL)
+        }
+    }
+    match id {
+        8 => tide(mut m, t, len, metal)
+        9 => solar(mut m, t, len)
+        10 => vortex(mut m, t, len)
+        _ => lunar(mut m, t, len)
+    }
+    m
+}

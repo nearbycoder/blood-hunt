@@ -89,7 +89,7 @@ test "transactions cannot overspend and a save round trips" {
     assert !p.upgrade(0) && p.coins == 220
     assert p.gun(1).capacity == 8 && p.gun(0).capacity == 2
     p.stars[0] = 3
-    let data = [0u32; 120]
+    let data = [0u32; 280]
     p.save(mut data)
     let q = Profile {}
     q.restore(data)

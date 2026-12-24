@@ -1,15 +1,19 @@
 import { Experience } from '../host/core.js';
 import * as abi from '../host/abi.js';
 
-export const SAVE = 'blood-hunt/v1';
-export const ZONES = ['ember', 'frost', 'canyon', 'bayou', 'aurora', 'ash'];
+export const LEGACY_SAVE = 'blood-hunt/v1';
+export const SAVE = 'blood-hunt/v2';
+export const ZONES = ['ember', 'frost', 'canyon', 'bayou', 'aurora', 'ash',
+  'basin', 'coral', 'maple', 'tempest', 'jade', 'dunes', 'lantern', 'rail', 'cavern', 'harbor', 'starfall', 'bloodmoon'];
 export const ACT = Object.freeze({ start: 1, pause: 2, resume: 3, home: 4, reload: 5, equip: 6,
-  upgrade: 7, moving: 8, assist: 9, audio: 10, lefty: 11, center: 12, skip: 13, music: 14, steady: 15, practice: 16 });
+  upgrade: 7, moving: 8, assist: 9, audio: 10, lefty: 11, center: 12, skip: 13, music: 14, steady: 15, practice: 16, scenery: 17 });
 export const PHASE = Object.freeze({ home: 0, ready: 1, play: 2, pause: 3, results: 4, wrap: 5 });
-export const ENDLESS = 36;
+export const ENDLESS = ZONES.length * 6;
 export const RANGE = ENDLESS + 1;
 const decoder = new TextDecoder();
-const WORDS = 120;
+const WORDS = 280;
+const RECORDS_AT = 64;
+const STARS_AT = RECORDS_AT + ENDLESS;
 
 // Host arrays are views into the module. The scratch buffer is reused by the
 // renderer, so copy the small HUD snapshot once, after mesh synchronization.
@@ -21,16 +25,17 @@ export class Hunt {
     this.x = x;
     this.hud = new Float32Array(160);
     this.save = new Uint32Array(WORDS);
-    this.zones = Array.from({ length: 6 }, (_, i) => this.label(0,i));
-    this.rules = Array.from({ length: 8 }, (_, i) => this.label(1,i));
+    this.zones = Array.from({ length: ZONES.length }, (_, i) => this.label(0,i));
+    this.rules = Array.from({ length: 16 }, (_, i) => this.label(1,i));
     this.stages = Array.from({ length: RANGE + 1 }, (_, i) => {
       const name = this.label(2, i);
       const [rule, goal, flock, seconds] = this.info(2, i);
-      return { name, rule, goal, flock, seconds };
+      return { name, rule, goal, flock, seconds, objective: this.label(6,i),
+        instruction: this.label(7,rule), unit: this.label(8,rule) };
     });
-    this.guns = Array.from({ length: 8 }, (_, i) => this.label(3, i));
+    this.guns = Array.from({ length: 12 }, (_, i) => this.label(3, i));
     this.mods = Array.from({ length: 4 }, (_, i) => this.label(4, i));
-    this.messages = Array.from({ length: 9 }, (_, i) => this.label(5,i));
+    this.messages = Array.from({ length: 16 }, (_, i) => this.label(5,i));
     this.revision = -1;
     this.read();
   }
@@ -52,11 +57,15 @@ export class Hunt {
     return ok;
   }
   restore(data) {
-    if (!Array.isArray(data) || data.length !== WORDS || !data.every(n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff)) return;
+    if (this.phase !== PHASE.home || !Array.isArray(data)) return false;
+    const legacy = data[0] === 1 && data.length === 120;
+    if (!legacy && (data[0] !== 2 || data.length !== WORDS)) return false;
+    if (!data.every(n => Number.isInteger(n) && n >= 0 && n <= 0xffffffff)) return false;
     const {e,h,at} = this.x;
     new Uint32Array(e.memory.buffer,at.scratch,WORDS).set(data);
-    e.bxr_load(h,at.scratch,WORDS);
+    e.bxr_load(h,at.scratch,data.length);
     this.read();
+    return true;
   }
   read() {
     const {e,h,at} = this.x;
@@ -73,6 +82,8 @@ export class Hunt {
     this.save.set(this.profile);
     this.onsave?.(this.save);
   }
+  best(id) { return this.save[RECORDS_AT + id]; }
+  stars(id) { return this.save[STARS_AT + id]; }
   get phase() { return this.hud[0]; }
   get next() { return Math.min(ENDLESS - 1,this.hud[31]); }
   get current() { return this.stages[this.hud[1]]; }

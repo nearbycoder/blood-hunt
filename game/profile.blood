@@ -1,8 +1,12 @@
 /// Save data belongs to the game. A host only stores and restores the versioned words.
 namespace hunt
 
-const SAVE_WORDS: u64 = 120
-const VERSION: u32 = 1
+// Both layouts start with sixteen header words. v1 has 32 upgrades and
+// two banks of 36 levels. v2 has 48 upgrades and two banks of 108 levels.
+const SAVE_WORDS: u64 = 280
+const VERSION: u32 = 2
+const RECORDS_AT: u64 = 64
+const STARS_AT: u64 = 172
 
 struct Profile {
     coins: u32 = 0
@@ -17,9 +21,9 @@ struct Profile {
     endless: u32 = 0
     lifetime: u32 = 0
     streak: u32 = 0
-    ranks: [u32; 32] = [0u32; 32]
-    records: [u32; 36] = [0u32; 36]
-    stars: [u32; 36] = [0u32; 36]
+    ranks: [u32; 48] = [0u32; 48]
+    records: [u32; 108] = [0u32; 108]
+    stars: [u32; 108] = [0u32; 108]
     revision: u32 = 0
 }
 
@@ -88,17 +92,22 @@ fn Profile.save(p: Profile, mut out: [u32]) {
     out[11] = p.lifetime
     out[12] = p.streak
     for i in 13..16u64 { out[i] = 0 }
-    for i in 0..32u64 { out[16 + i] = p.ranks[i] }
-    for i in 0..36u64 {
-        out[48 + i] = p.records[i]
-        out[84 + i] = p.stars[i]
+    for i in 0..p.ranks.len() { out[16 + i] = p.ranks[i] }
+    for i in 0..STAGES.to_u64() {
+        out[RECORDS_AT + i] = p.records[i]
+        out[STARS_AT + i] = p.stars[i]
     }
 }
 
 fn Profile.restore(mut p: Profile, data: [u32]) {
-    if data.len() < SAVE_WORDS || data[0] != VERSION { return }
+    let legacy = data.len() == 120 && data[0] == 1
+    if !legacy && (data.len() != SAVE_WORDS || data[0] != VERSION) { return }
+    let records: u64 = if legacy { 48 } else { RECORDS_AT }
+    let stars: u64 = if legacy { 84 } else { STARS_AT }
+    let levels = if legacy { 36u64 } else { STAGES.to_u64() }
+    let mask = if legacy { 255u32 } else { (1u32 << GUNS) - 1 }
     p.coins = std.num.min(data[1], 9999999)
-    p.owned = (data[2] & 255) | 1
+    p.owned = (data[2] & mask) | 1
     p.selected = if p.owns(data[3]) { data[3] } else { 0 }
     p.moving = data[4] == 1
     p.assist = data[5] == 1
@@ -109,10 +118,12 @@ fn Profile.restore(mut p: Profile, data: [u32]) {
     p.endless = std.num.min(data[10], 99999999)
     p.lifetime = std.num.min(data[11], 99999999)
     p.streak = std.num.min(data[12], 999999)
-    for i in 0..32u64 { p.ranks[i] = std.num.min(data[16 + i], 3) }
-    for i in 0..36u64 {
-        p.records[i] = std.num.min(data[48 + i], 99999999)
-        p.stars[i] = std.num.min(data[84 + i], 3)
+    for i in 0..p.ranks.len() {
+        p.ranks[i] = if i + 16 < records { std.num.min(data[16 + i], 3) } else { 0 }
+    }
+    for i in 0..STAGES.to_u64() {
+        p.records[i] = if i < levels { std.num.min(data[records + i], 99999999) } else { 0 }
+        p.stars[i] = if i < levels { std.num.min(data[stars + i], 3) } else { 0 }
     }
     p.revision += 1
 }

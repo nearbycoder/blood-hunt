@@ -56,13 +56,17 @@ test('the shipped module is standalone and its complete catalog is available', (
   assert.ok(h.x.wants & abi.WANT_VR);
   assert.ok(h.x.wants & abi.WANT_HANDS);
   assert.equal(h.zones.length, ZONES.length);
+  assert.equal(new Set(h.zones).size,18);
+  assert.equal(ENDLESS,108);
+  assert.equal(new Set(h.stages.map(s=>s.rule)).size,16);
+  assert.ok(h.stages.every(s=>s.objective && s.unit));
   assert.equal(new Set(h.stages.map(s=>s.name)).size,RANGE+1);
-  assert.equal(new Set(h.guns).size,8);
+  assert.equal(new Set(h.guns).size,12);
   assert.equal(h.mods.length,4);
   assert.equal(h.next,0);
   assert.equal(h.save[4],0, 'stationary by default');
   assert.equal(h.action('start',1),false);
-  assert.equal(h.action('start',37),false);
+  assert.equal(h.action('start',RANGE),false);
   assert.equal(h.action('equip',1),false);
   assert.equal(h.action('upgrade',0),false);
 });
@@ -78,18 +82,18 @@ test('win every level with the starting gun via desktop and portrait projections
     assert.equal(d[21],1, h.current.name + ' ' + d[7] + '/' + h.current.goal);
     assert.equal(d[2],Math.floor(level/6));
     assert.equal(d[22],3, h.current.name+' medals');
-    assert.equal(h.save[48+level],d[9]);
-    assert.equal(h.save[84+level],d[22]);
+    assert.equal(h.best(level),d[9]);
+    assert.equal(h.stars(level),d[22]);
     const balance=h.save[1];
     tick(h);
     assert.equal(h.save[1],balance,'awarded once');
   }
-  assert.equal(saves,36);
-  assert.equal(h.hud[31],36);
+  assert.equal(saves,ENDLESS);
+  assert.equal(h.hud[31],ENDLESS);
   const copy = boot();
   copy.restore([...h.save]);
   assert.deepEqual(copy.save,h.save);
-  assert.equal(copy.next,35);
+  assert.equal(copy.next,ENDLESS-1);
 });
 
 test('no unlock on failure, endless score persists separately', () => {
@@ -97,7 +101,7 @@ test('no unlock on failure, endless score persists separately', () => {
   hunt(h,0,16/9,2);
   assert.equal(h.hud[21],0);
   assert.equal(h.next,0);
-  assert.equal(h.save[84],0);
+  assert.equal(h.stars(0),0);
   assert.equal(h.save[1],14);
   hunt(h,ENDLESS,16/9,16);
   assert.equal(h.hud[6],5);
@@ -108,10 +112,10 @@ test('no unlock on failure, endless score persists separately', () => {
   assert.equal(h.save[11],18);
 });
 
-test('all 96 upgrades are priced, applied and saved independently', () => {
+test('all 144 upgrades are priced, applied and saved independently', () => {
   const h = boot();
   const data=[...h.save]; data[1]=40000; h.restore(data);
-  for (let gun=0;gun<8;gun++) {
+  for (let gun=0;gun<h.guns.length;gun++) {
     const info=h.info(3,gun);
     const before=h.save[1];
     assert.ok(h.action('equip',gun));
@@ -133,10 +137,10 @@ test('all 96 upgrades are priced, applied and saved independently', () => {
     assert.equal(better[1], info[1]+3);
     assert.ok(better[2] < info[2] && better[3] < info[3] && better[4] > info[4]);
   }
-  assert.ok(h.save.slice(16,48).every(n=>n===3));
-  assert.equal(h.save[2],255);
+  assert.ok(h.save.slice(16,64).every(n=>n===3));
+  assert.equal(h.save[2],4095);
   assert.equal(h.action('upgrade',4),false);
-  assert.equal(h.action('equip',8),false);
+  assert.equal(h.action('equip',12),false);
   const copy=boot();
   copy.restore([...h.save]);
   assert.deepEqual(copy.save,h.save);
@@ -153,7 +157,34 @@ test('malformed, incompatible or out of range saves are ignored or clamped', () 
   assert.equal(h.save[2],1);
   assert.equal(h.save[3],0);
   assert.equal(h.save[1],9999999);
-  assert.ok(h.save.slice(16,48).every(n=>n<=3));
+  assert.ok(h.save.slice(16,64).every(n=>n<=3));
+});
+
+test('the original 36-level save migrates without sharing a slot with new content', () => {
+  const h=boot();
+  const old=Array(120).fill(0);
+  old.splice(0,13,1,5299,0xff,7,1,0,1,0,1,1,3300,42,14);
+  for (let i=16;i<48;i++) old[i]=i%4;
+  for (let i=0;i<36;i++) { old[48+i]=i*30+70; old[84+i]=1+i%3; }
+  assert.equal(h.restore(old),true);
+  assert.equal(h.save[0],2);
+  assert.deepEqual([...h.save.slice(1,48)],old.slice(1,48));
+  assert.ok(h.save.slice(48,64).every(n=>n===0));
+  for (let i=0;i<ENDLESS;i++) {
+    assert.equal(h.best(i),i<36?old[48+i]:0);
+    assert.equal(h.stars(i),i<36?old[84+i]:0);
+  }
+  assert.equal(h.next,36);
+  hunt(h,36);
+  assert.equal(h.stars(36),3);
+  assert.equal(h.next,37);
+  const copy = boot();
+  assert.equal(copy.restore([...h.save]),true);
+  assert.deepEqual(copy.save,h.save);
+  old.fill(0,89);
+  assert.equal(copy.restore(old),true);
+  assert.equal(copy.next,5);
+  assert.equal(copy.stars(36),0);
 });
 
 test('pause, reload, focus and seated movement keep their invariants', () => {
@@ -184,16 +215,17 @@ test('pause, reload, focus and seated movement keep their invariants', () => {
   assert.equal(h.hud[12],2);
   assert.equal(h.hud[14],0);
 });
+
 test('a field test can borrow any weapon without changing the profile', () => {
   const h=boot(), initial=h.save.slice();
   assert.equal(h.action('start',RANGE),false);
-  assert.equal(h.action('practice',ZONES.length * 8),false);
-  for (let trial=0;trial<ZONES.length * 8;trial++) {
+  assert.equal(h.action('practice',ZONES.length * h.guns.length),false);
+  for (let trial=0;trial<ZONES.length * h.guns.length;trial++) {
     assert.equal(h.action('practice',trial),true);
     assert.equal(h.hud[1],RANGE);
-    assert.equal(h.hud[2],Math.floor(trial/8));
-    assert.equal(h.hud[28],trial%8);
-    assert.equal(h.hud[12],h.info(3,trial%8)[1]);
+    assert.equal(h.hud[2],Math.floor(trial/h.guns.length));
+    assert.equal(h.hud[28],trial%h.guns.length);
+    assert.equal(h.hud[12],h.info(3,trial%h.guns.length)[1]);
     h.action('skip');
     for (let i=0;i<240 && h.phase!==PHASE.results;i++) {
       const point=target(h);

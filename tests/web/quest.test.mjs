@@ -2,8 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {open} from './browser.mjs';
 
-async function quest(t) {
-  const {page,act,live} = await open(t,{width:1120,height:560,headset:true});
+async function quest(t,options={}) {
+  const {page,act,live} = await open(t,{width:1120,height:560,headset:true,...options});
   await act('vr');
   await act('launch-vr','dialog');
   await page.waitForFunction(()=>hunt.x.input[3]===1 && hunt.x.input[312]===1);
@@ -95,4 +95,30 @@ test('removing the controllers pauses play and ending the session returns to fla
   await page.click('[data-action="resume"]');
   await live();
   assert.equal(await page.evaluate(()=>hunt.x.input[2]),1);
+});
+
+test('Quest jumps to a later act and tries its scenery without preload or lost time', async t => {
+  const {page,select,hold} = await quest(t,{watchGrounds:true});
+  assert.equal(await page.evaluate(()=>lakes.length),1);
+  let release;
+  const gate = new Promise(done=>{ release=done; });
+  await page.route('**/art/bloodmoon.webp',async route=>{await gate;await route.continue();});
+  try {
+    await select(-.492,1.44); // Levels
+    await select(.66,2.171); // Act III
+    await select(-.85,1.98); // Last location of Act II
+    await select(-.66,2.171); // Act I
+    await select(-.85,1.98); // Previous wraps to the finale
+    await select(0,1.074); // Test fire
+    await page.waitForFunction(()=>hunt.hud[2]===17 && hunt.phase===1);
+    await hold('trigger',true);
+    await hold('trigger',false);
+    assert.ok(await page.evaluate(()=>hunt.hud[3] > 2.3));
+    assert.equal(await page.evaluate(()=>hunt.hud[26]),0);
+  } finally { release(); }
+  await page.waitForFunction(()=>hunt.phase===2);
+  assert.deepEqual(await page.evaluate(()=>lakes.map(b=>Boolean(b.width))),[false,true]);
+  assert.equal(await page.evaluate(()=>hunt.hud[1]),109);
+  assert.equal(await page.evaluate(()=>hunt.hud[2]),17);
+  assert.equal(await page.evaluate(()=>hunt.hud[28]),0);
 });

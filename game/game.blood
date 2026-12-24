@@ -19,6 +19,7 @@ const SKIP: u32 = 13
 const MUSIC: u32 = 14
 const STEADY: u32 = 15
 const TEST_FIRE: u32 = 16
+const SCENERY: u32 = 17
 const VICTORY: u32 = 69
 const DEFEAT: u32 = 70
 const PURCHASE: u32 = 71
@@ -33,6 +34,7 @@ pub struct Game {
     tracked: bool = false
     untracked: f32 = 0.0
     vr: bool = false
+    changing: bool = false
     recenter: bool = true
     last: u32 = 0
     seed: u32 = 439
@@ -60,8 +62,12 @@ fn Game.can_practice(g: Game) -> bool {
 fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool {
     let phase = g.run.phase
     match action {
+        SCENERY => {
+            g.changing = value == 1
+            g.board.dirty = true
+        }
         TEST_FIRE => {
-            if value >= GUNS * 6 || !g.can_practice() { return false }
+            if value >= GUNS * GROUNDS || !g.can_practice() { return false }
             let gun = value % GUNS
             g.seed = (g.seed + 239) % 999983
             g.run = start(g.p, RANGE, g.seed, value / GUNS)
@@ -75,7 +81,7 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
         BEGIN => {
             if value > STAGES || (value != STAGES && value > g.p.completed()) { return false }
             g.seed = (g.seed + 239) % 999983
-            g.run = start(g.p, value, g.seed, std.num.min(5u32, g.p.completed() / 6))
+            g.run = start(g.p, value, g.seed, std.num.min(GROUNDS - 1, g.p.completed() / 6))
             g.hand = if g.p.lefty { 0 } else { 1 }
             g.board.reset()
             w.sound_near(SWISH, 0.40, 0.85)
@@ -208,6 +214,13 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         let x = std.f32.clamp(g.offset + std.f32.clamp(side, -1.0, 1.0) * dt * 1.25, -limit, limit)
         w.rig.pos.x += x - g.offset
         g.offset = x
+    }
+    // During a headset scenery swap, leave all timers and triggers alone.
+    // Keep the world and panel anchored while the player moves their head.
+    if g.changing && g.vr && g.run.phase == READY {
+        draw_scene(mut g, mut w, f)
+        draw_board(mut g, mut w, false)
+        return
     }
     if g.run.phase != PAUSED { g.clock += dt }
     let phase = g.run.phase

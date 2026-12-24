@@ -83,12 +83,19 @@ vec3 ink() {
   return mix(c,vec3(1,0.87,0.57),clamp(flash,0.0,1.0));
 }
 
+// Keep the horizon continuous around the dome and across the water.
+// The falloff vanishes at both ends, avoiding a wrap on the side seams.
+highp float panorama(highp float u) {
+  highp float s = 2.0 * u - 1.0;
+  return clamp(u + (0.5 * m_params.y * s + m_params.z) * (1.0 - s*s), 0.001, 0.999);
+}
+
 void main() {
 #if SHADE == 96
   color = vec4(ink(),1);
 #elif SHADE == 97
   // The painted sky goes over a dome, fading at the zenith.
-  vec2 p = vec2(uv.x, max(0.002,m_params.x - uv.y * 0.94));
+  vec2 p = vec2(panorama(uv.x), max(0.002,m_params.x - uv.y * (0.94 + m_params.w)));
   vec3 sky = texture(u_texture, p).rgb;
   sky = mix(sky, m_color.rgb, smoothstep(0.57,1.20,uv.y));
   color = vec4(srgb(sky),1);
@@ -99,7 +106,7 @@ void main() {
   highp float wave = sin(world.z * 6.0 + t * 1.5 + sin(world.x * 2.1 - t))
                    + 0.42 * sin(world.z * 14.0 - world.x * 3.6 - t * 2.2);
   highp float fade = smoothstep(0.015,0.26,-d.y);
-  highp float u = 0.5 + 0.5 * d.x / max(0.001,length(d.xz));
+  highp float u = panorama(0.5 + 0.5 * d.x / max(0.001,length(d.xz)));
   highp float depth = smoothstep(0.016,0.82,-d.y);
   highp float y = m_params.x + 0.006 + (0.99-m_params.x) * (1.0 - exp(min(0.0, d.y) * 5.5));
   vec2 st = vec2(clamp(u + wave * 0.006 * fade, 0.001,0.999), clamp(y + wave * 0.006 * fade, m_params.x, 0.997));

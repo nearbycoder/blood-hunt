@@ -122,17 +122,18 @@ test('a disabled graphics adapter gets a readable, dismissible error', async t =
   assert.equal(await page.isVisible('#theater'),false);
   assert.equal(await page.evaluate(()=>document.querySelector('#site').inert),false);
 });
+
 test('test fire lends a locked weapon and a chosen ground without spending coins', async t => {
   const {page,act,live,shot}=await open(t);
-  await page.click('#equipment [data-action="weapon"][data-n="7"]');
+  await page.click('#equipment [data-action="weapon"][data-n="11"]');
   await page.selectOption('#equipment select','4');
   await act('practice','#equipment');
   await page.waitForSelector('.brief');
-  assert.match(await page.innerText('.brief'),/Thunderhead/i);
+  assert.match(await page.innerText('.brief'),/Blood Moon/i);
   await page.keyboard.press('Space');
   await live();
   assert.equal(await page.evaluate(()=>hunt.hud[2]),4);
-  assert.equal(await page.evaluate(()=>hunt.hud[28]),7);
+  assert.equal(await page.evaluate(()=>hunt.hud[28]),11);
   await shot();
   await page.waitForFunction(()=>hunt.hud[8] > 0);
   await page.waitForSelector('.result-card.trial',{timeout:42000});
@@ -145,4 +146,56 @@ test('test fire lends a locked weapon and a chosen ground without spending coins
   assert.equal(await page.locator('#equipment [aria-pressed=true]').getAttribute('data-n'),'0');
   assert.equal(await page.locator('#equipment .range-select').inputValue(),'4');
   assert.equal(await page.evaluate(()=>hunt.save[2]),1);
+});
+
+test('campaign tabs, practice visits and scenery replacement work on a narrow phone', async t => {
+  const {page,act}=await open(t,{width:320,height:568,phone:true,watchGrounds:true});
+  assert.equal(await page.locator('#acts button').count(),3);
+  assert.equal(await page.locator('#equipment .rack button').count(),12);
+  assert.equal(await page.locator('#equipment select option').count(),18);
+  await page.tap('#acts [data-n="2"]');
+  await page.tap('#regions [data-n="17"]');
+  assert.equal(await page.locator('[data-action="next-zone"]').isDisabled(),true);
+  assert.match(await page.innerText('#region-title'),/Blood Moon Lake/i);
+  assert.equal(await page.locator('.level:disabled').count(),6);
+  assert.equal(await page.locator('.level').last().getAttribute('data-n'),'107');
+  await act('visit');
+  await page.waitForSelector('.brief');
+  assert.equal(await page.evaluate(()=>hunt.hud[2]),17);
+  await act('pause','#theater');
+  await act('range-exit');
+  await page.selectOption('#equipment select','7');
+  await act('practice','#equipment');
+  await page.waitForFunction(()=>hunt.hud[2]===7);
+  assert.deepEqual(await page.evaluate(()=>lakes.map(bitmap=>bitmap.width>0)),[false,true]);
+  await act('pause','#theater');
+  await act('range-exit');
+  assert.equal(await page.evaluate(()=>hunt.next),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+});
+
+test('a v1 player continues at the start of Act II and keeps the old save', async t => {
+  const {page,act}=await open(t);
+  const save=Array(120).fill(0);
+  save.splice(0,13,1,850,255,7,0,1,0,1,1,0,5100,297,11);
+  save.fill(2,16,48);
+  save.fill(3,84);
+  save[83]=3500;
+  await page.evaluate(data=>localStorage.setItem('blood-hunt/v1',JSON.stringify(data)),save);
+  await page.reload();
+  await page.waitForSelector('html[data-loaded]');
+  assert.equal(await page.getAttribute('#acts [aria-pressed=true]','data-n'),'1');
+  assert.equal(await page.getAttribute('.level:enabled','data-n'),'36');
+  assert.equal(await page.getAttribute('#equipment .rack [aria-pressed=true]','data-n'),'7');
+  assert.match(await page.innerText('#balance'),/850/);
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('blood-hunt/v1'))),save);
+  const newer=await page.evaluate(()=>JSON.parse(localStorage.getItem('blood-hunt/v2')));
+  assert.equal(newer.length,280);
+  assert.equal(newer[64+35],3500);
+  await act('prev-zone');
+  assert.equal(await page.locator('.level .lit').count(),18);
+  await act('next-zone');
+  await act('play','.hero');
+  await page.waitForSelector('.brief');
+  assert.match(await page.innerText('.brief'),/Harvest Run/i);
 });

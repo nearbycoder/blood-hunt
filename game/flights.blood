@@ -8,6 +8,8 @@ const TEAL: u32 = 1
 const DRAKE: u32 = 2
 const GOLDEN: u32 = 3
 const KING: u32 = 4
+const FROST: u32 = 5
+const FIREBIRD: u32 = 6
 
 const FREE: u32 = 0
 const FLYING: u32 = 1
@@ -52,20 +54,37 @@ fn launch(run: Round, width: f32) -> Bird {
     let seed = run.seed
     let rule = run.card.rule
     let kind = if n < 2 && run.id == 0 { MALLARD } else { (rand(seed, n, 0) * 3.0).to_u32() }
-    if (rule == GOLD && n % 3 == 1) || (rule != ACES && n % 9 == 7) { kind = GOLDEN }
-    if (rule == PRACTICE && n % 6 == 4) || (rule == ACES && n % 3 == 0) || ((rule == ENDLESS || rule == STORM) && n % 10 == 9) { kind = KING }
+    // Reserve the guaranteed objective slots before adding wildlife. In the
+    // last flight the three acts return as gold, phoenix and royal waves.
+    if rule == FINALE {
+        if n < 15 && n % 3 == 1 { kind = GOLDEN }
+        if n >= 15 && n < 33 && n % 3 == 0 { kind = FIREBIRD }
+        if n >= 33 && n % 3 == 1 { kind = KING }
+    } else if (rule == ACES || rule == ROYALS) && n % 3 == 0 { kind = KING }
+    else if rule == GILDED && n % 2 == 1 { kind = GOLDEN }
+    else if rule == OVERTIME && n % 4 == 2 { kind = GOLDEN }
+    else if rule == PHOENIX && n % 3 == 1 { kind = FIREBIRD }
+    else if (rule == PRACTICE && n % 6 == 4) || ((rule == ENDLESS || rule == STORM) && n % 10 == 9) { kind = KING }
+    else if (rule == GOLD && n % 3 == 1) || (rule != ACES && rule != GILDED && rule != OVERTIME && n % 9 == 7) { kind = GOLDEN }
+    else if run.zone >= 12 && n % 8 == 5 && rule != PHOENIX { kind = FIREBIRD }
+    else if run.zone >= 6 && n % 7 == 3 { kind = FROST }
     let challenge = if rule == ENDLESS { unit(run.bag.to_f32() / 65.0) } else { 0.0 }
     let side: f32 = if (n + seed) % 2 == 0 { 1.0 } else { -1.0 }
-    let route = (n + run.id) % 5
+    let routes: u32 = if run.zone < 6 { 5 } else if run.zone < 12 { 8 } else { 10 }
+    let route = (n + run.id) % routes
     if run.id == 0 { route = n % 2 }
-    if rule == PAIRS && n % 2 == 1 { route = (n - 1 + run.id) % 5 }
+    let paired = rule == PAIRS || rule == GILDED
+    if paired && n % 2 == 1 { route = (n - 1 + run.id) % routes }
+    // Vary the leading side across gilded waves without moving the gold
+    // count. Both members of a pair still cross in opposite directions.
+    if rule == GILDED && (n / 2 + seed) % 3 == 1 { side = -side }
     let big = kind == KING
     let depth: f32 = 7.6 + rand(seed, n, 2) * 3.6
     let size: f32 = if big { 1.31 } else if kind == TEAL { 0.9 } else { 1.0 }
     let stay = run.card.stay * (0.91 + rand(seed, n, 4) * 0.16) * (1.0 - 0.46 * challenge)
     let altitude = 0.13 + rand(seed, n, 3) * 0.20
-    if rule == STORM { altitude = 0.11 + (n % 3).to_f32() * 0.125 }
-    if rule == PAIRS { altitude = if n % 2 == 0 { 0.12 } else { 0.32 } }
+    if rule == STORM || (rule == FINALE && (n < 15 || n >= 33)) { altitude = 0.11 + (n % 3).to_f32() * 0.125 }
+    if paired || (rule == FINALE && n >= 15 && n < 33) { altitude = if (n + (if rule == GILDED { (n / 2) % 2 } else { 0 })) % 2 == 0 { 0.12 } else { 0.32 } }
     let b = Bird {
         state: FLYING
         kind
@@ -105,9 +124,38 @@ fn Bird.path(b: Bird, t: f32) -> math.Vec3 {
             x += 0.20 * std.f32.sin(a * 2.0)
             y += b.curve * 0.12 * std.f32.sin(a * 2.3)
         }
-        _ => {
+        4 => {
             x = -0.87 * std.f32.cos(t * std.f32.TAU)
             y += b.curve * 0.12 * std.f32.sin(a * 1.6)
+        }
+        5 => {
+            // Slow crest above the near bank, then a steep dive.
+            x = -0.87 * std.f32.cos(t * std.f32.PI)
+            y = 0.14 + 0.20 * arc + b.curve * 0.085 * std.f32.sin(1.72 * a)
+            distance += 1.4 * std.f32.cos(a)
+        }
+        6 => {
+            // Hook back against the wind while drifting towards the dock.
+            x = -0.68 * std.f32.cos(t * 1.86 * std.f32.PI) + 0.16 * std.f32.sin(a)
+            y += b.curve * 0.082 * std.f32.cos(a * 2.6)
+            distance += 1.3 * (1.0 - t)
+        }
+        7 => {
+            x += 0.18 * std.f32.sin(t * 3.0 * std.f32.TAU) * arc
+            y += b.curve * 0.11 * std.f32.sin(a * 1.5)
+            distance += 1.5 * std.f32.sin(2.0 * a)
+        }
+        8 => {
+            // A double loop projected across the lake.
+            x = -0.73 * std.f32.cos(t * 3.05 * std.f32.PI)
+            y = 0.22 + b.curve * 0.132 * std.f32.sin(t * 3.05 * std.f32.PI)
+            distance += 1.30 * std.f32.cos(2.0 * a)
+        }
+        _ => {
+            // Reverse over the centre, riding an updraft on the way out.
+            x = -0.80 * std.f32.cos(t * std.f32.PI) + 0.50 * std.f32.sin(t * std.f32.TAU)
+            y += b.curve * 0.135 * std.f32.sin(a * 1.28)
+            distance += 1.3 * std.f32.sin(a)
         }
     }
     // The bird rises out of the water, then banks up and away into the distance.

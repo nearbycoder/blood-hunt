@@ -107,9 +107,11 @@ priv fn reeds(t: Tools, seed: u32) -> bxr.geo.Mesh {
     m
 }
 
+// The back and sides remain physical scenery when looking away from the
+// dock. Build one mesh for each shore type and tint it per location.
 priv fn bank(t: Tools, id: u32) -> bxr.geo.Mesh {
     let m = bxr.geo.Mesh.new()
-    let colors = [0x283e38u32, 0xc8ebff, 0xb76137, 0x6e8848, 0x686794, 0x393444]
+    let colors = [0x283e38u32, 0xc8ebff, 0xb76137, 0x6e8848, 0x686794, 0x393444, 0xffe1ab, 0x663a2a, 0x303076, 0x77b2dd, 0x60593e]
     let rock = bxr.geo.icosphere(1.0, 0).flat_shaded()
     let seed = id + 223
     for i in 0..32u64 {
@@ -119,6 +121,19 @@ priv fn bank(t: Tools, id: u32) -> bxr.geo.Mesh {
         let base = v(std.f32.sin(a) * d, -0.28, -std.f32.cos(a) * d)
         let h = 0.64 + rand(seed, j, 1) * 1.25
         piece(mut m, rock, colors[id.to_u64()], base, v(3.2, h, 3.0), ry(a + h))
+        if id == 8 || id == 9 {
+            let ice = id == 9
+            for k in 0..3u64 {
+                let f = k.to_f32() - 1.0
+                let size = h * (if k == 1 { 2.3 } else { 1.4 })
+                let p = base.add(v(f * 0.7, size * 0.48, 0.4 * f))
+                let col = if ice { 0xb6edffu32 } else if j % 3 == 0 { 0x16dbffu32 } else { 0x8851ffu32 }
+                let rot = ry(a).mul(rz(-0.38 * f))
+                piece(mut m, rock, col, p, v(0.82, size, 0.97), rot, METAL)
+                piece(mut m, rock, if ice { 0xe6ffff } else { 0x58eeff }, p.add(rot.mul_vec3(v(0.0, size * 0.65, 0.0))), v(0.37, size * 0.46, 0.39), rot)
+            }
+            continue
+        }
         if id == 5 || id == 2 {
             let lava = if id == 5 { 0xff4d0fu32 } else { 0xfbaf55u32 }
             piece(mut m, rock, colors[id.to_u64()], base.add(v(0.0, 0.58, 0.0)), v(1.1, h * 1.4, 1.25), ry(h))
@@ -126,6 +141,30 @@ priv fn bank(t: Tools, id: u32) -> bxr.geo.Mesh {
             continue
         }
         let tall = (1.0 + rand(seed, j, 2) * 4.3) * std.f32.min(1.0, 0.3 + std.f32.min(a - 0.84, 5.44 - a) * 2.0)
+        if id == 6 {
+            // Bent palms. A ring of seven arcing leaves catches the light.
+            let tip = base.add(v(0.42, tall + 0.54, -0.24))
+            rod(mut m, t, 0x884629, base, tip, 0.146)
+            for k in 0..7u64 {
+                let turn = ry(k.to_f32() * std.f32.TAU / 7.0 + a)
+                let p = tip.add(turn.mul_vec3(v(0.74, 0.07, 0.0)))
+                piece(mut m, rock, if k % 2 == 0 { 0x4d994f } else { 0x148969 }, p, v(1.01, 0.16, 0.46), turn)
+                piece(mut m, rock, 0x2c7249, tip.add(turn.mul_vec3(v(1.43, -0.29, 0.0))), v(0.74, 0.09, 0.28), turn.mul(rz(-0.64)))
+            }
+            continue
+        }
+        if id == 7 || id == 10 {
+            let flowers = id == 7
+            piece(mut m, t.rod, 0x593121, base.add(v(0.0, tall * 0.45, 0.0)), v(0.24, tall, 0.24))
+            for k in 0..5u64 {
+                let turn = ry(k.to_f32() * 1.29 + a)
+                let p = base.add(turn.mul_vec3(v(0.83, tall * 0.87 + 0.28 * k.to_f32(), 0.0)))
+                let col = if flowers { if k % 2 == 0 { 0xffb4aeu32 } else { 0xffe5aeu32 } }
+                    else if k % 2 == 0 { 0x609737u32 } else { 0x455e38u32 }
+                piece(mut m, rock, col, p, v(1.70, 1.22, 1.49), turn)
+            }
+            continue
+        }
         let snow = id == 1 || id == 4
         let leaf = if snow { 0x1c435cu32 } else { 0x123632u32 }
         piece(mut m, t.rod, 0x372726, base.add(v(0.0, tall * 0.51, 0.0)), v(0.13, tall * 1.2, 0.13))
@@ -151,7 +190,7 @@ fn make_marsh(mut w: bxr.World, t: Tools, paint: bxr.MaterialId) -> Marsh {
     let wood = w.mesh(blind(t))
     let dock = w.spawn(wood, paint, math.Vec3.ZERO)
     let banks: Vec<bxr.Entity> = []
-    for i in 0..6u64 {
+    for i in 0..11u64 {
         let terrain = w.mesh(bank(t, i.to_u32()))
         banks.push(w.spawn(terrain, paint, math.Vec3.ZERO))
     }
@@ -178,45 +217,86 @@ fn make_marsh(mut w: bxr.World, t: Tools, paint: bxr.MaterialId) -> Marsh {
 }
 
 fn Marsh.visit(mut a: Marsh, mut w: bxr.World, zone: u32) {
-    let heights = [0.758f32, 0.726, 0.764, 0.768, 0.722, 0.724]
-    let top = [0x6e180eu32, 0x0078c5, 0x077488, 0x35604b, 0x0f1431, 0x440c20]
-    let water = [0x142726u32, 0x036287, 0x0a5d62, 0x04342c, 0x110f33, 0x100e1b]
-    let plant = [0xfda153u32, 0xb9efff, 0xffc08b, 0xe5f492, 0x9b92e6, 0xea5338]
+    let shore = [0u64, 1, 2, 3, 4, 5, 10, 6, 7, 0, 10, 6, 7, 0, 8, 1, 9, 0]
+    let heights = [0.758f32, 0.726, 0.764, 0.768, 0.722, 0.724,
+        0.762, 0.717, 0.759, 0.785, 0.752, 0.751, 0.732, 0.776, 0.728, 0.718, 0.761, 0.774]
+    let top = [0x6e180eu32, 0x0078c5, 0x077488, 0x35604b, 0x0f1431, 0x440c20,
+        0x008bf4, 0x026dc8, 0x1683b7, 0x182437, 0x117969, 0xd45808, 0x332056, 0x0765a8, 0x140d72, 0x8666bc, 0x061347, 0x1f0625]
+    let water = [0x142726u32, 0x036287, 0x0a5d62, 0x04342c, 0x110f33, 0x100e1b,
+        0x054a78, 0x007080, 0x262636, 0x121e37, 0x095742, 0x02434b, 0x1c133e, 0x041c23, 0x12094c, 0x424574, 0x022957, 0x0c0618]
+    let plant = [0xfda153u32, 0xb9efff, 0xffc08b, 0xe5f492, 0x9b92e6, 0xea5338,
+        0xffeb79, 0x9eff97, 0xff942f, 0x9eacc1, 0xbafa78, 0xfdbe34, 0xffa9d2, 0xf8de6d, 0x887aff, 0xffc1c2, 0x92dbff, 0xe22b40]
     let j = zone.to_u64()
-    let params = math.Vec4.new(heights[j], 0.0, 0.0, 0.0)
+    // Some vistas have a landmark near the edge. Fit it into the front
+    // hemisphere without seams when turning around, also in the reflection.
+    let framing = match zone {
+        6 => v(0.37, -0.063, 0.06)
+        7 => v(0.32, -0.028, 0.10)
+        8 => v(0.34, 0.070, 0.065)
+        9 => v(0.29, 0.101, 0.10)
+        10 => v(0.36, -0.059, 0.07)
+        11 => v(0.22, 0.047, 0.08)
+        12 => v(0.46, 0.010, 0.08)
+        13 => v(0.25, -0.119, 0.10)
+        14 => v(0.42, 0.0, 0.08)
+        15 => v(0.43, 0.022, 0.12)
+        16 => v(0.16, -0.159, 0.26)
+        17 => v(0.34, -0.020, 0.21)
+        _ => math.Vec3.ZERO
+    }
+    let params = math.Vec4.new(heights[j], framing.x, framing.y, framing.z)
     w.update_material(a.sky, bxr.Material {
-        shade: DOME, texture: 2 + zone, flags: bxr.abi.MATF_TWO_SIDED, params
+        shade: DOME, texture: 2, flags: bxr.abi.MATF_TWO_SIDED, params
         color: bxr.ui.light(top[j], 1.0)
     })
     w.update_material(a.lake, bxr.Material {
-        shade: LAKE, texture: 2 + zone, params, color: bxr.ui.light(water[j], 1.0)
-        emissive: if zone == 1 || zone == 4 { v(0.45, 0.80, 1.0) } else { v(1.0, 0.6, 0.32) }
+        shade: LAKE, texture: 2, params, color: bxr.ui.light(water[j], 1.0)
+        emissive: if zone == 17 { v(1.0, 0.06, 0.07) } else if zone == 1 || zone == 4 || zone == 7 || zone == 14 || zone == 16 { v(0.45, 0.80, 1.0) } else { v(1.0, 0.6, 0.32) }
     })
     for i in 0..a.grass.len() {
         w.set_color(a.grass[i], tint(plant[j]))
-        w.set_shown(a.grass[i], (zone != 1 && zone != 4) || i % 3 == 0)
+        w.set_shown(a.grass[i], (zone != 1 && zone != 4 && zone != 14 && zone != 16) || i % 3 == 0)
     }
-    for i in 0..6u64 { w.set_shown(a.banks[i], i == j) }
-    w.set_color(a.dock, if zone == 4 { tint(0xb9b9ef) } else { tint(0xffffff) })
+    let hue = match zone {
+        4 => 0xb9b9efu32, 8 => 0xff781c, 9 => 0x97aaca, 10 => 0x4bdf91,
+        11 => 0xffb054, 12 => 0xff9aca, 15 => 0xffc9ab, 17 => 0xef436e, _ => 0xffffff
+    }
+    for i in 0..a.banks.len() {
+        w.set_shown(a.banks[i], i == shore[j])
+        if i == shore[j] { w.set_color(a.banks[i], tint(hue)) }
+    }
+    w.set_color(a.dock, tint(if zone == 14 { 0x8bbdff } else if zone == 17 || zone == 4 || zone == 9 { hue } else { 0xffffff }))
     a.zone = zone
 }
 
 fn Marsh.tick(mut a: Marsh, mut w: bxr.World, zone: u32, clock: f32, steady: bool) {
     if a.zone != zone { a.visit(mut w, zone) }
-    let snow = zone == 1 || zone == 4
+    let snow = zone == 1 || zone == 4 || zone == 16
+    let petals = zone == 8 || zone == 12
+    let rain = zone == 9
+    let ash = zone == 5 || zone == 17
+    let hue = match zone {
+        8 => 0xff6710u32, 9 => 0x98c6f4, 10 => 0xccff52, 12 => 0xff9fcb,
+        14 => 0x3edfff, 17 => 0xff190e, _ => 0xff8c19
+    }
     for i in 0..a.motes.len() {
         let e = a.motes[i]
-        if steady || (i > 38 && !snow && zone != 5) { w.set_shown(e, false); continue }
+        if steady || (i > 38 && !snow && !ash && !rain && !petals) { w.set_shown(e, false); continue }
         w.set_shown(e, true)
         let j = i.to_u32()
         let t = clock + 60.0 * rand(84, j, 0)
         let z = rand(88, j, 1) * -12.0 - 1.0
         let x = (rand(89, j, 2) - 0.5) * 17.0 + std.f32.sin(t * 0.45) * 1.2
-        let y = if snow { 8.0 - std.f32.rem_euclid(t * 0.72, 8.0) }
-            else { std.f32.rem_euclid(t * 0.46, if zone == 5 { 6.0 } else { 2.8 }) }
+        let y = if rain { 9.0 - std.f32.rem_euclid(t * 6.3, 9.0) }
+            else if snow || petals { 8.0 - std.f32.rem_euclid(t * 0.72, 8.0) }
+            else { std.f32.rem_euclid(t * 0.46, if ash || zone == 14 { 6.0 } else { 2.8 }) }
         let radius = (0.006 + rand(87, j, 3) * 0.014) * (0.65 + 0.35 * std.f32.cos(t * 1.7))
-        w.set_scale(e, math.Vec3.splat(radius))
+        let scale = if rain { v(0.004, 0.110, 0.004) }
+            else if petals { v(radius * 2.6, radius, radius * 1.6) } else { math.Vec3.splat(radius) }
+        if rain { w.set_rot(e, rz(0.17)) }
+        else if petals { w.set_rot(e, angles(t, 2.0 * t, 0.8 * t)) }
+        w.set_scale(e, scale)
         w.set_pos(e, v(x, y, z))
-        w.set_color(e, if snow { tint(0xffffff) } else { tint(0xff8c19) })
+        w.set_color(e, if snow { tint(0xffffff) } else { tint(hue) })
     }
 }

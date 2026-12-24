@@ -1,9 +1,10 @@
 /// Every flight is authored here. The home page and the headset read this same catalogue.
 namespace hunt
 
-const STAGES: u32 = 36
-const RANGE: u32 = 37
-const GUNS: u32 = 8
+const STAGES: u32 = 108
+const RANGE: u32 = 109
+const GROUNDS: u32 = 18
+const GUNS: u32 = 12
 const MODS: u32 = 4
 
 const CLASSIC: u32 = 0
@@ -14,6 +15,14 @@ const ACES: u32 = 4
 const STORM: u32 = 5
 const ENDLESS: u32 = 6
 const PRACTICE: u32 = 7
+const STREAK: u32 = 8
+const CHASE: u32 = 9
+const GILDED: u32 = 10
+const OVERTIME: u32 = 11
+const ROYALS: u32 = 12
+const CLEAN: u32 = 13
+const PHOENIX: u32 = 14
+const FINALE: u32 = 15
 
 fn reserve(i: u32) -> str {
     match i {
@@ -22,7 +31,19 @@ fn reserve(i: u32) -> str {
         2 => "Copper Canyon"
         3 => "Willow Bayou"
         4 => "Midnight Sound"
-        _ => "Ashfall Caldera"
+        5 => "Ashfall Caldera"
+        6 => "Sunflower Basin"
+        7 => "Coral Keys"
+        8 => "Maple Narrows"
+        9 => "Tempest Cape"
+        10 => "Jade Falls"
+        11 => "Gilded Dunes"
+        12 => "Lantern Reach"
+        13 => "Ironwood Bend"
+        14 => "Mirror Caverns"
+        15 => "Cloud Harbor"
+        16 => "Starfall Fjord"
+        _ => "Blood Moon Lake"
     }
 }
 
@@ -35,6 +56,14 @@ fn rule_label(i: u32) -> str {
         ACES => "Crown hunt"
         STORM => "The migration"
         PRACTICE => "Test fire"
+        STREAK => "Hot streak"
+        CHASE => "Score chase"
+        GILDED => "Gold seekers"
+        OVERTIME => "Overtime"
+        ROYALS => "Royal race"
+        CLEAN => "Clean shot"
+        PHOENIX => "Phoenix flight"
+        FINALE => "The last flight"
         _ => "Endless"
     }
 }
@@ -97,8 +126,144 @@ fn stage(id: u32) -> Stage {
         33 => flight("Meltdown", RUSH, 19, 0, 3.7, 0.98, 1.02, 25.0)
         34 => flight("Lords of Ash", ACES, 7, 24, 4.5, 1.12, 1.20)
         35 => flight("Total Eclipse", STORM, 22, 30, 4.0, 2.52, 1.20)
+
+        // II. Wild Frontiers. New rules are introduced one at a time.
+        36 => flight("Harvest Run", CLASSIC, 16, 22, 4.6, 1.25, 0.95)
+        37 => flight("Lucky Seven", STREAK, 7, 22, 4.5, 1.22, 0.90)
+        38 => flight("Double Yield", PAIRS, 17, 24, 4.4, 2.15, 0.95)
+        39 => flight("County Fair", CHASE, 3600, 22, 4.3, 1.17, 1.00)
+        40 => flight("Crop Circle", STORM, 20, 30, 4.5, 2.80, 1.05)
+        41 => flight("The Golden Mile", GILDED, 9, 24, 4.4, 2.16, 1.00)
+
+        42 => flight("Island Hoppers", PAIRS, 17, 24, 4.3, 2.10, 1.02)
+        43 => flight("Blue Lagoon", STREAK, 8, 24, 4.2, 1.20, 0.98)
+        44 => flight("Borrowed Time", OVERTIME, 19, 0, 4.2, 1.08, 1.00, 19.0)
+        45 => flight("Pearl Divers", GILDED, 10, 26, 4.2, 2.08, 1.05)
+        46 => flight("Rising Tide", CHASE, 4400, 24, 4.1, 1.13, 1.10)
+        47 => flight("Reef Royals", ACES, 7, 27, 4.6, 1.15, 1.10)
+
+        48 => flight("Amber Trail", CLEAN, 15, 24, 4.5, 1.21, 1.02)
+        49 => flight("Fall Classic", GOLD, 25, 24, 4.2, 1.08, 1.11)
+        50 => flight("Leaf Pile", STORM, 22, 30, 4.4, 2.75, 1.06)
+        51 => flight("Woodsmoke", STREAK, 9, 26, 4.1, 1.13, 1.05)
+        52 => flight("Bridge Toll", CHASE, 5000, 26, 4.1, 1.08, 1.13)
+        53 => flight("Royal Parade", ROYALS, 7, 0, 4.7, 1.10, 1.10, 31.0)
+
+        54 => flight("Wind Shear", PAIRS, 19, 26, 4.1, 2.03, 1.10)
+        55 => flight("Clear Skies", CLEAN, 16, 25, 4.2, 1.14, 1.06)
+        56 => flight("Storm Surge", OVERTIME, 21, 0, 4.0, 1.02, 1.15, 19.0)
+        57 => flight("Beacon Hill", GILDED, 11, 28, 4.0, 2.06, 1.09)
+        58 => flight("Thunderclap", RUSH, 22, 0, 3.9, 0.97, 1.12, 29.0)
+        59 => flight("Eye of the Storm", STORM, 24, 33, 4.3, 2.60, 1.17)
+
+        60 => flight("Hidden Pool", CLASSIC, 20, 26, 4.0, 1.04, 1.14)
+        61 => flight("Bamboo Groove", STREAK, 10, 28, 4.2, 1.12, 1.09)
+        62 => flight("Rain Dance", PAIRS, 20, 28, 4.1, 2.06, 1.18)
+        63 => flight("Emerald Cache", CHASE, 5500, 27, 4.0, 1.09, 1.13)
+        64 => flight("Cascade", OVERTIME, 23, 0, 4.0, 1.04, 1.17, 20.0)
+        65 => flight("Temple Guards", ROYALS, 8, 0, 4.5, 1.05, 1.12, 32.0)
+
+        66 => flight("Mirage", GILDED, 12, 30, 4.1, 2.00, 1.12)
+        67 => flight("Caravan", GOLD, 29, 27, 3.9, 1.04, 1.20)
+        68 => flight("Glass Arrow", CLEAN, 19, 28, 4.2, 1.10, 1.12)
+        69 => flight("Sands of Time", OVERTIME, 24, 0, 3.9, 1.00, 1.16, 20.0)
+        70 => flight("Pharaoh's Gold", CHASE, 6200, 30, 3.9, 1.04, 1.18)
+        71 => flight("Sun Dynasty", ACES, 10, 36, 4.4, 1.03, 1.18)
+
+        // III. Legends. Phoenix birds reload the active weapon in mid-flight.
+        72 => flight("Paper Wings", PAIRS, 20, 28, 4.3, 2.05, 1.08)
+        73 => flight("First Spark", PHOENIX, 7, 27, 4.4, 1.12, 1.00)
+        74 => flight("Perfect Bloom", CLEAN, 18, 28, 4.1, 1.12, 1.10)
+        75 => flight("Festival Lights", GILDED, 12, 30, 4.1, 2.07, 1.16)
+        76 => flight("Lantern Parade", STORM, 24, 33, 4.3, 2.62, 1.14)
+        77 => flight("Crimson Shrine", STREAK, 11, 30, 4.2, 1.09, 1.15)
+
+        78 => flight("Track Switch", PAIRS, 22, 30, 4.1, 2.00, 1.17)
+        79 => flight("Steam Whistle", RUSH, 25, 0, 4.0, 0.97, 1.15, 32.0)
+        80 => flight("Firebox", PHOENIX, 8, 30, 4.1, 1.10, 1.11)
+        81 => flight("Payday", CHASE, 6800, 30, 4.0, 1.04, 1.12)
+        82 => flight("Last Train", OVERTIME, 26, 0, 3.9, 0.98, 1.18, 21.0)
+        83 => flight("Iron Barons", ROYALS, 9, 0, 4.4, 1.02, 1.17, 35.0)
+
+        84 => flight("Echo Chamber", STORM, 25, 36, 4.3, 2.64, 1.14)
+        85 => flight("Flawless Cut", CLEAN, 21, 30, 4.1, 1.09, 1.15)
+        86 => flight("Fool's Gold", GILDED, 13, 32, 4.0, 2.02, 1.14)
+        87 => flight("Crystal Choir", STREAK, 12, 32, 4.1, 1.06, 1.12)
+        88 => flight("Ruby Heart", PHOENIX, 9, 33, 4.0, 1.05, 1.16)
+        89 => flight("Crown Jewels", ACES, 10, 36, 4.4, 1.00, 1.21)
+
+        90 => flight("Tailwind", RUSH, 26, 0, 3.9, 0.93, 1.12, 33.0)
+        91 => flight("Twin Spires", PAIRS, 24, 32, 4.1, 1.98, 1.19)
+        92 => flight("High Society", CHASE, 7500, 32, 3.9, 1.04, 1.18)
+        93 => flight("Flying Colors", GOLD, 34, 31, 3.9, 1.01, 1.17)
+        94 => flight("Red Horizon", PHOENIX, 10, 36, 4.1, 1.03, 1.20)
+        95 => flight("Sky Armada", STORM, 28, 39, 4.2, 2.57, 1.18)
+
+        96 => flight("Deep Orbit", GILDED, 14, 34, 4.1, 1.98, 1.16)
+        97 => flight("Comet Trail", STREAK, 13, 34, 4.1, 1.07, 1.16)
+        98 => flight("Light Years", OVERTIME, 28, 0, 4.0, 0.98, 1.15, 22.0)
+        99 => flight("Ice Needle", CLEAN, 23, 33, 4.0, 1.03, 1.17)
+        100 => flight("Gravity Well", CHASE, 8200, 34, 4.0, 1.02, 1.18)
+        101 => flight("Astral Court", ROYALS, 10, 0, 4.4, 1.00, 1.22, 37.0)
+
+        102 => flight("Night Watch", PAIRS, 26, 34, 4.0, 1.98, 1.20)
+        103 => flight("Scarlet Rain", PHOENIX, 11, 39, 4.1, 1.01, 1.21)
+        104 => flight("Witching Hour", OVERTIME, 30, 0, 3.9, 0.96, 1.20, 23.0)
+        105 => flight("Black Diamonds", CHASE, 9500, 38, 4.0, 1.00, 1.22)
+        106 => flight("The Last Kings", ACES, 12, 42, 4.4, 1.03, 1.23)
+        107 => flight("Blood Moon", FINALE, 52, 48, 4.3, 2.58, 1.22)
         RANGE => flight("Test Fire", PRACTICE, 0, 0, 4.8, 1.34, 0.7, 20.0)
         _ => flight("Endless Flight", ENDLESS, 5, 0, 5.3, 1.50, 0.60)
+    }
+}
+
+/// Shared by the briefing and dashboard on the web and in the headset.
+fn mission(c: Stage) -> str {
+    match c.rule {
+        GOLD => "Reach ${c.goal}. Gold counts twice."
+        ACES => "Take down ${c.goal} crowned ducks."
+        RUSH => "Hit ${c.goal} ducks in ${c.timer.to_u32()} seconds."
+        PRACTICE => "20 seconds. No coins or saves."
+        ENDLESS => "Five escapes end your run."
+        STREAK => "Hit ${c.goal} ducks in a row."
+        CHASE => "Score ${c.goal} points in ${c.flock} ducks."
+        GILDED => "Hit ${c.goal} golden ducks."
+        OVERTIME => "Hit ${c.goal} ducks. Gold adds 2 seconds."
+        ROYALS => "Win ${c.goal} crowns in ${c.timer.to_u32()} seconds."
+        CLEAN => "Reach ${c.goal}. Each miss costs one hit."
+        PHOENIX => "Hit ${c.goal} red phoenix ducks."
+        FINALE => "Earn ${c.goal} marks across three waves."
+        _ => "Hit ${c.goal} of ${c.flock} ducks."
+    }
+}
+
+fn instruction(rule: u32) -> str {
+    match rule {
+        ACES | ROYALS => "Crowns take two standard hits or one heavy hit."
+        STORM => "Watch for groups of three."
+        STREAK => "A miss or an escape breaks the streak."
+        CHASE => "Every three catches raise your multiplier."
+        GILDED => "One golden duck in every pair."
+        OVERTIME => "The clock keeps running during Focus."
+        CLEAN => "Wait for a clear shot. Escapes cost nothing."
+        PHOENIX => "Red crests refill your ammo."
+        FINALE => "Gold and crowns count twice. Phoenixes count triple."
+        _ => ""
+    }
+}
+
+fn unit_label(rule: u32) -> str {
+    match rule {
+        GOLD => "Gold rush"
+        ACES | ROYALS => "Crowns"
+        STREAK => "Best streak"
+        CHASE => "Points"
+        GILDED => "Gold"
+        OVERTIME => "Overtime"
+        CLEAN => "Net hits"
+        PHOENIX => "Phoenix"
+        FINALE => "Marks"
+        _ => "Target"
     }
 }
 
@@ -111,7 +276,11 @@ fn weapon_name(id: u32) -> str {
         4 => "Night Heron"
         5 => "Brass Band"
         6 => "Stormdrum"
-        _ => "Thunderhead"
+        7 => "Thunderhead"
+        8 => "Riptide"
+        9 => "Sunstrike"
+        10 => "Cyclone"
+        _ => "Blood Moon"
     }
 }
 
@@ -152,7 +321,11 @@ fn base_gun(id: u32) -> Gun {
         4 => arm(520, 9, 0.20, 1.35, 0.028, 1, 1, true)
         5 => arm(740, 4, 0.30, 1.20, 0.065, 3, 2)
         6 => arm(980, 12, 0.16, 1.50, 0.045, 2, 1, true)
-        _ => arm(1350, 5, 0.25, 1.10, 0.077, 4, 2)
+        7 => arm(1350, 5, 0.25, 1.10, 0.077, 4, 2)
+        8 => arm(1600, 16, 0.13, 1.30, 0.038, 2, 1, true)
+        9 => arm(2100, 9, 0.24, 0.95, 0.030, 1, 2)
+        10 => arm(2700, 6, 0.29, 1.32, 0.108, 4, 2)
+        _ => arm(3500, 10, 0.18, 1.23, 0.066, 3, 2, true)
     }
 }
 

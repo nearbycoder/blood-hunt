@@ -99,6 +99,21 @@ h3{font-size:clamp(28px,2.2vw,38px);letter-spacing:0}
 .chapter p,#dialog-content p,.card p{color:#d0cfb9}
 .pager{gap:12px}
 .pager .framed{width:49px;height:49px;border-color:var(--line);background:#10241d}
+.grounds .section-head{margin-bottom:clamp(15px,1.7vw,26px)}
+.acts{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(13px,1.5vw,25px);margin-bottom:clamp(17px,1.6vw,25px)}
+.acts button{position:relative;display:flex;align-items:baseline;gap:.55em;text-align:left;border-bottom:2px solid var(--line);padding:12px 0 13px;font:800 clamp(18px,1.7vw,28px)/1.12 var(--caps);color:var(--muted);text-transform:uppercase}
+.acts small,.acts b,.region-summary small{font:700 clamp(15px,1.1vw,19px)/1 var(--caps);letter-spacing:.045em;white-space:nowrap}
+.acts b{margin-left:auto;display:flex;align-items:center;gap:5px}
+.acts b svg,.region-summary small svg{color:var(--gold);width:1.1em;height:1.1em}
+.acts button i{position:absolute;bottom:-2px;height:2px;background:var(--gold)}
+.acts button[aria-pressed=true]{color:var(--paper);border-color:var(--fire)}
+.acts button:hover{color:var(--paper)}
+.acts button[aria-pressed=true] small,.acts button:hover small{color:var(--fire)}
+.region-summary,.region-summary h3,.region-summary small{display:flex;align-items:center}
+.region-summary{justify-content:space-between;gap:8px;margin:clamp(18px,1.5vw,26px) 0 -5px}
+.region-summary h3{gap:.7em;font-size:clamp(21px,1.65vw,31px)}
+.region-summary small{gap:.34em;color:var(--gold)}
+.region-summary .btn{font-size:18px;min-height:40px;padding:0}
 .regions,.campaign,.rack{--gap:clamp(13px,1.5vw,25px);display:grid;gap:var(--gap)}
 .regions{grid-auto-columns:calc((100% - 2 * var(--gap))/3);grid-auto-flow:column;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain}
 .regions::-webkit-scrollbar{display:none}
@@ -175,8 +190,8 @@ h3{font-size:clamp(28px,2.2vw,38px);letter-spacing:0}
 .mod button:disabled{opacity:.66;border-color:var(--line)}
 .mod .coins{font-size:20px}
 .mod-list p{font-size:15px;margin-top:24px;color:var(--muted)}
-.rack{grid-template-columns:repeat(8,1fr);margin-top:var(--gap);gap:clamp(8px,1vw,15px)}
-.rack button{position:relative;background:#12211b;padding:9% 7% 11%;display:grid;align-items:center;aspect-ratio:1.63}
+.rack{grid-template-columns:repeat(6,1fr);margin-top:var(--gap);gap:clamp(8px,1vw,15px)}
+.rack button{position:relative;background:#12211b;padding:7% 8% 8%;display:grid;align-items:center;aspect-ratio:1.98}
 .rack .gun-art{transform:rotate(7deg)}
 .rack svg{position:absolute;right:6%;bottom:9%;width:14px;height:14px;color:var(--muted)}
 .rack button:hover{border-color:#dbdbb9a5}
