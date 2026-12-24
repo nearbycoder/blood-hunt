@@ -69,3 +69,25 @@ test('a denied clipboard leaves a selectable link in the hunt log',async t=>{
   assert.match(await input.inputValue(),/#save=/);
   assert.ok(await input.evaluate(n=>n.selectionStart===0 && n.selectionEnd===n.value.length));
 });
+test('a returning player can preview all looks, pin a favourite and restore automatic gear',async t=>{
+  const {page,act}=await open(t,{profile:campaign(36),width:320,height:568,phone:true});
+  await act('log','.campaign-heading');
+  await act('fox','dialog');
+  assert.match(await page.innerText('.portrait'),/pilot goggles/i);
+  assert.equal(await page.locator('.looks button').count(),6);
+  for (let id=5;id>=1;id--) {
+    await page.tap('.looks [data-n="'+id+'"]');
+    await page.waitForFunction(()=>document.querySelector('.portrait img').naturalWidth===768);
+    assert.equal(await page.locator('.dress .primary').isDisabled(),id>2);
+    assert.ok(await page.locator('dialog').evaluate(d=>d.scrollWidth<=d.clientWidth));
+  }
+  await act('style','dialog');
+  assert.equal(await page.evaluate(()=>hunt.save[13]),2);
+  await page.reload();
+  await page.waitForSelector('html[data-loaded]');
+  await act('log','.campaign-heading');
+  assert.match(await page.innerText('dialog .fox-link'),/ranger cap/i);
+  await act('fox','dialog');
+  await page.tap('.dress [data-n="0"]');
+  assert.match(await page.innerText('.portrait'),/pilot goggles/i);
+});

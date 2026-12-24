@@ -307,3 +307,48 @@ noscript{position:fixed;z-index:10;bottom:1rem;left:1rem;right:1rem;background:v
 @media(max-width:359px){
   .tally.records>div{font-size:11px}
 }
+/* The fox portrait shows the same model and accessories as the dock. */
+.fox-link,.portrait>div,.portrait span,.looks,.dress{display:flex;align-items:center}
+.fox-link{gap:16px;margin:20px 0;width:100%;border:1px solid var(--line);border-radius:5px;overflow:hidden;text-align:left;background:var(--dark);font:800 24px/1.23 var(--caps);text-transform:uppercase}
+.fox-link img{width:108px;object-fit:cover;height:78px}
+.fox-link small{display:block;font-size:15px;letter-spacing:.08em;color:var(--gold)}
+.fox-link svg{margin-left:auto;margin-right:12px;width:21px}
+.fox-link:hover{border-color:var(--gold)}
+.portrait{border:1px solid var(--line);position:relative;overflow:hidden;border-radius:5px;background:var(--dark)}
+.portrait img{width:100%;height:auto;display:block}
+.portrait>div{justify-content:space-between;gap:5px;padding:30px 13px 11px;position:absolute;inset:auto 0 0;background:linear-gradient(transparent,#06100eee 64%)}
+.portrait span{gap:5px;color:var(--gold);font-size:15px;white-space:nowrap}
+.portrait h3{font-size:clamp(21px,4vw,27px)}
+.looks{gap:9px;justify-content:space-between;margin-top:13px}
+.looks button{border-radius:4px;position:relative;border:2px solid var(--line);flex:1;aspect-ratio:1;overflow:hidden}
+.looks button:hover{border-color:var(--paper)}
+.looks button[aria-pressed=true]{border-color:var(--fire)}
+.looks img{width:100%;height:100%;position:absolute;inset:0;object-fit:cover}
+.looks svg{position:absolute;right:0;bottom:0;background:var(--dark);padding:3px;width:21px;height:21px;border-top-left-radius:4px}
+.looks use{stroke-width:2.6}
+.actions.dress{display:grid;grid-template-columns:1fr 1fr}
+.actions.dress .btn{padding:0 10px}
+#dialog-content .open-log{color:var(--gold)}
+.card .fox-link{width:min(100%,360px);margin:17px auto 0;background:#352811;border-color:#ffbf5382}
+.card .fox-link:hover{border-color:var(--gold)}
+@media(max-width:520px),(max-height:640px){
+  .fox-link{font-size:21px;gap:12px;margin:15px 0}
+  .fox-link img{width:75px;height:62px}
+  .fox-link small{font-size:13px}
+  .looks{gap:5px}
+  .looks svg{width:17px;height:17px}
+  .portrait>div{padding:25px 8px 8px}
+  .portrait span{font-size:13px}
+}
+@media(max-width:360px){
+  .portrait span{font-size:12px;gap:3px}
+  .portrait h3{font-size:19px}
+  .fox-link{gap:8px}
+  .fox-link small{font-size:12px}
+  .fox-link svg{margin-right:6px}
+  .actions.dress .btn svg{display:none}
+}
+@media(max-height:520px){
+  .card .fox-link{margin-top:8px}
+  .card .fox-link img{height:47px}
+}

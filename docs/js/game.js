@@ -6,7 +6,7 @@ export const SAVE = 'blood-hunt/v2';
 export const ZONES = ['ember', 'frost', 'canyon', 'bayou', 'aurora', 'ash',
   'basin', 'coral', 'maple', 'tempest', 'jade', 'dunes', 'lantern', 'rail', 'cavern', 'harbor', 'starfall', 'bloodmoon'];
 export const ACT = Object.freeze({ start: 1, pause: 2, resume: 3, home: 4, reload: 5, equip: 6,
-  upgrade: 7, moving: 8, assist: 9, audio: 10, lefty: 11, center: 12, skip: 13, music: 14, steady: 15, practice: 16, scenery: 17 });
+  upgrade: 7, moving: 8, assist: 9, audio: 10, lefty: 11, center: 12, skip: 13, music: 14, steady: 15, practice: 16, scenery: 17, style: 18 });
 export const PHASE = Object.freeze({ home: 0, ready: 1, play: 2, pause: 3, results: 4, wrap: 5 });
 export const ENDLESS = ZONES.length * 6;
 export const RANGE = ENDLESS + 1;
@@ -34,6 +34,7 @@ export class Hunt {
         instruction: this.label(7,rule), unit: this.label(8,rule) };
     });
     this.guns = Array.from({ length: 12 }, (_, i) => this.label(3, i));
+    this.looks = Array.from({ length: 6 }, (_, i) => ({ name: this.label(9,i), goal: this.label(10,i) }));
     this.mods = Array.from({ length: 4 }, (_, i) => this.label(4, i));
     this.messages = Array.from({ length: 18 }, (_, i) => this.label(5,i));
     this.revision = -1;

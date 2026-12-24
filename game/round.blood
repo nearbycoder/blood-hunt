@@ -100,6 +100,7 @@ struct Round {
     exhausted: bool = false
     won: bool = false
     medals: u32 = 0
+    unlocked: u32 = 0
     payout: u32 = 0
     record: bool = false
 }
@@ -356,7 +357,10 @@ fn Round.settle(mut r: Round, mut p: Profile) {
         p.records[idx] = std.num.max(p.records[idx], r.score)
         if r.won {
             r.medals = 1 + bit(r.accuracy() >= 75) + bit(r.best >= 5)
+            let old = p.earned()
             p.stars[idx] = std.num.max(p.stars[idx], r.medals)
+            let now = p.earned()
+            if now > old { r.unlocked = now }
         }
     }
     r.payout = r.bag * 7 + r.golds * 12 + r.medals * 18 + (if r.won { 35 + 10 * r.zone } else { 0 })

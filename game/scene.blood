@@ -19,7 +19,7 @@ fn make_scene(mut w: bxr.World) -> Scene {
 
 fn draw_scene(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     g.scene.marsh.tick(mut w, g.run.zone, g.clock, g.p.steady)
-    g.scene.fox.draw(mut w, g.run, g.p, g.clock, if g.run.phase == PAUSED { 0.0 } else { f.dt })
+    g.scene.fox.draw(mut w, g.run, g.p, g.clock, if g.run.phase == PAUSED && g.board.page != WARDROBE { 0.0 } else { f.dt }, g.board)
     g.scene.flock.draw(mut w, g.run, g.p.steady)
     g.scene.kit.draw(mut w, g.p, g.run, f, g.aim, g.hand, g.tracked)
 }

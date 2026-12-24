@@ -20,6 +20,7 @@ const MUSIC: u32 = 14
 const STEADY: u32 = 15
 const TEST_FIRE: u32 = 16
 const SCENERY: u32 = 17
+const STYLE: u32 = 18
 const VICTORY: u32 = 69
 const DEFEAT: u32 = 70
 const PURCHASE: u32 = 71
@@ -62,6 +63,11 @@ fn Game.can_practice(g: Game) -> bool {
 fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool {
     let phase = g.run.phase
     match action {
+        STYLE => {
+            if phase != LODGE && phase != FINISHED && phase != PAUSED { return false }
+            if !g.p.dress(value) { return false }
+            if g.vr { w.sound_near(RACK, 0.35, 1.28) }
+        }
         SCENERY => {
             g.changing = value == 1
             g.board.dirty = true

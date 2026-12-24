@@ -218,6 +218,7 @@ export function results(h) {
     <h2>${title}</h2>
     ${won ? stars(d[22]) : ''}
     <p>${reason}</p>
+    ${d[38] ? foxLink(h,true) : ''}
     <div class="tally">
       <div><strong>${number(d[9])}</strong>${d[25] ? 'New best' : 'Score'}</div>
       <div><strong>${d[24]}%</strong>Accuracy</div>
@@ -250,6 +251,7 @@ export function logbook(h, backup) {
       <div><strong>${number(h.save[10])}</strong>Endless</div>
       <div><strong>${summary(h.save).weapons} / ${h.guns.length}</strong>Guns</div>
     </div>
+    ${foxLink(h)}
     <h3>Transfer progress</h3>
     <p>Open the link on Quest or another device. Anyone with the link gets a copy of your save.</p>
     <input type="text" class="save-url" aria-label="Save link" readonly hidden>
@@ -264,4 +266,34 @@ export function review(h, words, backup) {
     ${snapshot(h,h.save,'This device')}
     <p>Replace this device’s progress and keep its settings. Undo from the hunt log.</p>
     <div class="actions">${btn('accept-save','Use save','check','primary')}${btn('close','Cancel')}</div>`;
+}
+
+function foxLink(h, reward = false) {
+  const id=reward ? h.hud[38] : h.hud[37];
+  return `<button class="fox-link" data-action="fox" data-n="${id}">
+    <img src="assets/art/fox-${id}.webp" alt="">
+    <span><small>${reward ? 'Fox gear unlocked' : 'Fox gear · '+(h.hud[36]+1)+' / '+h.looks.length}</small>
+    ${h.looks[id].name}</span>${icon('next')}
+  </button>`;
+}
+
+export function wardrobe(h, id) {
+  const look=h.looks[id], locked=id>h.hud[36], auto=!h.save[13], active=h.hud[37]===id;
+  const detail=locked ? look.goal : active ? (auto ? 'Wearing newest' : 'Equipped') : 'Unlocked';
+  return `<div class="eyebrow">${icon('star')} ${h.hud[36]+1} / ${h.looks.length} looks</div>
+    <h2 id="dialog-title">Fox gear</h2>
+    <div class="portrait">
+      <img src="assets/art/fox-${id}.webp" width="768" height="416" alt="Your fox wearing ${look.name.toLowerCase()}">
+      <div><h3>${look.name}</h3><span>${icon(locked?'lock':'check')}${detail}</span></div>
+    </div>
+    <div class="looks" role="group" aria-label="Preview fox gear">${h.looks.map((item,i)=>`
+      <button data-action="fox" data-n="${i}" aria-label="${item.name}${i>h.hud[36]?', '+item.goal:''}" aria-pressed="${i===id}">
+        <img src="assets/art/fox-${i}.webp" width="768" height="416" alt="">
+        ${i>h.hud[36] ? icon('lock') : i===h.hud[37] ? icon('check') : ''}
+      </button>`).join('')}</div>
+    <div class="actions dress">
+      ${btn('style',locked ? 'Locked' : active && !auto ? 'Equipped' : 'Wear this',locked?'lock':'check','primary',`data-n="${id+1}" ${locked || (active&&!auto) ? 'disabled':''}`)}
+      ${btn('style','Wear newest','','ghost',`data-n="0" ${auto ? 'disabled':''}`)}
+    </div>
+    ${h.phase===PHASE.home ? btn('log','Hunt log','prev','link open-log') : btn('close','Back to results','prev','link open-log')}`;
 }

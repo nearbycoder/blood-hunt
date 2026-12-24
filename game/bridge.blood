@@ -35,6 +35,8 @@ pub fn bxr_label(group: u32, index: u32, mut out: [u8]) -> u32 {
         6 => mission(stage(index))
         7 => instruction(index)
         8 => unit_label(index)
+        9 => look_name(index)
+        10 => look_goal(index)
         _ => hint(index)
     }
     let bytes: [u8] = label
@@ -117,6 +119,9 @@ priv fn write_status(r: Round, p: Profile, mut out: [f32]) {
     out[32] = r.message.to_f32()
     out[33] = r.ttl
     out[35] = bit(r.shield).to_f32()
+    out[36] = p.earned().to_f32()
+    out[37] = p.wearing().to_f32()
+    out[38] = r.unlocked.to_f32()
     // World anchors for score popups and projected target accessibility tests.
     for i in 0..SLOTS {
         let b = r.birds[i]

@@ -122,3 +122,24 @@ test('Quest jumps to a later act and tries its scenery without preload or lost t
   assert.equal(await page.evaluate(()=>hunt.hud[2]),17);
   assert.equal(await page.evaluate(()=>hunt.hud[28]),0);
 });
+test('Quest previews locked fox gear, equips a cap and switches back to the newest look',async t=>{
+  const profile=Array(280).fill(0);
+  profile.splice(0,13,2,128,1,0,0,1,0,0,0,0,4100,288,17);
+  profile.fill(2,172,208);
+  const {page,select,click}=await quest(t,{profile});
+  const status=()=>page.evaluate(()=>[hunt.save[1],hunt.save[13],hunt.hud[36],hunt.hud[37]]);
+  await select(.66,1.025); // Hunt log
+  await select(-.492,1.074); // Fox gear
+  await select(.74,1.66); // Outlaw hat is locked
+  await select(-.66,1.074);
+  assert.deepEqual(await status(),[128,0,2,2]);
+  await select(-.74,1.66);
+  await select(-.74,1.66);
+  await select(-.66,1.074);
+  assert.deepEqual(await status(),[128,2,2,1]);
+  await select(0,1.074);
+  assert.deepEqual(await status(),[128,0,2,2]);
+  await click('b-button');
+  await select(-.492,1.65);
+  await page.waitForFunction(()=>hunt.phase===2);
+});

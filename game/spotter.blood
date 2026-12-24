@@ -10,6 +10,8 @@ const BISCUIT: u32 = 0xffedbf
 struct Spotter {
     torso: Joint
     face: Joint
+    gear: Joint
+    hats: Vec<bxr.MeshId>
     eyes: bxr.Entity
     brush: Joint
     perch: bxr.Entity
@@ -19,6 +21,7 @@ struct Spotter {
     miss: f32 = 0.0
     fired: u32 = 0
     bag: u32 = 0
+    pose_time: f32 = 0.0
 }
 
 priv fn fox_body(t: Tools) -> bxr.geo.Mesh {
@@ -96,6 +99,8 @@ fn make_spotter(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Spotter {
     })
     let body = w.mesh(fox_body(t))
     let face = w.mesh(fox_head(t))
+    let hats = make_accessories(mut w, t)
+    let gear = joint(mut w, hats[0], ink, line)
     let eyes = w.mesh(fox_eyes(t))
     let tail = w.mesh(fox_tail(t))
     let m = bxr.geo.Mesh.new()
@@ -110,13 +115,17 @@ fn make_spotter(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Spotter {
     Spotter {
         torso: joint(mut w, body, ink, line)
         face: joint(mut w, face, ink, line)
+        gear, hats
         eyes: w.spawn(eyes, ink, math.Vec3.ZERO)
         brush: joint(mut w, tail, ink, line)
         perch: w.spawn(box_id, ink, math.Vec3.ZERO)
     }
 }
 
-fn Spotter.draw(mut a: Spotter, mut w: bxr.World, r: Round, p: Profile, t: f32, dt: f32) {
+fn Spotter.draw(mut a: Spotter, mut w: bxr.World, r: Round, p: Profile, t: f32, dt: f32, board: Board) {
+    let preview = board.page == WARDROBE && (r.phase == PAUSED || r.phase == FINISHED)
+    let size = if preview { 0.525f32 } else { 1.0f32 }
+    if preview { a.pose_time += dt } else { a.pose_time = 0.0 }
     if r.fired == 0 { a.perk = 0.0; a.miss = 0.0 }
     if r.bag > a.bag { a.perk = 1.27 }
     else if r.fired > a.fired && r.marker < 0.0 { a.miss = 0.86 }
@@ -125,8 +134,9 @@ fn Spotter.draw(mut a: Spotter, mut w: bxr.World, r: Round, p: Profile, t: f32, 
     a.perk = std.f32.max(0.0, a.perk - dt)
     a.miss = std.f32.max(0.0, a.miss - dt)
     let side = if p.lefty { -1.0f32 } else { 1.0f32 }
-    let root = v(-1.10 * side, 0.51, -2.815)
-    w.set_pos(a.perch, v(root.x, 0.0, root.z))
+    let root = if preview { v(board.offset, 1.422, BOARD_Z + 0.235) } else { v(-1.10 * side, 0.51, -2.815) }
+    w.set_shown(a.perch, !preview)
+    if !preview { w.set_pos(a.perch, v(root.x, 0.0, root.z)) }
     let head = 0.57f32
     let up = -0.21f32
     if a.perk <= 0.0 && !p.steady {
@@ -148,13 +158,27 @@ fn Spotter.draw(mut a: Spotter, mut w: bxr.World, r: Round, p: Profile, t: f32, 
     let breath = 0.007 * std.f32.sin(t * 3.4) + joy * 0.011
     let collar = ry(1.04 * side)
     let neck = angles(a.turn * side, a.look + joy * 0.11, (0.05 + excited * 0.68) * side)
-    let skull = root.add(collar.mul_vec3(v(0.0, 0.53 + breath, 0.062)))
-    a.torso.place(mut w, root, collar, 1.0, 0.0)
-    a.face.place(mut w, skull, neck, 1.0, 0.0)
-    let eyes = skull.add(neck.mul_vec3(v(0.0, 0.044, 0.0)))
+    if preview {
+        let turn = if p.steady { 0.23f32 } else { 0.49 * std.f32.sin(a.pose_time * 1.55) }
+        collar = ry(0.76 * side + turn * 0.54)
+        neck = angles(turn, 0.04, -0.05)
+    }
+    let skull = root.add(collar.mul_vec3(v(0.0, 0.53 + breath, 0.062).scale(size)))
+    a.torso.place(mut w, root, collar, size, 0.0)
+    a.face.place(mut w, skull, neck, size, 0.0)
+    let style = if preview { board.look } else { p.wearing() }
+    if style > 0 {
+        let hat = a.hats[(style - 1).to_u64()]
+        if w.mesh_of(a.gear.front) != hat {
+            w.set_mesh(a.gear.front, hat)
+            w.set_mesh(a.gear.edge, hat)
+        }
+        a.gear.place(mut w, skull, neck, size, 0.0)
+    } else { a.gear.hide(mut w) }
+    let eyes = skull.add(neck.mul_vec3(v(0.0, 0.044 * size, 0.0)))
     let blink = if std.f32.rem_euclid(t, 3.87) > 3.72 { 0.15f32 } else { 1.0f32 }
-    set(mut w, a.eyes, eyes, neck, v(1.0, blink, 1.0))
+    set(mut w, a.eyes, eyes, neck, v(size, blink * size, size))
     let wag = joy * 0.45 + std.f32.sin(t * 2.7) * 0.16
-    let tail = angles(-1.94 * side, wag + 0.18, 0.0)
-    a.brush.place(mut w, root.add(v(-0.10*side, 0.055, -0.065)), tail, 1.0, 0.0)
+    let tail = angles(1.09 * side, wag + 0.18, 0.0)
+    a.brush.place(mut w, root.add(v(-0.10*side, 0.055, -0.065).scale(size)), tail, size, 0.0)
 }

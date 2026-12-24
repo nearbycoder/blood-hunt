@@ -84,6 +84,8 @@ test('win every level with the starting gun via desktop and portrait projections
     assert.equal(d[22],3, h.current.name+' medals');
     assert.equal(h.best(level),d[9]);
     assert.equal(h.stars(level),d[22]);
+    assert.equal(d[38],({2:1,35:2,71:3,107:5})[level] || 0,'only new fox rewards are announced');
+    assert.equal(d[37],d[36],'the fox wears the highest reward by default');
     const balance=h.save[1];
     tick(h);
     assert.equal(h.save[1],balance,'awarded once');
@@ -242,4 +244,34 @@ test('a field test can borrow any weapon without changing the profile', () => {
   tick(h);
   h.action('pause');
   assert.equal(h.action('practice',7),false,'cannot overwrite an active campaign run');
+});
+test('earned fox gear follows the save or a chosen favourite and costs no coins',()=>{
+  const h=boot();
+  assert.equal(new Set(h.looks.map(look=>look.name)).size,6);
+  const profile=[...h.save];
+  profile[1]=25;
+  profile[13]=6; // The save cannot select a locked look.
+  assert.ok(h.restore(profile));
+  assert.equal(h.save[13],0);
+  for (const [cleared,per,earned] of [[0,0,0],[8,1,0],[9,1,1],[36,1,2],[72,1,3],[108,2,4],[108,3,5]]) {
+    profile.fill(per,172,172+cleared);
+    profile[13]=0;
+    assert.ok(h.restore(profile));
+    assert.equal(h.hud[36],earned);
+    assert.equal(h.hud[37],earned);
+    assert.equal(h.action('style',earned+2),false);
+    for(let n=0;n<=earned;n++){
+      assert.ok(h.action('style',n+1));
+      assert.equal(h.hud[37],n);
+      assert.equal(h.save[13],n+1);
+    }
+    assert.equal(h.save[1],25);
+  }
+  assert.ok(h.action('style',3));
+  assert.ok(h.restore([...h.save]));
+  assert.equal(h.hud[37],2);
+  assert.ok(h.action('style',0));
+  assert.equal(h.hud[37],5);
+  assert.ok(h.action('start',0));
+  assert.equal(h.action('style',1),false);
 });

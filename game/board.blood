@@ -11,10 +11,13 @@ const DULL: u32 = 0xa4baac
 const PAGE: u32 = 100
 const PREVIEW: u32 = 101
 const REGION: u32 = 102
+const BROWSE: u32 = 103
 const STORE: u32 = 1
 const OPTIONS: u32 = 2
 const SELECT_LEVEL: u32 = 3
 const HELP: u32 = 4
+const WARDROBE: u32 = 5
+const LOG_BOOK: u32 = 6
 
 @derive(Copy)
 struct Key {
@@ -39,6 +42,7 @@ struct Board {
     words_used: u64 = 0
     page: u32 = 0
     pick: u32 = 0
+    look: u32 = 0
     zone: u32 = 0
     phase: u32 = 99
     dirty: bool = true
@@ -132,6 +136,12 @@ fn Board.sign(mut b: Board, mut w: bxr.World, tag: str, title: str) {
 
 fn Board.back(mut b: Board, mut w: bxr.World) { b.button(mut w, "Back", 0.0, 1.07, 0.91, PAGE, 0, 2) }
 
+fn Board.footer(mut b: Board, mut w: bxr.World, y: f32) {
+    b.button(mut w, "Fox gear", -0.66, y, 0.617, PAGE, WARDROBE)
+    b.button(mut w, "Exit VR", 0.0, y, 0.617, QUIT, 0, 4)
+    b.button(mut w, "Hunt log", 0.66, y, 0.617, PAGE, LOG_BOOK)
+}
+
 fn Board.menu(mut b: Board, mut w: bxr.World, r: Round) {
     let welcome = r.paused_from == READY && r.ready > 2.34 && r.id != RANGE
     let name = reserve(r.zone)
@@ -145,7 +155,7 @@ fn Board.menu(mut b: Board, mut w: bxr.World, r: Round) {
     b.button(mut w, "Armory", 0.492, 1.44, 0.924, PAGE, STORE)
     b.button(mut w, "Settings", -0.492, 1.23, 0.924, PAGE, OPTIONS)
     b.button(mut w, "How to play", 0.492, 1.23, 0.924, PAGE, HELP)
-    b.button(mut w, "Exit VR", 0.0, 1.025, 0.65, QUIT, 0, 4)
+    b.footer(mut w, 1.025)
 }
 
 fn Board.finish(mut b: Board, mut w: bxr.World, r: Round) {
@@ -157,14 +167,15 @@ fn Board.finish(mut b: Board, mut w: bxr.World, r: Round) {
         b.button(mut w, "Try again", 0.492, 1.48, 0.924, TEST_FIRE, r.zone * GUNS + r.weapon)
         b.button(mut w, "Armory", -0.492, 1.27, 0.924, PAGE, STORE)
         b.button(mut w, "Levels", 0.492, 1.27, 0.924, PAGE, SELECT_LEVEL)
-        b.button(mut w, "Exit VR", 0.0, 1.05, 0.65, QUIT, 0, 4)
+        b.footer(mut w, 1.05)
         return
     }
     let end = r.id == STAGES
     let final_level = r.id + 1 == STAGES
     let final_act_hunt = (r.id + 1) % 36 == 0
     let title = if end { "Flight over" } else if !r.won { "Try again" } else if final_level { "Campaign complete" } else if final_act_hunt { "Act complete" } else { "Level clear" }
-    b.sign(mut w, r.card.name, title)
+    let tag = if r.unlocked != 0 { "FOX GEAR UNLOCKED    /    ${look_name(r.unlocked)}" } else { r.card.name.clone() }
+    b.sign(mut w, tag, title)
     let badge = if end { "${r.bag} ducks" } else { "${r.medals}/3 stars" }
     b.line(mut w, "${r.score} points    $badge    +${r.payout} coins", 0.0, 1.825, 0.053, AMBER)
     b.line(mut w, "${r.accuracy()}% accuracy     Best streak  ${r.best}", 0.0, 1.69, 0.042)
@@ -175,7 +186,7 @@ fn Board.finish(mut b: Board, mut w: bxr.World, r: Round) {
     if end { b.button(mut w, "How to play", -0.492, 1.27, 0.924, PAGE, HELP) }
     else { b.button(mut w, if r.won { "Replay" } else { "Endless flight" }, -0.492, 1.27, 0.924, BEGIN, if r.won { r.id } else { STAGES }) }
     b.button(mut w, "Levels", 0.492, 1.27, 0.924, PAGE, SELECT_LEVEL)
-    b.button(mut w, "Exit VR", 0.0, 1.05, 0.65, QUIT, 0, 4)
+    b.footer(mut w, 1.05)
 }
 
 priv fn choice(name: str, on: bool) -> str {
@@ -390,6 +401,8 @@ fn draw_board(mut g: Game, mut w: bxr.World, tap: bool) {
                 OPTIONS => g.board.options(mut w, g.p)
                 SELECT_LEVEL => g.board.levels(mut w, g.p, trial, g.run.weapon)
                 HELP => g.board.help(mut w)
+                LOG_BOOK => g.board.records(mut w, g.p)
+                WARDROBE => g.board.wardrobe(mut w, g.p)
                 _ => {
                     if phase == PAUSED { g.board.menu(mut w, g.run) }
                     else { g.board.finish(mut w, g.run) }
@@ -409,9 +422,39 @@ fn draw_board(mut g: Game, mut w: bxr.World, tap: bool) {
             g.board.page = k.value
             g.board.pick = if g.run.id == RANGE { g.run.weapon } else { g.p.selected }
             g.board.zone = g.run.zone
+            g.board.look = g.p.wearing()
         }
         PREVIEW => { g.board.pick = k.value }
         REGION => { g.board.zone = k.value }
+        BROWSE => { g.board.look = k.value }
+        STYLE => {
+            let _ = g.command(mut w, STYLE, k.value)
+            g.board.look = g.p.wearing()
+        }
         _ => { let _ = g.command(mut w, k.cmd, k.value) }
     }
+}
+fn Board.records(mut b: Board, mut w: bxr.World, p: Profile) {
+    b.sign(mut w, "BLOOD HUNT", "Hunt log")
+    b.line(mut w, "${p.completed()} / $STAGES levels     ${p.total()} / 324 stars", 0.0, 1.816, 0.056, AMBER)
+    b.line(mut w, "${p.lifetime} ducks     ${p.streak} best streak", 0.0, 1.632, 0.05)
+    b.line(mut w, "Endless best   ${p.endless}     ${p.coins} coins", 0.0, 1.477, 0.05)
+    b.line(mut w, "Spotter    /    ${look_name(p.wearing())}", 0.0, 1.302, 0.047, MINT)
+    b.button(mut w, "Fox gear", -0.492, 1.074, 0.924, PAGE, WARDROBE)
+    b.button(mut w, "Back", 0.492, 1.074, 0.924, PAGE, 0, 2)
+}
+
+fn Board.wardrobe(mut b: Board, mut w: bxr.World, p: Profile) {
+    let id = b.look
+    let earned = p.earned()
+    let locked = id > earned
+    b.sign(mut w, "FOX GEAR    /    ${earned+1} of $LOOKS looks", look_name(id))
+    b.button(mut w, "◀", -0.74, 1.66, 0.24, BROWSE, (id + LOOKS - 1) % LOOKS)
+    b.button(mut w, "▶", 0.74, 1.66, 0.24, BROWSE, (id + 1) % LOOKS)
+    let state = if locked { look_goal(id) } else if id != p.wearing() { "Unlocked" } else if p.hat == 0 { "Wearing newest" } else { "Equipped" }
+    b.line(mut w, state, 0.0, 1.302, 0.05, if locked { AMBER } else { MINT })
+    let pin = if locked || p.hat == id+1 { 0u32 } else { STYLE }
+    b.button(mut w, if locked { "Locked" } else { "Wear this" }, -0.66, 1.074, 0.617, pin, id+1, 2)
+    b.button(mut w, "Wear newest", 0.0, 1.074, 0.617, if p.hat == 0 { 0 } else { STYLE })
+    b.button(mut w, "Back", 0.66, 1.074, 0.617, PAGE)
 }

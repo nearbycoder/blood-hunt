@@ -21,6 +21,8 @@ struct Profile {
     endless: u32 = 0
     lifetime: u32 = 0
     streak: u32 = 0
+    // Zero selects the best earned look, 1..LOOKS pins a favourite.
+    hat: u32 = 0
     ranks: [u32; 48] = [0u32; 48]
     records: [u32; 108] = [0u32; 108]
     stars: [u32; 108] = [0u32; 108]
@@ -91,7 +93,9 @@ fn Profile.save(p: Profile, mut out: [u32]) {
     out[10] = p.endless
     out[11] = p.lifetime
     out[12] = p.streak
-    for i in 13..16u64 { out[i] = 0 }
+    out[13] = p.hat
+    out[14] = 0
+    out[15] = 0
     for i in 0..p.ranks.len() { out[16 + i] = p.ranks[i] }
     for i in 0..STAGES.to_u64() {
         out[RECORDS_AT + i] = p.records[i]
@@ -125,5 +129,54 @@ fn Profile.restore(mut p: Profile, data: [u32]) {
         p.records[i] = if i < levels { std.num.min(data[records + i], 99999999) } else { 0 }
         p.stars[i] = if i < levels { std.num.min(data[stars + i], 3) } else { 0 }
     }
+    p.hat = if legacy || data[13] > p.earned() + 1 { 0 } else { data[13] }
     p.revision += 1
+}
+const LOOKS: u32 = 6
+
+fn Profile.total(p: Profile) -> u32 {
+    let n = 0u32
+    for i in 0..p.stars.len() { n += p.stars[i] }
+    n
+}
+
+fn Profile.earned(p: Profile) -> u32 {
+    let n = p.completed()
+    if n == STAGES { return if p.total() == 3 * STAGES { 5 } else { 4 } }
+    if n >= 72 { return 3 }
+    if n >= 36 { return 2 }
+    if p.total() >= 9 { 1 } else { 0 }
+}
+
+fn Profile.wearing(p: Profile) -> u32 {
+    if p.hat == 0 { p.earned() } else { p.hat - 1 }
+}
+
+fn Profile.dress(mut p: Profile, value: u32) -> bool {
+    if value > p.earned() + 1 { return false }
+    p.hat = value
+    p.revision += 1
+    true
+}
+
+fn look_name(id: u32) -> str {
+    match id {
+        1 => "Ranger cap"
+        2 => "Pilot goggles"
+        3 => "Outlaw hat"
+        4 => "Ruby crown"
+        5 => "Star crown"
+        _ => "Bare ears"
+    }
+}
+
+fn look_goal(id: u32) -> str {
+    match id {
+        1 => "Earn 9 stars"
+        2 => "Finish Act I"
+        3 => "Finish Act II"
+        4 => "Finish all 108 hunts"
+        5 => "Earn all 324 stars"
+        _ => "Your first look"
+    }
 }

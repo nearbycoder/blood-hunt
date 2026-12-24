@@ -2,7 +2,7 @@ import { supportedModes } from '../host/xr/session.js';
 import { Hunt, ENDLESS, RANGE, SAVE, LEGACY_SAVE, PHASE } from './game.js';
 import { Runtime } from './runtime.js';
 import { LINK, pack, unpack, summary, previous, applySave } from './progress.js';
-import { $, $$, icon, number, tool, btn, acts, regions, missions, armory, settings, headset, bindings, logbook, review } from './view.js';
+import { $, $$, icon, number, tool, btn, acts, regions, missions, armory, settings, headset, bindings, logbook, review, wardrobe } from './view.js';
 
 const LIVE = 'https://nearbycoder.github.io/blood-hunt/';
 const modal = $('#modal');
@@ -265,6 +265,16 @@ async function handle(trigger) {
     case 'copy': await copy(); break;
     case 'log':
       if (hunt.phase === PHASE.home) dialog('log',logbook(hunt,previous()));
+      break;
+    case 'fox':
+      if (hunt.looks[id]) dialog('fox',wardrobe(hunt,id));
+      break;
+    case 'style':
+      if (!hunt.action('style',id)) break;
+      runtime.audio.unlock();
+      runtime.audio.play(65,.35,1.28);
+      dialog('fox',wardrobe(hunt,hunt.hud[37]));
+      notice(id ? hunt.looks[id-1].name+' equipped' : 'Your fox will wear the newest look');
       break;
     case 'copy-save': await copySave(); break;
     case 'backup': offerSave(previous(),true); break;
