@@ -24,6 +24,7 @@ The entire game runs on a static website. Open the [game](https://nearbycoder.gi
 
 **Dock movement** is off by default. The settings also include left-handed play, aim assist, reduced effects, music and a master sound switch. Hand tracking supports aiming, shooting and selecting menus. Controllers provide the full set of shortcuts.
 
+- Choose **Test fire** in the armory to try any weapon, including locked ones. Pick any hunting ground for a 20-second practice run. Your coins, equipment and records stay the same.
 - Each of the six hunting grounds has six levels. Fly through pairs, triple flights, time trials, gold rushes and crown hunts. Five escapes end an endless run.
 - Reach the target to earn a star. Earn two more for at least 75% accuracy and a streak of five. A miss or an escape breaks the streak. Each three consecutive catches raise the multiplier for the next shot, up to 5×.
 - A golden duck pays 12 extra coins. It counts twice in a gold rush. Only crowned ducks advance the goal during a crown hunt. They take two standard hits or one heavy hit.

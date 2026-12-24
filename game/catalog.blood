@@ -2,6 +2,7 @@
 namespace hunt
 
 const STAGES: u32 = 36
+const RANGE: u32 = 37
 const GUNS: u32 = 8
 const MODS: u32 = 4
 
@@ -12,6 +13,7 @@ const GOLD: u32 = 3
 const ACES: u32 = 4
 const STORM: u32 = 5
 const ENDLESS: u32 = 6
+const PRACTICE: u32 = 7
 
 fn reserve(i: u32) -> str {
     match i {
@@ -32,6 +34,7 @@ fn rule_label(i: u32) -> str {
         GOLD => "Gold rush"
         ACES => "Crown hunt"
         STORM => "The migration"
+        PRACTICE => "Test fire"
         _ => "Endless"
     }
 }
@@ -94,6 +97,7 @@ fn stage(id: u32) -> Stage {
         33 => flight("Meltdown", RUSH, 19, 0, 3.7, 0.98, 1.02, 25.0)
         34 => flight("Lords of Ash", ACES, 7, 24, 4.5, 1.12, 1.20)
         35 => flight("Total Eclipse", STORM, 22, 30, 4.0, 2.52, 1.20)
+        RANGE => flight("Test Fire", PRACTICE, 0, 0, 4.8, 1.34, 0.7, 20.0)
         _ => flight("Endless Flight", ENDLESS, 5, 0, 5.3, 1.50, 0.60)
     }
 }

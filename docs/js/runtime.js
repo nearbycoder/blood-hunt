@@ -3,7 +3,7 @@ import { createGLRenderer } from '../host/gl/renderer.js';
 import { createXRInput } from '../host/xr/input.js';
 import { createQuality } from '../host/xr/adapt.js';
 import { openSession } from '../host/xr/session.js';
-import { flatView, PHASE, ENDLESS, ZONES } from './game.js';
+import { flatView, PHASE, ENDLESS, RANGE, ZONES } from './game.js';
 import { Controls } from './controls.js';
 import { Hud } from './hud.js';
 import { Sound } from './sound.js';
@@ -106,7 +106,7 @@ export class Runtime {
     this.home();
   }
 
-  async play(stage) {
+  async play(stage, gun, ground) {
     if (this.pending || this.xr) return;
     this.pending = true;
     cancelAnimationFrame(this.raf);
@@ -115,8 +115,13 @@ export class Runtime {
     this.audio.unlock();
     try {
       await this.prepare();
-      await this.zone(Math.floor((stage === ENDLESS ? this.h.next : stage) / 6));
-      if (!this.h.action('start', stage)) throw new Error('Finish the previous level first.');
+      if (stage === RANGE) {
+        await this.zone(ground);
+        if (!this.h.action('practice', ground * this.h.guns.length + gun)) throw new Error('Practice is unavailable during a hunt.');
+      } else {
+        await this.zone(Math.floor((stage === ENDLESS ? this.h.next : stage) / 6));
+        if (!this.h.action('start', stage)) throw new Error('Finish the previous level first.');
+      }
       this.controls.x = this.controls.y = 0;
       this.pending = false;
       this.redraw();

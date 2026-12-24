@@ -41,6 +41,7 @@ struct Round {
     card: Stage
     gun: Gun
     id: u32 = 0
+    weapon: u32 = 0
     zone: u32 = 0
     seed: u32 = 0
     phase: u32 = LODGE
@@ -85,7 +86,8 @@ fn start(p: Profile, id: u32, seed: u32, zone: u32) -> Round {
     let clock = card.timer
     Round {
         id, card, gun, seed, clock
-        zone: if id == STAGES { zone % 6 } else { id / 6 }
+        weapon: p.selected
+        zone: if id >= STAGES { zone % 6 } else { id / 6 }
         phase: READY
         ready: 2.35
         ammo: gun.capacity
@@ -183,7 +185,7 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
         if caught >= 2 { r.announce(caught) }
         else if caught == 0 { r.announce(ONE_MORE) }
         else if needed && r.progress >= r.card.goal && r.card.rule != ENDLESS { r.announce(CLEARED) }
-        else if r.last_kind == GOLDEN { r.announce(GOLD_HIT) }
+        else if r.last_kind == GOLDEN && r.id != RANGE { r.announce(GOLD_HIT) }
         else if r.last_kind == KING { r.announce(CROWNED) }
         // Give quick players the next flight sooner, without changing the
         // time-trial or endless spawn rates. No rush while a target is live.
@@ -198,7 +200,8 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
 
 priv fn Round.send_wave(mut r: Round, mut w: bxr.World, width: f32) {
     let rule = r.card.rule
-    let count: u32 = if rule == STORM { 3 } else if rule == PAIRS { 2 } else { 1 }
+    let pair = rule == PAIRS || (rule == PRACTICE && r.launched % 4 == 2)
+    let count: u32 = if rule == STORM { 3 } else if pair { 2 } else { 1 }
     let left = count
     for i in 0..SLOTS {
         if r.birds[i].state != FREE { continue }
@@ -251,7 +254,7 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
     }
     r.separate(world_dt)
     if r.phase == WRAP { r.ready -= dt; return }
-    let timed = r.card.rule == RUSH
+    let timed = r.card.timer > 0.0
     if timed { r.clock = std.f32.max(0.0, r.clock - dt) }
     if (timed && r.clock <= 0.0) || (r.card.rule == ENDLESS && r.escaped >= 5)
         || (r.card.flock > 0 && r.launched == r.card.flock && r.live() == 0) {
@@ -269,6 +272,9 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
 fn Round.settle(mut r: Round, mut p: Profile) {
     if r.phase != WRAP || r.ready > 0.0 { return }
     r.phase = FINISHED
+    // The range lends the weapon for one flight. Even a perfect practice
+    // run leaves ownership, progression, records and currency untouched.
+    if r.id == RANGE { return }
     let endless = r.card.rule == ENDLESS
     r.won = !endless && r.progress >= r.card.goal
     p.streak = std.num.max(p.streak, r.best)

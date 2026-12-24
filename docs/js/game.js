@@ -4,9 +4,10 @@ import * as abi from '../host/abi.js';
 export const SAVE = 'blood-hunt/v1';
 export const ZONES = ['ember', 'frost', 'canyon', 'bayou', 'aurora', 'ash'];
 export const ACT = Object.freeze({ start: 1, pause: 2, resume: 3, home: 4, reload: 5, equip: 6,
-  upgrade: 7, moving: 8, assist: 9, audio: 10, lefty: 11, center: 12, skip: 13, music: 14, steady: 15 });
+  upgrade: 7, moving: 8, assist: 9, audio: 10, lefty: 11, center: 12, skip: 13, music: 14, steady: 15, practice: 16 });
 export const PHASE = Object.freeze({ home: 0, ready: 1, play: 2, pause: 3, results: 4, wrap: 5 });
 export const ENDLESS = 36;
+export const RANGE = ENDLESS + 1;
 const decoder = new TextDecoder();
 const WORDS = 120;
 
@@ -21,8 +22,8 @@ export class Hunt {
     this.hud = new Float32Array(160);
     this.save = new Uint32Array(WORDS);
     this.zones = Array.from({ length: 6 }, (_, i) => this.label(0,i));
-    this.rules = Array.from({ length: 7 }, (_, i) => this.label(1,i));
-    this.stages = Array.from({ length: ENDLESS + 1 }, (_, i) => {
+    this.rules = Array.from({ length: 8 }, (_, i) => this.label(1,i));
+    this.stages = Array.from({ length: RANGE + 1 }, (_, i) => {
       const name = this.label(2, i);
       const [rule, goal, flock, seconds] = this.info(2, i);
       return { name, rule, goal, flock, seconds };

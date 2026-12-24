@@ -122,3 +122,27 @@ test('a disabled graphics adapter gets a readable, dismissible error', async t =
   assert.equal(await page.isVisible('#theater'),false);
   assert.equal(await page.evaluate(()=>document.querySelector('#site').inert),false);
 });
+test('test fire lends a locked weapon and a chosen ground without spending coins', async t => {
+  const {page,act,live,shot}=await open(t);
+  await page.click('#equipment [data-action="weapon"][data-n="7"]');
+  await page.selectOption('#equipment select','4');
+  await act('practice','#equipment');
+  await page.waitForSelector('.brief');
+  assert.match(await page.innerText('.brief'),/Thunderhead/i);
+  await page.keyboard.press('Space');
+  await live();
+  assert.equal(await page.evaluate(()=>hunt.hud[2]),4);
+  assert.equal(await page.evaluate(()=>hunt.hud[28]),7);
+  await shot();
+  await page.waitForFunction(()=>hunt.hud[8] > 0);
+  await page.waitForSelector('.result-card.trial',{timeout:42000});
+  assert.equal(await page.evaluate(()=>hunt.save[11]+hunt.save[1]+hunt.save[3]),0);
+  await act('next-gun');
+  await page.waitForSelector('.brief');
+  assert.match(await page.innerText('.brief'),/Old Faithful/i);
+  await act('pause','#theater');
+  await act('range-exit');
+  assert.equal(await page.locator('#equipment [aria-pressed=true]').getAttribute('data-n'),'0');
+  assert.equal(await page.locator('#equipment .range-select').inputValue(),'4');
+  assert.equal(await page.evaluate(()=>hunt.save[2]),1);
+});

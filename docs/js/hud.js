@@ -1,4 +1,4 @@
-import { ENDLESS, PHASE, project } from './game.js';
+import { ENDLESS, RANGE, PHASE, project } from './game.js';
 import { $, $$, icon, tool, number, pad, intro, pausePanel, results } from './view.js';
 
 const set = (node, value) => {
@@ -103,9 +103,10 @@ export class Hud {
     node.classList.toggle('empty', !!d[30]);
     this.dock.hidden = !(h.save[4] && c.touch);
     const endless = d[1] === ENDLESS;
-    set(el.stage, endless ? 'Endless' : `Lv. ${pad(d[1]+1)} · ${card.rule===4 ? 'Crowns' : card.rule===3 ? 'Gold rush' : 'Target'}`);
+    const trial = d[1] === RANGE;
+    set(el.stage, trial ? 'Practice' : endless ? 'Endless' : `Lv. ${pad(d[1]+1)} · ${card.rule===4 ? 'Crowns' : card.rule===3 ? 'Gold rush' : 'Target'}`);
     set(el.count, d[7]);
-    set(el['out-of'], endless ? ' Ducks' : `/ ${card.goal}`);
+    set(el['out-of'], endless || trial ? ' Ducks' : `/ ${card.goal}`);
     set(el.remaining, endless ? `${d[6]} / 5 escaped` : card.seconds ? `${Math.ceil(d[4])}s left` : `${card.flock - d[5] + d[29]} remaining`);
     el.remaining.classList.toggle('critical', endless ? d[6] >= 4 : card.seconds ? d[4] <= 5 : false);
     set(el.points, number(d[9]));
@@ -149,6 +150,6 @@ export class Hud {
     this.note.hidden = !note;
     this.note.classList.toggle('bonus', !!d[32] && d[32] !== 7);
     if (note) set(this.note, note);
-    $('.target',node).classList.toggle('met',!endless && d[7] >= card.goal);
+    $('.target',node).classList.toggle('met',!endless && !trial && d[7] >= card.goal);
   }
 }

@@ -1,4 +1,4 @@
-import { ENDLESS, ZONES } from './game.js';
+import { ENDLESS, RANGE, ZONES } from './game.js';
 
 export const $ = (selector, node = document) => node.querySelector(selector);
 export const $$ = (selector, node = document) => Array.from(node.querySelectorAll(selector));
@@ -10,7 +10,7 @@ export const tool = (cmd, label, glyph, css = '') =>
   `<button class="icon-button ${css}" data-action="${cmd}" title="${label}" aria-label="${label}">${icon(glyph)}</button>`;
 const coin = value => `<span class="coins">${icon('coin')}${number(value)}</span>`;
 const stars = n => `<span class="stars" aria-label="${n} of 3 stars">${[1,2,3].map(k => `<i class="${k <= n ? 'lit' : ''}">${icon('star')}</i>`).join('')}</span>`;
-const levelTitle = (id, zone) => id === ENDLESS ? `Endless · ${zone}` : `Level ${pad(id + 1)} · ${zone}`;
+const levelTitle = (id, zone) => id === RANGE ? `Test fire · ${zone}` : id === ENDLESS ? `Endless · ${zone}` : `Level ${pad(id + 1)} · ${zone}`;
 
 export function objective({ rule, goal, flock, seconds }) {
   switch (rule) {
@@ -18,6 +18,7 @@ export function objective({ rule, goal, flock, seconds }) {
     case 3: return `Reach ${goal} · Gold counts twice`;
     case 4: return `Take down ${goal} crowned ducks`;
     case 6: return 'Keep going until five escape';
+    case 7: return `${seconds} seconds · Free practice`;
     default: return `Hit ${goal} of ${flock} ducks`;
   }
 }
@@ -65,7 +66,7 @@ function gunImage(i) {
   return `<span aria-hidden="true" class="gun-art" style="aspect-ratio:1122/${height};background-image:url(${src});background-position:50% ${y / (1402 - height) * 100}%"></span>`;
 }
 
-export function armory(h, selected) {
+export function armory(h, selected, practiceZone) {
   const info = h.info(3, selected);
   const [price, capacity, cycle, reload, cone] = info;
   const balance = h.save[1];
@@ -82,6 +83,12 @@ export function armory(h, selected) {
       </div>
       <div class="weapon-art">${gunImage(selected)}</div>
       <h3>${h.guns[selected]}</h3><p>${notes[selected]}</p>
+      ${h.hud[34] ? `<div class="range-bar">
+        <label>${icon('pin')}<select class="range-select" aria-label="Practice ground">
+          ${h.zones.map((zone,i) => `<option value="${i}" ${i===practiceZone?'selected':''}>${zone}</option>`).join('')}
+        </select>${icon('down')}</label>
+        ${btn('practice','Test fire','target','ghost','title="Try for 20 seconds without spending coins"')}
+      </div>` : ''}
     </div>
     <div class="mod-list">
       <div class="mod-heading"><h3>Upgrades</h3><span>${[...info.slice(8,12)].reduce((a,b)=>a+b)} / 12</span></div>
@@ -150,7 +157,7 @@ export function intro(h, touch) {
     touch ? 'Tap to shoot · Tap Focus to slow time' : 'Click to shoot · Hold Shift to slow time';
   return `<div class="brief">
     <div class="eyebrow">${icon('pin')}${levelTitle(hud[1], h.zones[hud[2]])}</div>
-    <h2>${current.name}</h2><h3>${objective(current)}</h3>
+    <h2>${hud[1]===RANGE ? h.guns[hud[28]] : current.name}</h2><h3>${objective(current)}</h3>
     <p>${instruction}</p><div class="start-line"><i></i></div>
   </div>`;
 }
@@ -166,13 +173,28 @@ export function pausePanel(h, canVR) {
       ${btn('shop','Armory','gun')}
       ${btn('settings','Settings','gear')}
       ${canVR ? btn('vr','Enter VR','vr') : ''}
-      ${btn('home','Main menu','home')}
+      ${hud[1]===RANGE ? btn('range-exit','Leave range','prev') : btn('home','Main menu','home')}
     </div>
   </div>`;
 }
 
 export function results(h) {
   const d=h.hud, won=d[21], endless=d[1]===ENDLESS, last=d[1]===35;
+  if (d[1] === RANGE) {
+    return `<div class="card result-card trial" role="group" aria-label="Practice results">
+      <div class="eyebrow">${icon('target')}Range report · ${h.zones[d[2]]}</div>
+      <h2>${h.guns[d[28]]}</h2>
+      ${gunImage(d[28])}
+      <div class="tally">
+        <div><strong>${d[8]}</strong>Ducks</div>
+        <div><strong>${d[24]}%</strong>Accuracy</div>
+        <div><strong>${d[11]}</strong>Best streak</div>
+        <div><strong>${number(d[9])}</strong>Score</div>
+      </div>
+      <div class="actions">${btn('next-gun','Next weapon','arrow','primary')}${btn('retry','Try again','restart')}</div>
+      <div class="minor-actions">${btn('range-exit','Armory','gun','link')}${btn('play','Campaign','play','link')}</div>
+    </div>`;
+  }
   const title=endless ? 'Flight over' : won ? last ? 'Season complete' : 'Level clear' : 'Try again';
   const main = won && !last ? btn('next','Next level','arrow','primary') : won && last ?
     btn('endless','Play endless','endless','primary') : btn('retry','Play again','restart','primary');

@@ -18,6 +18,7 @@ const CENTER: u32 = 12
 const SKIP: u32 = 13
 const MUSIC: u32 = 14
 const STEADY: u32 = 15
+const TEST_FIRE: u32 = 16
 const VICTORY: u32 = 69
 const DEFEAT: u32 = 70
 const PURCHASE: u32 = 71
@@ -51,9 +52,26 @@ pub fn setup(mut w: bxr.World) -> Game {
     Game { p, run, tracker: bxr.input.Tracker.new(), scene, board }
 }
 
+fn Game.can_practice(g: Game) -> bool {
+    g.run.phase == LODGE || g.run.phase == FINISHED
+        || (g.run.phase == PAUSED && (g.run.paused_from == READY || g.run.id == RANGE))
+}
+
 fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool {
     let phase = g.run.phase
     match action {
+        TEST_FIRE => {
+            if value >= GUNS * 6 || !g.can_practice() { return false }
+            let gun = value % GUNS
+            g.seed = (g.seed + 239) % 999983
+            g.run = start(g.p, RANGE, g.seed, value / GUNS)
+            g.run.weapon = gun
+            g.run.gun = g.p.gun(gun)
+            g.run.ammo = g.run.gun.capacity
+            g.hand = if g.p.lefty { 0 } else { 1 }
+            g.board.reset()
+            w.sound_near(SWISH, 0.36, 1.10)
+        }
         BEGIN => {
             if value > STAGES || (value != STAGES && value > g.p.completed()) { return false }
             g.seed = (g.seed + 239) % 999983
@@ -85,7 +103,8 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
             let bought = action == UPGRADE || !g.p.owns(value)
             let ok = if action == EQUIP { g.p.equip(value) } else { g.p.upgrade(value) }
             if !ok { return false }
-            g.run.gun = g.p.gun(g.p.selected)
+            if g.run.id != RANGE { g.run.weapon = g.p.selected }
+            g.run.gun = g.p.gun(g.run.weapon)
             // Switching guns during a pause doesn't grant a free reload.
             g.run.ammo = if g.run.paused_from == READY { g.run.gun.capacity } else { std.num.min(g.run.ammo, g.run.gun.capacity) }
             g.run.reload = std.f32.min(g.run.reload, g.run.gun.reload)
@@ -198,13 +217,13 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     if phase == PLAY && !tap {
         if fire { g.run.buffered = 0.115 }
         if g.run.buffered > 0.0 || (g.run.gun.auto && held) {
-            g.run.fire(mut w, g.aim.pos, g.aim.forward(), g.p.assist, g.hand, g.p.selected)
+            g.run.fire(mut w, g.aim.pos, g.aim.forward(), g.p.assist, g.hand, g.run.weapon)
         }
     } else if phase == READY && fire { g.run.ready = 0.0 }
     g.run.settle(mut g.p)
     if g.run.phase == FINISHED && phase != FINISHED {
         g.board.reset()
-        w.sound_near(if g.run.won || g.run.id == STAGES { VICTORY } else { DEFEAT }, 0.45, 1.0)
+        w.sound_near(if g.run.won || g.run.id >= STAGES { VICTORY } else { DEFEAT }, 0.45, 1.0)
     }
     draw_scene(mut g, mut w, f)
     if g.vr { draw_board(mut g, mut w, fire && !tap && phase == g.run.phase) }

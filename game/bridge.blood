@@ -74,6 +74,7 @@ pub fn bxr_hud(h: u64, mut out: [f32]) {
     if out.len() < 160 { return }
     let (lease, s) = open(h)
     write_status(s.game.run, s.game.p, mut out)
+    out[34] = bit(s.game.can_practice()).to_f32()
     close(move lease, move s)
 }
 
@@ -106,7 +107,7 @@ priv fn write_status(r: Round, p: Profile, mut out: [f32]) {
     out[25] = bit(r.record).to_f32()
     out[26] = r.fired.to_f32()
     out[27] = p.revision.to_f32()
-    out[28] = p.selected.to_f32()
+    out[28] = r.weapon.to_f32()
     out[29] = r.live().to_f32()
     out[30] = bit(r.exhausted).to_f32()
     out[31] = p.completed().to_f32()

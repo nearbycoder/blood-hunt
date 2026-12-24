@@ -198,10 +198,10 @@ fn Arsenal.draw(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, f: bxr.i
     w.set_shown(a.casing, false)
     w.set_shown(a.flash, false)
     if !shown { a.eject = 1.0; return }
-    let weapon = a.models[p.selected.to_u64()]
+    let weapon = a.models[r.weapon.to_u64()]
     if w.mesh_of(a.gun) != weapon { w.set_mesh(a.gun, weapon) }
     let side = if hand == 1 { 1.0f32 } else { -1.0f32 }
-    let len = length_of(p.selected)
+    let len = length_of(r.weapon)
     let loading = std.f32.sin(r.reload / r.gun.reload * std.f32.PI)
     let kick = r.recoil * r.recoil * (if p.steady { 0.15 } else { 1.0 })
     let pose = aim
@@ -209,7 +209,7 @@ fn Arsenal.draw(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, f: bxr.i
         let lens = std.f32.min(1.0, 1.0 / f.views[0].proj.x_axis.x)
         let x = f.desktop.cursor.x
         let y = f.desktop.cursor.y
-        let z = if p.selected == 2 { -0.315f32 } else { -0.245f32 }
+        let z = if r.weapon == 2 { -0.315f32 } else { -0.245f32 }
         let offset = v(lens * (0.275 * side + x * 0.041), -0.226 - loading * 0.092 + y * 0.021, z + kick * 0.049)
         let grip = angles(lens * (0.218 * side - 0.196 * x), 0.105 + y * 0.145, -side * (0.105 + loading * 0.75))
         pose = f.head.compose(bxr.input.Pose { pos: offset, rot: grip })
@@ -217,7 +217,7 @@ fn Arsenal.draw(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, f: bxr.i
     pose.rot = pose.rot.mul(rx(kick * 0.095 + loading * (if vr { -0.115 } else { 0.047 })))
     set(mut w, a.gun, pose.pos, pose.rot, math.Vec3.ONE)
     w.set_param(a.gun, kick * 0.19)
-    let support = if p.selected == 2 { 0.24f32 } else { 0.337f32 }
+    let support = if r.weapon == 2 { 0.24f32 } else { 0.337f32 }
     set(mut w, a.hand, pose.point(v(0.0, -0.028, -support + loading * 0.078)), pose.rot, v(side, 1.0, 1.0))
     let muzzle = pose.point(v(0.0, 0.0, -len))
     if r.recoil > 0.69 && !p.steady {

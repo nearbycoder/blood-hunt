@@ -143,3 +143,5 @@ kbd{font:700 14px/1 var(--caps);letter-spacing:.05em;padding:3px 6px 4px;border:
 .target.met .target-digits,.target.met svg{color:#a0ffc8}
 .callout.bonus{background:#ffca5a;color:#101c0c;border-color:#ffeeb8;text-shadow:none;animation:announce .2s ease-out}
 @keyframes announce{from{transform:translateX(-50%) scale(1.15) rotate(-3deg)}}
+.trial .gun-art{width:min(73%,44vh);margin:20px auto 16px;transform:rotate(5deg)}
+@media(max-height:560px){.trial .gun-art{display:none}}

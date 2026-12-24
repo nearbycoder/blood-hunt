@@ -53,7 +53,7 @@ fn launch(run: Round, width: f32) -> Bird {
     let rule = run.card.rule
     let kind = if n < 2 && run.id == 0 { MALLARD } else { (rand(seed, n, 0) * 3.0).to_u32() }
     if (rule == GOLD && n % 3 == 1) || (rule != ACES && n % 9 == 7) { kind = GOLDEN }
-    if (rule == ACES && n % 3 == 0) || ((rule == ENDLESS || rule == STORM) && n % 10 == 9) { kind = KING }
+    if (rule == PRACTICE && n % 6 == 4) || (rule == ACES && n % 3 == 0) || ((rule == ENDLESS || rule == STORM) && n % 10 == 9) { kind = KING }
     let challenge = if rule == ENDLESS { unit(run.bag.to_f32() / 65.0) } else { 0.0 }
     let side: f32 = if (n + seed) % 2 == 0 { 1.0 } else { -1.0 }
     let route = (n + run.id) % 5

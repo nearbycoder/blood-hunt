@@ -1,5 +1,5 @@
 import { supportedModes } from '../host/xr/session.js';
-import { Hunt, ENDLESS, SAVE, PHASE } from './game.js';
+import { Hunt, ENDLESS, RANGE, SAVE, PHASE } from './game.js';
 import { Runtime } from './runtime.js';
 import { $, $$, icon, number, tool, btn, regions, missions, armory, settings, headset, bindings } from './view.js';
 
@@ -11,7 +11,7 @@ const strip = $('#regions');
 const links = $$('#links a');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let tab = matchMedia('(pointer:coarse)').matches ? 1 : 0;
-let zone = 0, weapon = 0, lastFocus, notifyTimer, dialogType = '';
+let zone = 0, weapon = 0, practiceZone = 0, lastFocus, notifyTimer, dialogType = '';
 let runtime;
 export let hunt;
 
@@ -91,7 +91,7 @@ function showZone(id, scroll = true, smooth = true) {
 }
 
 function showArmory() {
-  const html = armory(hunt,weapon);
+  const html = armory(hunt,weapon,practiceZone);
   $('#equipment').innerHTML = html;
   $('#balance').textContent = number(hunt.save[1]);
   if (modal.open && dialogType === 'shop') {
@@ -110,11 +110,11 @@ function returnHome() {
   else $('.hero [data-action="play"]').focus({preventScroll:true});
 }
 
-function play(stage) {
+function play(stage, gun=weapon, ground=practiceZone) {
   if (hunt.phase === PHASE.home) lastFocus = modal.open ? $('.hero [data-action="play"]') : document.activeElement;
   modal.close();
   menu(false);
-  runtime.play(stage);
+  runtime.play(stage,gun,ground);
 }
 
 async function vrDialog(message = '') {
@@ -177,7 +177,18 @@ async function handle(trigger) {
     case 'play': play(hunt.next); break;
     case 'endless': play(ENDLESS); break;
     case 'level': play(id); break;
-    case 'retry': play(hunt.hud[1]); break;
+    case 'retry': play(hunt.hud[1],hunt.hud[28],hunt.hud[2]); break;
+    case 'practice': play(RANGE); break;
+    case 'next-gun': play(RANGE,(hunt.hud[28]+1) % hunt.guns.length,hunt.hud[2]); break;
+    case 'range-exit': {
+      const selected = hunt.hud[28];
+      runtime.exit();
+      weapon = selected;
+      showArmory();
+      location.hash = 'armory';
+      $('#armory').scrollIntoView();
+      break;
+    }
     case 'next': play(hunt.hud[1]+1); break;
     case 'zone': showZone(id); break;
     case 'prev-zone': showZone(zone-1); break;
@@ -220,10 +231,10 @@ async function handle(trigger) {
       dialog('bindings',`<h2 id="dialog-title">Controls</h2><div class="bindings">${bindings(tab)}</div><div class="actions">${btn('settings','Settings','prev')}</div>`);
       break;
     case 'shop':
-      weapon = hunt.save[3];
+      weapon = hunt.hud[1] === RANGE ? hunt.hud[28] : hunt.save[3];
       dialog('shop',`<div class="eyebrow">${icon('shells')} Loadout</div><div class="section-head">
         <h2 id="dialog-title">The armory</h2><div class="wallet">${icon('coin')}<span>${number(hunt.save[1])}</span></div></div>
-        <div class="shop">${armory(hunt,weapon)}</div><div class="actions">${btn('close','Back to hunt','prev')}</div>`);
+        <div class="shop">${armory(hunt,weapon,practiceZone)}</div><div class="actions">${btn('close','Back to hunt','prev')}</div>`);
       break;
     case 'refresh': location.reload(); break;
   }
@@ -273,6 +284,12 @@ async function init() {
 
 const ready = init().catch(fail);
 $('#nav-toggle').addEventListener('click',()=>menu(!nav.classList.contains('expanded')));
+document.addEventListener('change', e => {
+  if (e.target.matches('.range-select')) {
+    practiceZone = Number(e.target.value);
+    for (const select of $$('.range-select')) select.value = String(practiceZone);
+  }
+});
 document.addEventListener('click', async e => {
   if (!e.composedPath().includes($('#nav-toggle')) && nav.classList.contains('expanded')) menu(false);
   if (e.target === modal) { modal.close(); return; }

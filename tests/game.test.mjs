@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Experience} from '../docs/host/core.js';
-import {Hunt, flatView, project, PHASE, ENDLESS, ZONES} from '../docs/js/game.js';
+import {Hunt, flatView, project, PHASE, ENDLESS, RANGE, ZONES} from '../docs/js/game.js';
 import * as abi from '../docs/host/abi.js';
 
 const bytes = readFileSync(new URL('../docs/hunt.wasm',import.meta.url));
@@ -56,7 +56,7 @@ test('the shipped module is standalone and its complete catalog is available', (
   assert.ok(h.x.wants & abi.WANT_VR);
   assert.ok(h.x.wants & abi.WANT_HANDS);
   assert.equal(h.zones.length, ZONES.length);
-  assert.equal(new Set(h.stages.map(s=>s.name)).size,37);
+  assert.equal(new Set(h.stages.map(s=>s.name)).size,RANGE+1);
   assert.equal(new Set(h.guns).size,8);
   assert.equal(h.mods.length,4);
   assert.equal(h.next,0);
@@ -183,4 +183,31 @@ test('pause, reload, focus and seated movement keep their invariants', () => {
   for(let i=0;i<35;i++) tick(h);
   assert.equal(h.hud[12],2);
   assert.equal(h.hud[14],0);
+});
+test('a field test can borrow any weapon without changing the profile', () => {
+  const h=boot(), initial=h.save.slice();
+  assert.equal(h.action('start',RANGE),false);
+  assert.equal(h.action('practice',ZONES.length * 8),false);
+  for (let trial=0;trial<ZONES.length * 8;trial++) {
+    assert.equal(h.action('practice',trial),true);
+    assert.equal(h.hud[1],RANGE);
+    assert.equal(h.hud[2],Math.floor(trial/8));
+    assert.equal(h.hud[28],trial%8);
+    assert.equal(h.hud[12],h.info(3,trial%8)[1]);
+    h.action('skip');
+    for (let i=0;i<240 && h.phase!==PHASE.results;i++) {
+      const point=target(h);
+      tick(h,{dt:.1,keys:point?4:0,point:point || [0,0]});
+    }
+    assert.equal(h.phase,PHASE.results);
+    assert.ok(h.hud[8]>0);
+    assert.equal(h.hud[23],0);
+    assert.deepEqual(h.save,initial);
+  }
+  h.action('start',0);
+  assert.equal(h.hud[28],0);
+  h.action('skip');
+  tick(h);
+  h.action('pause');
+  assert.equal(h.action('practice',7),false,'cannot overwrite an active campaign run');
 });
