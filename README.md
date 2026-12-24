@@ -93,7 +93,7 @@ npm test
 npm run test:web
 ```
 
-- `npm run build` compiles the Blood sources and checks that the result has no host imports before replacing `docs/hunt.wasm`. It also regenerates `docs/offline-files.js`. For a website-only change, run `node tools/offline.mjs` to refresh the offline inventory. Check it with `node tools/offline.mjs --check`.
+- `npm run build` compiles the Blood sources in a fresh compiler database and checks that the result has no host imports before replacing `docs/hunt.wasm`. It also regenerates `docs/offline-files.js`. For a website-only change, run `node tools/offline.mjs` to refresh the offline inventory. Check it with `node tools/offline.mjs --check`.
 - Run `node tools/portraits.mjs` after changing the fox or legendary birds to render all nine portraits in Chrome.
 - `npm test` runs the native Blood tests, rebuilds the module and runs the WebAssembly suite. It clears the full campaign twice, once with projected pointer input and once with a fixed seated head pose and alternating left and right controllers. It also exercises all 144 upgrades, all 216 practice combinations and migration from the 36-level release.
 - `npm run test:web` needs Google Chrome. Playwright drives mouse and multitouch play, the three-wave finale, purchases, reloads, save transfers, audio, graphics fallback and [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) Quest 3 emulation. Use `SOFTWARE=1 npm run test:web` for SwiftShader or `HUNT_URL=https://nearbycoder.github.io/blood-hunt/ npm run test:web` against a deployment. The tests use disposable browser contexts.
