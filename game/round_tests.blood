@@ -100,3 +100,96 @@ test "transactions cannot overspend and a save round trips" {
     q.restore(data)
     assert q.selected == 0 && q.rank(0, 1) == 3
 }
+
+// Set up one isolated crossing at eye level. Scoring, inventory, weapon
+// effects and hit resolution all use the same fire path as a controller.
+priv fn aimed_shot(mut r: Round, mut w: bxr.World, kind: u32) {
+    r.phase = PLAY
+    r.cycle = 0.0
+    r.birds[0] = Bird { state: FLYING, kind, pos: v(0.0, 1.6, -7.0), hp: if kind == KING { 2 } else { 1 } }
+    r.fire(mut w, v(0.0, 1.6, 0.0), v(0.0, 0.0, -1.0), false, 1, r.weapon)
+}
+
+priv fn missed_shot(mut r: Round, mut w: bxr.World) {
+    r.cycle = 0.0
+    r.fire(mut w, v(0.0, 1.6, 0.0), math.Vec3.Z, false, 1, r.weapon)
+}
+
+test "a frost shield absorbs one break without protecting accuracy" {
+    let w = bxr.World.new()
+    let p = Profile { owned: 65, selected: 6 }
+    let r = start(p, 37, 12, 0)
+    r.focus = 0.0
+    aimed_shot(mut r, mut w, FROST)
+    aimed_shot(mut r, mut w, FROST)
+    assert r.shield && r.focus == FOCUS_TIME && r.progress == 2
+    missed_shot(mut r, mut w)
+    assert !r.shield && r.combo == 2 && r.message == SAVED_STREAK
+    missed_shot(mut r, mut w)
+    assert r.combo == 0 && r.best == 2 && r.accuracy() == 50
+    aimed_shot(mut r, mut w, FROST)
+    r.birds[0] = Bird { state: FLYING, duration: 2.0, age: 1.99 }
+    r.advance(mut w, 0.02, false, 0.6)
+    assert r.combo == 1 && r.escaped == 1 && !r.shield
+    let q = start(p, 36, 13, 0)
+    aimed_shot(mut q, mut w, FROST)
+    assert !q.shield
+}
+
+test "specialists must catch the right birds and the clock rewards gold once" {
+    let w = bxr.World.new()
+    let p = Profile { owned: 129, selected: 7 }
+    let gold = start(p, 41, 8, 0)
+    aimed_shot(mut gold, mut w, MALLARD)
+    assert gold.bag == 1 && gold.progress == 0
+    aimed_shot(mut gold, mut w, GOLDEN)
+    assert gold.progress == 1
+    let rush = start(p, 44, 8, 0)
+    let time = rush.clock
+    aimed_shot(mut rush, mut w, GOLDEN)
+    aimed_shot(mut rush, mut w, TEAL)
+    assert rush.progress == 2 && rush.clock == time + 2.0
+    let royals = start(p, 53, 8, 0)
+    aimed_shot(mut royals, mut w, GOLDEN)
+    aimed_shot(mut royals, mut w, KING)
+    assert royals.bag == 2 && royals.progress == 1
+    let precise = start(p, 48, 8, 0)
+    aimed_shot(mut precise, mut w, TEAL)
+    missed_shot(mut precise, mut w)
+    missed_shot(mut precise, mut w)
+    assert precise.bag == 1 && precise.progress == 0
+    let red = start(p, 73, 8, 0)
+    aimed_shot(mut red, mut w, MALLARD)
+    assert red.progress == 0 && red.ammo < red.gun.capacity
+    aimed_shot(mut red, mut w, FIREBIRD)
+    assert red.progress == 1 && red.ammo == red.gun.capacity
+}
+
+test "arcade relic perks and three-wave finale scoring" {
+    let w = bxr.World.new()
+    let p = Profile { owned: 4095, selected: 8 }
+    let water = start(p, 39, 5, 0)
+    water.focus = 0.0
+    aimed_shot(mut water, mut w, MALLARD)
+    assert water.focus == 0.80
+    p.selected = 9
+    let beam = start(p, 39, 5, 0)
+    aimed_shot(mut beam, mut w, MALLARD)
+    assert beam.score == 150 && beam.progress == beam.score
+    p.selected = 10
+    let wind = start(p, 50, 5, 0)
+    for i in 1..4u64 {
+        wind.birds[i] = Bird { state: FLYING, kind: KING, hp: 2, pos: v(0.28 * i.to_f32(), 1.6, -7.0) }
+    }
+    aimed_shot(mut wind, mut w, KING)
+    assert wind.bag == 4 && wind.fired == 1 && wind.message == QUAD
+    p.selected = 11
+    let moon = start(p, 107, 5, 0)
+    aimed_shot(mut moon, mut w, TEAL)
+    aimed_shot(mut moon, mut w, KING)
+    aimed_shot(mut moon, mut w, GOLDEN)
+    assert moon.ammo == moon.gun.capacity - 2
+    assert moon.progress == 5
+    aimed_shot(mut moon, mut w, FIREBIRD)
+    assert moon.progress == 8 && moon.bag == 4 && moon.ammo == moon.gun.capacity
+}

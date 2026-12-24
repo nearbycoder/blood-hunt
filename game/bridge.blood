@@ -116,6 +116,7 @@ priv fn write_status(r: Round, p: Profile, mut out: [f32]) {
     out[31] = p.completed().to_f32()
     out[32] = r.message.to_f32()
     out[33] = r.ttl
+    out[35] = bit(r.shield).to_f32()
     // World anchors for score popups and projected target accessibility tests.
     for i in 0..SLOTS {
         let b = r.birds[i]

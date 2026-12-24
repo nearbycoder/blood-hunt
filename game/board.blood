@@ -332,7 +332,8 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round) {
         b.line(mut w, goal, -0.802, DASH_Y + 0.045, 0.049, if complete { MINT } else { PAPER }, 0.55)
         b.line(mut w, sub, -0.802, DASH_Y - 0.065, 0.037, DULL, 0.51)
         b.line(mut w, score, -0.20, DASH_Y + 0.045, 0.049, AMBER, 0.53)
-        b.line(mut w, "Streak   ${r.combo}", -0.20, DASH_Y - 0.065, 0.037, PAPER, 0.53)
+        let chain = if r.shield { "Shield   ${r.combo} streak" } else { "Streak   ${r.combo}" }
+        b.line(mut w, chain, -0.20, DASH_Y - 0.065, 0.037, if r.shield { MINT } else { PAPER }, 0.53)
         b.line(mut w, shots, 0.36, DASH_Y + 0.045, 0.047, PAPER, 0.48)
         b.plate(mut w, 0.36, DASH_Y - 0.063, 0.42, 0.046, 5, 0.023)
         b.plate(mut w, 0.36, DASH_Y - 0.063, 0.42, 0.040, 6, 0.034)

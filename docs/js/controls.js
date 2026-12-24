@@ -22,7 +22,9 @@ export class Controls {
       this.touch = e.pointerType === 'touch';
     };
     canvas.addEventListener('pointerdown', e => {
-      if (e.pointerType === 'touch' && !e.isPrimary) return;
+      // The first finger may belong to a dock control. Track the first
+      // pointer on the canvas independently of the browser's primary finger.
+      if (e.pointerType === 'touch' && this.held && this.pointer !== e.pointerId) return;
       e.preventDefault();
       canvas.focus({preventScroll: true});
       canvas.setPointerCapture(e.pointerId);
@@ -34,14 +36,19 @@ export class Controls {
       } else if (e.button === 2) this.secondary = true;
     });
     canvas.addEventListener('pointermove', e => {
-      if (e.isPrimary) point(e);
+      if (e.pointerType === 'touch' ? e.pointerId === this.pointer : e.isPrimary) point(e);
       if (e.pointerType === 'mouse') {
+        // Chorded mouse buttons report the additional press as pointermove.
+        if (e.button === 0 && (e.buttons & 1) && !this.held) {
+          this.pulse = this.held = true;
+          this.pointer = e.pointerId;
+        }
         if (!(e.buttons & 1)) this.held = false;
         this.secondary = !!(e.buttons & 2);
       }
     });
     const release = e => {
-      if (e.pointerId === this.pointer) this.held = false;
+      if (e.pointerId === this.pointer) { this.held = false; this.pointer = -1; }
       if (e.pointerType === 'mouse') this.secondary = false;
     };
     for (const event of ['pointercancel','pointerup','lostpointercapture']) canvas.addEventListener(event, release);

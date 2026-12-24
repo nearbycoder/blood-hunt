@@ -35,7 +35,7 @@ The entire game runs on a static website. Open the [game](https://nearbycoder.gi
 | Act | Levels | What to expect |
 | --- | --- | --- |
 | I · Home Waters | 1–36 | Learn the rhythm of pairs and triple flights. Race the clock, chase gold and hunt crowns from Ember Marsh to Ashfall Caldera. |
-| II · Wild Frontiers | 37–72 | Pursue streaks and high scores, pick the gold duck in a pair or race the royal flock. Overtime grants two seconds per gold. In Clean Shot, a miss takes one hit off your tally. Blue crests refill Focus. |
+| II · Wild Frontiers | 37–72 | Pursue streaks and high scores, pick the gold duck in a pair or race the royal flock. Overtime grants two seconds per gold. In Clean Shot, a miss takes one hit off your tally. Blue crests refill Focus. In Hot Streak they also shield the streak from one miss or escape. |
 | III · Legends | 73–108 | Red phoenixes refill your weapon. Track looping flights above a crystal cavern, sky islands and a glacial moon. Finish with three waves over Blood Moon Lake. Gold and crowns earn two marks, phoenixes three and other birds one. |
 
 Riptide restores double Focus on catches. Sunstrike awards 50% more points for precise, single-target play. Cyclone has the widest spread. Blood Moon returns a shell for every third catch in an unbroken streak.
@@ -66,8 +66,8 @@ npm run test:web
 ```
 
 - `npm run build` compiles the Blood sources and checks that the result has no host imports before replacing `docs/hunt.wasm`.
-- `npm test` runs the native Blood tests, rebuilds the module and runs the WebAssembly suite. It shoots at projected world positions across the campaign and exercises the save format and all 144 upgrades, all 216 practice combinations and migration from the 36-level release.
-- `npm run test:web` needs Google Chrome. Playwright drives mouse and touch play, purchases, reloads, graphics fallback and [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) Quest 3 emulation. Use `SOFTWARE=1 npm run test:web` for SwiftShader or `HUNT_URL=https://nearbycoder.github.io/blood-hunt/ npm run test:web` against a deployment. The tests use disposable browser contexts.
+- `npm test` runs the native Blood tests, rebuilds the module and runs the WebAssembly suite. It clears the full campaign twice, once with projected pointer input and once with a fixed seated head pose and alternating left and right controllers. It also exercises all 144 upgrades, all 216 practice combinations and migration from the 36-level release.
+- `npm run test:web` needs Google Chrome. Playwright drives mouse and multitouch play, purchases, reloads, audio, graphics fallback and [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) Quest 3 emulation. Use `SOFTWARE=1 npm run test:web` for SwiftShader or `HUNT_URL=https://nearbycoder.github.io/blood-hunt/ npm run test:web` against a deployment. The tests use disposable browser contexts.
 - Emulation checks interaction and rendering paths. Use a physical headset to assess comfort, controller feel and sustained frame rate. The game asks for 90 Hz and uses Blood XR's adaptive resolution and foveation support.
 
 ## Where to change things

@@ -35,7 +35,7 @@ export class Hunt {
     });
     this.guns = Array.from({ length: 12 }, (_, i) => this.label(3, i));
     this.mods = Array.from({ length: 4 }, (_, i) => this.label(4, i));
-    this.messages = Array.from({ length: 16 }, (_, i) => this.label(5,i));
+    this.messages = Array.from({ length: 18 }, (_, i) => this.label(5,i));
     this.revision = -1;
     this.read();
   }

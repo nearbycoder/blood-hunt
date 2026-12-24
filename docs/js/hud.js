@@ -111,8 +111,9 @@ export class Hud {
     set(el.remaining, endless ? `${d[6]} / 5 escaped` : card.seconds ? `${Math.ceil(d[4])}s left` : `${card.flock - d[5] + d[29]} remaining`);
     el.remaining.classList.toggle('critical', endless ? d[6] >= 4 : card.seconds ? d[4] <= 5 : false);
     set(el.points, number(d[9]));
-    this.streak.hidden = d[10] < 2;
-    if (d[10] >= 2) set(this.streak, `${d[10]} streak  ×${Math.min(5,Math.ceil(d[10]/3))}`);
+    this.streak.hidden = d[10] < 2 && !d[35];
+    this.streak.classList.toggle('shield',!!d[35]);
+    if (!this.streak.hidden) set(this.streak, d[35] ? `${d[10]} streak · Shield` : `${d[10]} streak  ×${Math.min(5,Math.ceil(d[10]/3))}`);
     this.bar.style.transform = `scaleX(${d[19]})`;
     if (d[30]) c.toggle = false;
     const pressed = String(!!d[20]);

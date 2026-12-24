@@ -225,7 +225,7 @@ fn mission(c: Stage) -> str {
         RUSH => "Hit ${c.goal} ducks in ${c.timer.to_u32()} seconds."
         PRACTICE => "20 seconds. No coins or saves."
         ENDLESS => "Five escapes end your run."
-        STREAK => "Hit ${c.goal} ducks in a row."
+        STREAK => "Build a streak of ${c.goal}."
         CHASE => "Score ${c.goal} points in ${c.flock} ducks."
         GILDED => "Hit ${c.goal} golden ducks."
         OVERTIME => "Hit ${c.goal} ducks. Gold adds 2 seconds."
@@ -241,7 +241,7 @@ fn instruction(rule: u32) -> str {
     match rule {
         ACES | ROYALS => "Crowns take two standard hits or one heavy hit."
         STORM => "Watch for groups of three."
-        STREAK => "A miss or an escape breaks the streak."
+        STREAK => "Blue crests shield one miss or escape."
         CHASE => "Every three catches raise your multiplier."
         GILDED => "One golden duck in every pair."
         OVERTIME => "The clock keeps running during Focus."

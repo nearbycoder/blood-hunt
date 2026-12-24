@@ -34,6 +34,8 @@ const PENALTY: u32 = 12
 const GOLD_WAVE: u32 = 13
 const FIRE_WAVE: u32 = 14
 const KING_WAVE: u32 = 15
+const SHIELDED: u32 = 16
+const SAVED_STREAK: u32 = 17
 
 fn hint(id: u32) -> str {
     match id {
@@ -52,6 +54,8 @@ fn hint(id: u32) -> str {
         GOLD_WAVE => "1 / 3   Gold flight"
         FIRE_WAVE => "2 / 3   Phoenix flight"
         KING_WAVE => "3 / 3   Last stand"
+        SHIELDED => "Streak shield ready"
+        SAVED_STREAK => "Streak saved!"
         _ => ""
     }
 }
@@ -77,6 +81,7 @@ struct Round {
     fired: u32 = 0
     connected: u32 = 0
     combo: u32 = 0
+    shield: bool = false
     best: u32 = 0
     golds: u32 = 0
     ammo: u32 = 0
@@ -157,7 +162,11 @@ priv fn Round.down(mut r: Round, idx: u64) -> u32 {
         CHASE => { r.progress = r.score }
         _ => { r.progress += 1 }
     }
-    if b.kind == FROST { r.focus = FOCUS_TIME; r.exhausted = false }
+    if b.kind == FROST {
+        r.focus = FOCUS_TIME
+        r.exhausted = false
+        if r.card.rule == STREAK { r.shield = true }
+    }
     if b.kind == FIREBIRD { r.ammo = r.gun.capacity }
     if r.weapon == 11 && r.combo % 3 == 0 { r.ammo = std.num.min(r.gun.capacity, r.ammo + 1) }
     r.last_kind = b.kind
@@ -175,6 +184,15 @@ priv fn Round.down(mut r: Round, idx: u64) -> u32 {
 fn Round.announce(mut r: Round, message: u32) {
     r.message = message
     r.ttl = if message == FLEW_AWAY { 0.62 } else { 0.90 }
+}
+
+/// A hot streak permits one earned reprieve. Accuracy and escapes still
+/// reflect what happened. Shields never stack or carry between hunts.
+priv fn Round.break_streak(mut r: Round) {
+    if r.shield {
+        r.shield = false
+        r.announce(SAVED_STREAK)
+    } else { r.combo = 0 }
 }
 
 fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, help: bool, hand: u32, gun_id: u32) {
@@ -216,7 +234,7 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
         }
     }
     if selected == 0 {
-        r.combo = 0
+        r.break_streak()
         r.marker = -0.20
         if r.card.rule == CLEAN && r.progress > 0 { r.progress -= 1; r.announce(PENALTY) }
     } else {
@@ -227,7 +245,7 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
         else if needed && r.progress >= r.card.goal && r.card.rule != ENDLESS { r.announce(CLEARED) }
         else if r.last_kind == GOLDEN && r.card.rule == OVERTIME { r.announce(EXTRA_TIME) }
         else if r.last_kind == GOLDEN && r.id != RANGE { r.announce(GOLD_HIT) }
-        else if r.last_kind == FROST { r.announce(RECHARGED) }
+        else if r.last_kind == FROST { r.announce(if r.shield { SHIELDED } else { RECHARGED }) }
         else if r.last_kind == FIREBIRD { r.announce(RESTOCKED) }
         else if r.last_kind == KING { r.announce(CROWNED) }
         // Give quick players the next flight sooner, without changing the
@@ -299,7 +317,7 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
         if old == FLYING && r.birds[i].state == FREE && r.phase == PLAY && !(r.card.rule == ENDLESS && r.escaped >= 5) {
             if r.message == 0 { r.announce(FLEW_AWAY) }
             r.escaped += 1
-            r.combo = 0
+            r.break_streak()
         }
     }
     r.separate(world_dt)
