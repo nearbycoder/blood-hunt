@@ -32,10 +32,11 @@ export async function open(t,{width=1280,height=760,phone=false,headset=false,no
     launch.env={...process.env,MOZ_APP_DATA:app,MOZ_LOCAL_APP_DATA:local};
   }
   browser=await engine.launch({headless:true,...launch});
-  const page = await browser.newPage({
+  const context = await browser.newContext({
     viewport:{width,height}, deviceScaleFactor:process.env.SOFTWARE ? .3 : 1,
     hasTouch:phone, isMobile:phone && engine!==firefox,
   });
+  const page = await context.newPage();
   page.setDefaultTimeout(20000);
   page.on('pageerror',err=>errors.push(err.message));
   page.on('response',r=>{ if (r.status() >= 400) errors.push(r.status()+' '+r.url()); });

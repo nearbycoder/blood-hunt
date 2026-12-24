@@ -4,6 +4,16 @@ import {open} from './browser.mjs';
 
 async function quest(t,options={}) {
   const {page,act,live} = await open(t,{width:1120,height:560,headset:true,...options});
+  if (options.offline) {
+    await act('offline','#guide');
+    await act('offline-save','dialog');
+    await page.waitForSelector('#guide .offline-link[data-mode="ready"]',{timeout:60000});
+    await page.context().setOffline(true);
+    await page.reload();
+    await page.waitForSelector('html[data-loaded]');
+    await page.evaluate(async()=>{window.hunt=(await import('./js/main.js')).hunt;});
+    assert.equal(await page.evaluate(()=>navigator.onLine),false);
+  }
   await act('vr');
   await act('launch-vr','dialog');
   await page.waitForFunction(()=>hunt.x.input[3]===1 && hunt.x.input[312]===1);
@@ -144,8 +154,8 @@ test('Quest previews locked fox gear, equips a cap and switches back to the newe
   await select(-.492,1.65);
   await page.waitForFunction(()=>hunt.phase===2);
 });
-test('the Quest hunt log can start a legendary practice flight and track armor hits',async t=>{
-  const {page,select,click,aim,hold,live}=await quest(t);
+test('the Quest hunt log can start offline and track armor hits in a legendary practice flight',async t=>{
+  const {page,select,click,aim,hold,live}=await quest(t,{offline:true});
   await select(.66,1.025);
   await select(0,1.074);
   await select(.66,1.38);

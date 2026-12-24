@@ -22,3 +22,4 @@ if (WebAssembly.Module.imports(module).length) throw new Error('Expected a stand
 chmodSync(out + '.fresh', 0o644);
 renameSync(out + '.fresh', out);
 console.log('Blood Hunt', bytes.length, 'bytes,', gzipSync(bytes).length, 'gzipped');
+await import('./offline.mjs');

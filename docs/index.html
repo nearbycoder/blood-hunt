@@ -16,6 +16,8 @@
   <meta property="og:url" content="https://nearbycoder.github.io/blood-hunt/">
   <meta property="og:type" content="website">
   <title>Blood Hunt — Arcade duck hunting for web &amp; VR</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="assets/app-192.png">
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="preload" href="assets/art/mobile.webp" media="(max-aspect-ratio: 9/10)" as="image" fetchpriority="high">
   <link rel="preload" href="assets/art/cover.webp" media="(aspect-ratio > 9/10)" as="image" fetchpriority="high">
@@ -120,6 +122,7 @@
                 <button class="btn primary" data-action="play"><svg><use href="assets/icons.svg#play"/></svg><span>Play now</span></button>
                 <button class="btn ghost" data-action="settings"><svg><use href="assets/icons.svg#gear"/></svg>Settings</button>
               </div>
+              <button class="btn link offline-link" hidden data-action="offline"></button>
             </div>
             <div class="bindings" id="guide-controls"></div>
           </div>

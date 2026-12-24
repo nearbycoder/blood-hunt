@@ -332,3 +332,23 @@ export function legendCards(h) {
     </button>`;
   }).join('');
 }
+export function offlinePanel(mode) {
+  const [title,detail] = {
+    available:['Play offline','Keep all 108 hunts, scenery and audio in this browser. The full download takes about 14 MB.'],
+    saving:['Downloading…','Keep this tab open while the game checks and saves every file. You can play while it downloads.'],
+    ready:['Ready offline','Open this site on this device to play without Wi-Fi. Updates finish installing after you close your game tabs.'],
+    retry:['Download interrupted','Check your connection and available storage. Try again to save the full 14 MB game.'],
+    confirm:['Remove files?','You’ll need a connection to play again. Your progress, purchases and records stay on this device.'],
+    removing:['Removing…','Clearing game files from this browser. Your progress stays on this device.'],
+  }[mode];
+  const choose = mode==='confirm' ? btn('offline-remove','Remove','x') :
+    mode==='ready' ? btn('offline-confirm','Remove files','','link') :
+    mode==='saving'||mode==='removing' ? '' : btn('offline-save',mode==='retry'?'Retry':'Download','download','primary');
+  return `<div class="eyebrow">${icon(mode==='ready'?'check':'download')} Offline play</div>
+    <h2 id="dialog-title">${title}</h2>
+    <div class="offline-art" aria-hidden="true">
+      ${['ember','aurora','bloodmoon'].map(id=>`<img src="assets/art/${id}.webp" alt="">`).join('')}
+    </div>
+    <p role="status">${detail}</p>
+    <div class="actions">${choose}${btn('close',mode==='confirm'?'Keep files':'Done','check',mode==='ready'||mode==='confirm'?'primary':'ghost')}</div>`;
+}

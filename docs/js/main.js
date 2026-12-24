@@ -1,8 +1,9 @@
 import { supportedModes } from '../host/xr/session.js';
 import { Hunt, ENDLESS, RANGE, SAVE, LEGACY_SAVE, PHASE } from './game.js';
 import { Runtime } from './runtime.js';
+import { Offline } from './offline.js';
 import { LINK, pack, unpack, summary, previous, applySave } from './progress.js';
-import { $, $$, icon, number, tool, btn, acts, regions, missions, armory, settings, headset, bindings, logbook, review, wardrobe, legends, legendCards } from './view.js';
+import { $, $$, icon, number, tool, btn, acts, regions, missions, armory, settings, headset, bindings, logbook, review, wardrobe, legends, legendCards, offlinePanel } from './view.js';
 
 const LIVE = 'https://nearbycoder.github.io/blood-hunt/';
 const modal = $('#modal');
@@ -14,6 +15,25 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let tab = matchMedia('(pointer:coarse)').matches ? 1 : 0;
 let zone = 0, weapon = 0, practiceZone = 0, lastFocus, notifyTimer, dialogType = '';
 let runtime, offered;
+const offline = new Offline(mode=>{
+  const saved=mode==='ready' && document.querySelector('.offline-link[data-mode="saving"]');
+  showOfflineLinks(mode);
+  if (modal.open && dialogType==='offline' && mode!=='hidden') {
+    dialog('offline',offlinePanel(mode));
+  } else if (saved) {
+    notice('Ready for offline play');
+  }
+});
+
+function showOfflineLinks(mode) {
+  const ready=mode==='ready';
+  const label=ready?'Ready offline':mode==='saving'?'Downloading…':mode==='removing'?'Removing…':'Play offline · 14 MB';
+  for (const button of $$('.offline-link')) {
+    button.hidden=mode==='hidden';
+    button.dataset.mode=mode;
+    button.innerHTML=icon(ready?'check':'download') + label;
+  }
+}
 export let hunt;
 
 function updateNav() {
@@ -310,9 +330,15 @@ async function handle(trigger) {
       else await document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>notice('Fullscreen is unavailable here'));
       runtime.canvas.focus();
       break;
+    case 'offline': dialog('offline',offlinePanel(offline.mode)); break;
+    case 'offline-confirm': dialog('offline',offlinePanel('confirm')); break;
+    case 'offline-save': await offline.save(); break;
+    case 'offline-remove': await offline.remove(); break;
     case 'settings':
       dialog('settings',`<div class="eyebrow">${icon('gear')} Preferences</div><h2 id="dialog-title">Settings</h2>${settings(hunt)}
-        <div class="actions">${btn('close','Done','check','primary')}${btn('help','Controls','book')}</div>`);
+        <div class="actions">${btn('close','Done','check','primary')}${btn('help','Controls','book')}</div>
+        <button class="btn link offline-link" data-action="offline" hidden></button>`);
+      showOfflineLinks(offline.mode);
       break;
     case 'help':
       dialog('bindings',`<h2 id="dialog-title">Controls</h2><div class="bindings">${bindings(tab)}</div><div class="actions">${btn('settings','Settings','prev')}</div>`);
@@ -357,6 +383,7 @@ async function init() {
   };
   runtime = new Runtime(hunt,returnHome,fail);
   refreshProfile();
+  offline.check();
   readLink();
   addEventListener('hashchange',readLink);
   if (location.hash === '#legends' || links.some(a => a.hash === location.hash)) $(location.hash).scrollIntoView({behavior:'instant'});

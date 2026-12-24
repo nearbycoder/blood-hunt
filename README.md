@@ -56,6 +56,12 @@ Choose a bird in the [field guide](https://nearbycoder.github.io/blood-hunt/#leg
 
 Your spotter watches the flock and wags its tail after a catch. Earn nine stars for a ranger cap. Completing the three acts unlocks pilot goggles, an outlaw hat and a ruby crown, in that order. Collect all 324 stars for the star crown. The fox wears your newest reward automatically. Choose **Hunt log → Fox gear** to preview all six looks or pin a favourite. In VR, choose **Fox gear** on the main or pause panel.
 
+### Play without Wi-Fi
+
+Open the [field guide](https://nearbycoder.github.io/blood-hunt/#guide) or **Settings**. Choose **Play offline → Download** and wait for **Ready offline**. The download is about 14 MB and includes every lake, the campaign, weapons and audio. Use the same URL in the same browser to play offline. On a headset, download inside the headset browser first.
+
+The browser can clear downloaded files if space runs low. You can also choose **Ready offline → Remove files** to delete the download and keep your save. Game updates wait until you close all game tabs. If an update is interrupted, your last complete version remains available.
+
 ### Continue on Quest or another device
 
 Open [Hunting grounds](https://nearbycoder.github.io/blood-hunt/#levels) and choose **Hunt log** beside the star total to see your records. Choose **Copy save link** and open it on the other device. Compare the two saves, then choose **Use save** to bring over levels, stars, coins, scores, weapons, upgrades, fox gear and legendary birds. Movement, aim assist, handedness, effects and audio stay local. To undo, choose **Hunt log → Review previous save**.
@@ -87,11 +93,12 @@ npm test
 npm run test:web
 ```
 
-- `npm run build` compiles the Blood sources and checks that the result has no host imports before replacing `docs/hunt.wasm`.
+- `npm run build` compiles the Blood sources and checks that the result has no host imports before replacing `docs/hunt.wasm`. It also regenerates `docs/offline-files.js`. For a website-only change, run `node tools/offline.mjs` to refresh the offline inventory. Check it with `node tools/offline.mjs --check`.
 - Run `node tools/portraits.mjs` after changing the fox or legendary birds to render all nine portraits in Chrome.
 - `npm test` runs the native Blood tests, rebuilds the module and runs the WebAssembly suite. It clears the full campaign twice, once with projected pointer input and once with a fixed seated head pose and alternating left and right controllers. It also exercises all 144 upgrades, all 216 practice combinations and migration from the 36-level release.
 - `npm run test:web` needs Google Chrome. Playwright drives mouse and multitouch play, the three-wave finale, purchases, reloads, save transfers, audio, graphics fallback and [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) Quest 3 emulation. Use `SOFTWARE=1 npm run test:web` for SwiftShader or `HUNT_URL=https://nearbycoder.github.io/blood-hunt/ npm run test:web` against a deployment. The tests use disposable browser contexts.
 - For additional browser coverage, run `npx playwright-core install firefox webkit`, then `HUNT_BROWSER=firefox npm run test:flat` and `HUNT_BROWSER=webkit npm run test:flat`. Both suites use a temporary profile. The Chromium suite also covers simultaneous touches and headset controls.
+- `npm run test:release` serves two simulated updates locally. It checks that a mismatched asset cannot replace a working offline copy and that an update waits until open game tabs close.
 - Emulation checks interaction and rendering paths. Use a physical headset to assess comfort, controller feel and sustained frame rate. The game asks for 90 Hz and uses Blood XR's adaptive resolution and foveation support.
 
 ## Where to change things
@@ -104,13 +111,14 @@ npm run test:web
 | Headset interactions and menus | [Game](game/game.blood), [board](game/board.blood) |
 | WebAssembly boundary and saved data | [Exports](game/exports.blood), [bridge](game/bridge.blood), [browser wrapper](docs/js/game.js) |
 | Website, accessible menus and input | [HTML](docs/index.html), [site](docs/js/main.js), [views](docs/js/view.js), [runtime](docs/js/runtime.js) |
+| Offline play and release inventory | [Controls](docs/js/offline.js), [worker](docs/worker.js), [build tool](tools/offline.mjs) |
 | Blood XR and custom drawing | [Engine notes](vendor/blood-xr/README.md), [renderer](docs/host/gl/renderer.js), [game shaders](docs/host/gl/hunt.js) |
 
 The browser and headset share the same Blood state machine, 3D geometry, hit detection, progression, shop and save data. JavaScript provides the browser services, flat-screen interface, Web Audio and WebXR frame loop. The production site needs no runtime framework or backend.
 
 ## Contribute and publish
 
-Issues and pull requests are welcome. For a bug, include the level, weapon, browser or headset and steps to reproduce it. For a change to Blood code, rebuild the module and include it with the source. Run the suites above before submitting. To deploy a fork, update the repository and public game links in the site, then publish the contents of `docs/`. This repository uses GitHub Pages from `main` and `/docs`.
+Issues and pull requests are welcome. For a bug, include the level, weapon, browser or headset and steps to reproduce it. For a change to Blood code, rebuild the module and include it with the source. After changing site files, include the refreshed offline inventory. Run the suites above before submitting. To deploy a fork, update the repository and public game links in the site, then publish the contents of `docs/`. This repository uses GitHub Pages from `main` and `/docs`.
 
 ## License and credits
 
