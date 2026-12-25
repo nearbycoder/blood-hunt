@@ -30,6 +30,7 @@ struct Arsenal {
     since: f32 = 9.0
     shove: f32 = 0.0
     kick: f32 = 0.0
+    lowered: f32 = 0.0
     gape: f32 = 0.0
     rack: f32 = 0.0
     spin: f32 = 0.0
@@ -223,7 +224,10 @@ fn Arsenal.draw(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, f: bxr.i
         let x = f.desktop.cursor.x
         let y = f.desktop.cursor.y
         let z = if id == 2 { -0.315f32 } else { -0.245f32 }
-        let low = if id >= 8 { 0.041f32 } else { 0.0f32 }
+        // Leave both wooden targets visible, even with a centered pointer.
+        let decoy = r.id == SCHOOL && r.lesson <= LEARN_EMPTY
+        a.lowered = smooth_to(a.lowered, if decoy { 0.225 } else { 0.0 }, 14.0, dt)
+        let low = if id >= 8 { 0.041f32 } else { a.lowered }
         // The whole gun breathes, and swings in when a hunt begins.
         let drawn = if r.phase == READY { ease((2.35 - r.ready) / 0.55) } else { 1.0 }
         let sway = if p.steady { 0.0 } else { 0.0035 * std.f32.sin(f.time * 1.7) }

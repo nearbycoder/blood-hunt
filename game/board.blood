@@ -381,7 +381,7 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round, hand: u32) {
         b.plate(mut w, -0.803 * side, DASH_Y + 0.16, 1.73, 0.014, 2, 0.011)
         b.plate(mut w, 0.879 * side, DASH_Y, 0.43, 0.22, 0)
         let goal = if r.id == SCHOOL { "First steps" } else if r.id == RANGE { "Ducks  ${r.bag}" } else if r.card.rule == ENDLESS { "Escaped  ${r.escaped}/5" } else { "${unit_label(r.card.rule)}  ${r.progress}/${r.card.goal}" }
-        let score = if msg == 1 { "Hit again!" } else if msg > 1 { "+${r.award}" } else { "Score  ${r.score}" }
+        let score = if msg == 1 && r.last_kind == DECOY { "Good shot!" } else if msg == 1 { "Hit again!" } else if msg > 1 { "+${r.award}" } else { "Score  ${r.score}" }
         let shots = if r.open { "Load   ${r.ammo}/${r.gun.capacity}" } else if b.loading { "Reloading" } else { "Shots  ${r.ammo}/${r.gun.capacity}" }
         let sub = if r.id == SCHOOL { "No rush" } else if r.card.timer > 0.0 { "${left}s left" } else if r.card.rule == ENDLESS { "${r.bag} ducks" } else { "${left} escaped" }
         if r.boss > 0 {
@@ -452,7 +452,7 @@ fn draw_board(mut g: Game, mut w: bxr.World, tap: bool) {
     }
     if phase == LODGE { g.board.hide(mut w); return }
     if phase == PLAY || phase == WRAP {
-        g.board.bare = g.bare
+        if g.board.bare != g.bare { g.board.bare = g.bare; g.board.dirty = true }
         g.board.dashboard(mut w, g.run, g.hand)
         let _ = g.board.select(mut w, g.aim, g.tracked, false)
         return

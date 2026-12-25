@@ -199,3 +199,39 @@ test('a v1 player continues at the start of Act II and keeps the old save', asyn
   await page.waitForSelector('.brief');
   assert.match(await page.innerText('.brief'),/Harvest Run/i);
 });
+
+for (const phone of [false,true]) test('First steps on '+(phone?'touch':'desktop')+' recovers from two misses and keeps upgrades',async t=>{
+  const profile=Array(280).fill(0);
+  profile.splice(0,9,2,120,3,1,0,1,0,0,Number(phone));
+  profile[16]=3;
+  const {page,act,live,shot}=await open(t,{phone,width:phone?390:1280,height:phone?844:760,profile});
+  await act('lesson','.hero');
+  await live();
+  assert.deepEqual(await page.evaluate(()=>[hunt.hud[13],hunt.hud[28],hunt.save[16]]),[2,0,3]);
+  const wait=step=>page.waitForFunction(step=>hunt.extra[11]===step,step);
+  for(let i=0;i<2;i++) {
+    if (phone) await page.touchscreen.tap(190,240);
+    else await page.mouse.click(620,280);
+    await page.waitForFunction(i=>hunt.hud[26]===i+1 && !hunt.hud[15],i);
+    if(!i) await page.waitForFunction(()=>hunt.hud[45]>.55);
+  }
+  await wait(6);
+  await wait(0);
+  assert.match(await page.innerText('.callout'),/wooden duck/i);
+  await shot();
+  await wait(1);
+  await shot();
+  await wait(7);
+  assert.equal(await page.locator('.streak').isVisible(),false);
+  assert.match(await page.innerText('.callout'),phone?/tap focus/i:/hold shift/i);
+  if(phone) await act('focus','#hud');
+  else await page.keyboard.down('Shift');
+  await wait(8);
+  await shot();
+  if(!phone) await page.keyboard.up('Shift');
+  await page.waitForSelector('[aria-label="Lesson complete"]');
+  assert.deepEqual(await page.evaluate(()=>[hunt.save[1],hunt.save[3],hunt.save[16],hunt.save[172]]),[145,1,3,0]);
+  await act('play','#overlay');
+  await live();
+  assert.equal(await page.evaluate(()=>hunt.hud[28]),1);
+});

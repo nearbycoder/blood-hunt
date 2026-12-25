@@ -122,7 +122,7 @@ export class Hud {
     set(el.remaining, lesson ? 'No rush' : endless ? `${d[6]} / 5 escaped` : card.seconds ? `${Math.ceil(d[4])}s left` : `${card.flock - d[5] + d[29]} remaining`);
     el.remaining.classList.toggle('critical', endless ? d[6] >= 4 : card.seconds ? d[4] <= 5 : false);
     set(el.points, number(d[9]));
-    this.streak.hidden = d[10] < 2 && !d[35];
+    this.streak.hidden = lesson || (d[10] < 2 && !d[35]);
     this.streak.classList.toggle('shield',!!d[35]);
     if (!this.streak.hidden) set(this.streak, d[35] ? `${d[10]} streak · Shield` : `${d[10]} streak  ×${Math.min(5,Math.ceil(d[10]/3))}`);
     this.bar.style.transform = `scaleX(${d[19]})`;
@@ -169,7 +169,7 @@ export class Hud {
       const j = 40 + 10*i;
       const tag = this.popups[i];
       const age = d[j+5];
-      tag.hidden = d[j] !== 2 || age > .78;
+      tag.hidden = d[j] !== 2 || age > .78 || !d[j+9];
       if (tag.hidden) continue;
       const [u,v] = project(x.input,d[j+6],d[j+7],d[j+8]);
       tag.style.left = (u+1)*50 + '%';

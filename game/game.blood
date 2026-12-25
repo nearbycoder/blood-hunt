@@ -37,6 +37,7 @@ pub struct Game {
     tracked: bool = false
     latch: bool = false
     panel_press: bool = false
+    release_grip: bool = false
     untracked: f32 = 0.0
     vr: bool = false
     changing: bool = false
@@ -83,6 +84,7 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
         }
         TEST_FIRE => {
             if value >= GUNS * GROUNDS || !g.can_practice() { return false }
+            g.release_props()
             let gun = value % GUNS
             g.seed = (g.seed + 239) % 999983
             g.run = start(g.p, RANGE, g.seed, value / GUNS)
@@ -95,11 +97,14 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
         }
         BEGIN => {
             if value != SCHOOL && (value > STAGES || (value != STAGES && value > g.p.completed())) { return false }
+            g.release_props()
             g.seed = (g.seed + 239) % 999983
             g.run = start(g.p, value, g.seed, if value == SCHOOL { 0 } else { std.num.min(GROUNDS - 1, g.p.completed() / 6) })
             if value == SCHOOL {
                 g.run.weapon = 0
-                g.run.gun = g.p.gun(0)
+                // The lesson always demonstrates two shots and a break action,
+                // including on a return visit with capacity upgrades.
+                g.run.gun = base_gun(0)
                 g.run.ammo = g.run.gun.capacity
             }
             g.hand = if g.p.lefty { 0 } else { 1 }
@@ -111,6 +116,7 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
             g.run.paused_from = phase
             g.run.phase = PAUSED
             g.run.buffered = 0.0
+            g.release_props()
             g.board.reset()
         }
         RESUME => {
@@ -129,11 +135,11 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
             let bought = action == UPGRADE || !g.p.owns(value)
             let ok = if action == EQUIP { g.p.equip(value) } else { g.p.upgrade(value) }
             if !ok { return false }
-            if g.run.id != RANGE { g.run.weapon = g.p.selected }
-            g.run.gun = g.p.gun(g.run.weapon)
-            // Switching guns during a pause doesn't grant a free reload.
-            g.run.ammo = if g.run.paused_from == READY { g.run.gun.capacity } else { std.num.min(g.run.ammo, g.run.gun.capacity) }
-            g.run.reload = std.f32.min(g.run.reload, g.run.gun.reload)
+            if g.run.id != SCHOOL {
+                let id = if g.run.id == RANGE { g.run.weapon } else { g.p.selected }
+                if id != g.run.weapon { g.release_props() }
+                g.run.equip(id, g.p.gun(id))
+            }
             if g.vr { w.sound_near(if bought { PURCHASE } else { RACK }, 0.45, 1.1) }
         }
         MOVEMENT | ASSIST | AUDIO | LEFTY | MUSIC | STEADY => {
@@ -142,7 +148,7 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
                 MOVEMENT => { g.p.moving = on; if !on { g.recenter = true } }
                 ASSIST => { g.p.assist = on }
                 AUDIO => { g.p.audio = on }
-                LEFTY => { g.p.lefty = on; g.hand = if on { 0 } else { 1 } }
+                LEFTY => { g.release_props(); g.p.lefty = on; g.hand = if on { 0 } else { 1 } }
                 MUSIC => { g.p.music = on }
                 _ => { g.p.steady = on }
             }
@@ -150,6 +156,7 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
         }
         CENTER => { g.recenter = true }
         HANDLOAD => {
+            g.release_props()
             g.p.quickload = value != 1
             g.p.revision += 1
         }
@@ -170,11 +177,16 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
 fn calibrate(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     let vr = f.mode == bxr.abi.MODE_VR
     if g.vr != vr {
+        g.release_props()
+        g.reach.apart = 9.0
+        g.run.manual = false
+        g.untracked = 0.0
         g.vr = vr
         g.recenter = true
         g.tracker = bxr.input.Tracker.new()
         g.last = 0
         g.panel_press = false
+        g.release_grip = false
         g.latch = false
     }
     if g.recenter {
@@ -208,14 +220,29 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     if g.vr {
         g.tracker.update(f)
         hands = bxr.interact.actors(g.tracker, f)
+        // A controller can stay connected while WebXR has neither pose.
+        // Its cached ray and buttons must not keep playing in the dark.
+        for i in 0..2u64 {
+            if hands[i].kind == bxr.abi.HAND_CONTROLLER && (f.hands[i].tracked & (bxr.abi.TRACKED_GRIP | bxr.abi.TRACKED_AIM)) == 0 {
+                hands[i].active = false
+            }
+        }
         let other = 1u32 - g.hand
-        // A free hand at the table or on the barrels is busy, not taking over.
-        if !g.reach.busy && hands[other.to_u64()].active && (!hands[g.hand.to_u64()].active || hands[other.to_u64()].select.down) {
+        let free_hand = hands[other.to_u64()]
+        let missing = !hands[g.hand.to_u64()].active
+        // Decide from this frame's contact, including a pinch begun just as
+        // the hand reaches the tray. Keep the roles through a short occlusion.
+        let working = g.run.phase == PLAY || g.run.phase == READY
+        let grabbing = working && (g.reach.claimed || (free_hand.select.down && g.contact(free_hand.pinch) != 0))
+        let takeover = missing && (g.reach.apart >= 1.4 || (!working && !g.reach.claimed))
+        if free_hand.active && (takeover || (free_hand.select.down && !grabbing)) {
+            g.release_grip = takeover && free_hand.grab.held
+            if takeover && free_hand.select.held && !free_hand.select.down { g.panel_press = true }
             g.hand = other
         }
         let h = hands[g.hand.to_u64()]
         g.tracked = h.active
-        g.untracked = if h.active { 0.0 } else { g.untracked + dt }
+        g.untracked = if hands[0].active || hands[1].active { 0.0 } else { g.untracked + dt }
         if g.untracked > 1.25 && (g.run.phase == PLAY || g.run.phase == READY) {
             let _ = g.command(mut w, PAUSE, 0)
         }
@@ -224,9 +251,11 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         fire = h.active && h.select.down
         held = h.active && h.select.held
         focus = false
+        if !h.grab.held { g.release_grip = false }
         for i in 0..2u64 {
             let free = i != g.hand.to_u64()
-            if hands[i].active && hands[i].kind == bxr.abi.HAND_CONTROLLER && hands[i].grab.held && !(free && g.reach.busy) { focus = true }
+            let busy = if free { g.reach.busy } else { g.release_grip }
+            if hands[i].active && hands[i].kind == bxr.abi.HAND_CONTROLLER && hands[i].grab.held && !busy { focus = true }
         }
         side = if hands[0].active { hands[0].stick.x } else { 0.0 }
         buttons = f.hands[0].buttons | f.hands[1].buttons
@@ -288,15 +317,18 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     if g.run.phase != PAUSED { g.clock += dt }
     let phase = g.run.phase
     let focused = g.run.slowed
-    g.run.advance(mut w, dt, focus, g.width)
+    // Judge a reload tap against the meter the player actually saw. Even
+    // on the last frame it must not become the first shot after the reload.
+    if phase == PLAY && !tap && fire && g.run.reload > 0.0 {
+        let _ = g.run.time_it(mut w, g.hand)
+        tap = true
+    }
+    g.run.advance(mut w, dt, focus, g.width, g.hand)
     if !focused && g.run.slowed { w.sound_near(SWISH, 0.38, 0.67) }
     if phase == PLAY && !tap {
         if fire { g.run.buffered = 0.115 }
-        // A second pull during a reload tries to finish it early. A dry pull
-        // on an open gun asks for help.
-        if fire && g.run.reload > 0.0 { let _ = g.run.time_it(mut w, g.hand) }
-        else if fire && g.run.open && g.run.fed == 0 && g.run.opened > 0.35 { dry_fire(mut g, mut w) }
-        if g.run.buffered > 0.0 || (g.run.gun.auto && held) {
+        if fire && g.run.open && g.run.fed == 0 && g.run.opened > 0.35 { dry_fire(mut g, mut w) }
+        if g.run.buffered > 0.0 || (g.run.gun.auto && held && !g.run.open) {
             g.run.fire(mut w, g.aim.pos, g.aim.forward(), g.p.assist, g.hand, g.run.weapon)
         }
     } else if phase == READY && fire { g.run.ready = 0.0 }

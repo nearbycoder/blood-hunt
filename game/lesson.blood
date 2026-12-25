@@ -28,10 +28,10 @@ fn lesson_text(step: u32, way: u32) -> str {
             _ => "Point at the wooden duck and pinch"
         }
         LEARN_EMPTY => "Good shot! Fire once more to empty the gun"
-        LEARN_GRIP => if way == BY_HAND { "Reach for the shell table with your free hand and pinch" } else { "Reach for the shell table with your free hand. Squeeze the grip" }
+        LEARN_GRIP => if way == BY_HAND { "Pinch the shells in the ring with your free hand" } else { "Grip the shells in the ring with your free hand" }
         LEARN_LOAD => "Bring the shells to the open breech"
         LEARN_SHUT => "Flick the gun up to snap it shut"
-        LEARN_BRACE => if way == BY_HAND { "Pinch under the barrels to steady them" } else { "Grip under the barrels with your free hand to steady them" }
+        LEARN_BRACE => if way == BY_HAND { "Pinch and hold the ring under the barrels" } else { "Hold the grip at the ring under the barrels" }
         LEARN_TIMING => match way {
             BY_TOUCH => "Reloading. Tap again while the bar is bright"
             BY_MOUSE => "Reloading. Click again while the bar is bright"
@@ -51,19 +51,27 @@ fn lesson_text(step: u32, way: u32) -> str {
 priv fn Round.next_step(mut r: Round, mut w: bxr.World, to: u32) {
     r.lesson = to
     r.lesson_time = 0.0
+    if to == LEARN_FOCUS { r.focus = FOCUS_TIME; r.exhausted = false }
     w.sound_near(if to == LEARNED { VICTORY } else { DING }, 0.42, 1.0)
     w.sound_near(YIP, 0.40, 1.0 + 0.03 * to.to_f32())
     r.cue(CUE_STEP, math.Vec3.ZERO, 0, 1)
 }
 
 priv fn Round.float_decoy(mut r: Round, x: f32) {
-    r.birds[0] = Bird { state: FLYING, kind: DECOY, hp: 1, size: 1.25, depth: 6.6, span: x, duration: 1000000.0 }
+    r.birds[0] = Bird { state: FLYING, kind: DECOY, hp: 1, size: 1.25, depth: 8.0, span: x, duration: 1000000.0 }
     r.birds[0].pos = r.birds[0].path(0.0)
 }
 
 fn Round.teach(mut r: Round, mut w: bxr.World, dt: f32, width: f32) {
     r.lesson_time += dt
     let settled = r.lesson_time > 0.45
+    // Missing both shots still calls for loading. A dropped handful or a
+    // pause puts the next instruction back on the table, without a success cue.
+    if r.lesson <= LEARN_EMPTY && (r.open || r.reload > 0.0) {
+        r.dismiss_decoys()
+        r.next_step(mut w, if r.open { LEARN_GRIP } else { LEARN_TIMING })
+        return
+    }
     match r.lesson {
         LEARN_SHOOT => {
             if r.live() == 0 && r.bag == 0 { r.float_decoy(std.f32.min(0.9, width * 1.6)) }
@@ -71,24 +79,27 @@ fn Round.teach(mut r: Round, mut w: bxr.World, dt: f32, width: f32) {
         }
         LEARN_EMPTY => {
             if r.live() == 0 && settled { r.float_decoy(-std.f32.min(0.9, width * 1.6)) }
-            if r.open { r.next_step(mut w, LEARN_GRIP) }
-            else if r.reload > 0.0 { r.next_step(mut w, LEARN_TIMING) }
         }
-        LEARN_GRIP => {
-            if r.handful { r.next_step(mut w, LEARN_LOAD) }
-            if !r.open { r.next_step(mut w, LEARN_FOCUS) }
+        LEARN_GRIP | LEARN_LOAD | LEARN_SHUT => {
+            if r.reload > 0.0 { r.next_step(mut w, LEARN_TIMING) }
+            else if !r.open {
+                r.next_step(mut w, if r.bag == 0 { LEARN_SHOOT } else if r.manual { LEARN_BRACE } else { LEARN_FOCUS })
+            } else if r.fed > 0 {
+                if r.lesson != LEARN_SHUT { r.next_step(mut w, LEARN_SHUT) }
+            } else if r.handful {
+                if r.lesson != LEARN_LOAD { r.next_step(mut w, LEARN_LOAD) }
+            } else { r.lesson = LEARN_GRIP }
         }
-        LEARN_LOAD => {
-            if !r.open { r.next_step(mut w, LEARN_BRACE) }
-            else if r.fed > 0 { r.next_step(mut w, LEARN_SHUT) }
-        }
-        LEARN_SHUT => { if !r.open { r.next_step(mut w, LEARN_BRACE) } }
         LEARN_BRACE => {
             if !r.manual { r.next_step(mut w, LEARN_FOCUS) }
+            else if r.open { r.next_step(mut w, LEARN_GRIP) }
             else if r.braced && settled { r.next_step(mut w, LEARN_FOCUS) }
             else if !r.braced && r.lesson_time < 0.5 { r.lesson_time = 0.0 }
         }
-        LEARN_TIMING => { if r.reload == 0.0 && settled { r.next_step(mut w, LEARN_FOCUS) } }
+        LEARN_TIMING => {
+            if r.open { r.next_step(mut w, LEARN_GRIP) }
+            else if r.reload == 0.0 && settled { r.next_step(mut w, if r.bag == 0 { LEARN_SHOOT } else { LEARN_FOCUS }) }
+        }
         LEARN_FOCUS => {
             if r.slowed { r.lesson_time += dt } else { r.lesson_time = 0.0 }
             if r.lesson_time > 1.0 { r.next_step(mut w, LEARN_DUCK); r.focus = FOCUS_TIME; r.exhausted = false; r.bag = 0; r.dismiss_decoys() }

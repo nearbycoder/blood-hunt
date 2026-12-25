@@ -156,6 +156,36 @@ fn fore_of(kit: Arsenal, id: u32) -> math.Vec3 {
     kit.pose.point(v(0.0, -0.055, if id == 2 { -0.24 } else { -0.32 }).scale(kit.scale))
 }
 
+fn Game.release_props(mut g: Game) {
+    // A pause, a change of hands or leaving XR can end a drag with no up event.
+    if g.reach.drag { g.p.revision += 1 }
+    g.reach.drag = false
+    g.reach.carry = false
+    g.reach.brace = false
+    g.reach.claimed = false
+    g.reach.busy = false
+    g.reach.near = 0
+    g.reach.dry = 0
+    g.reach.full_for = 0.0
+    g.run.braced = false
+    g.run.handful = false
+}
+
+priv fn tray_turn(hand: u32) -> math.Quat { ry(if hand == 1 { 0.22 } else { -0.22 }) }
+
+/// Test the current pinch against the same tilted tray we draw. The handle
+/// sits just inside the generous shell pickup area and has its own priority.
+fn Game.contact(g: Game, point: math.Vec3) -> u32 {
+    let fore = point.sub(fore_of(g.scene.kit, g.run.weapon)).length() < 0.15
+    if !g.p.quickload && !gathers(action_of(g.run.weapon)) {
+        let tray = tray_at(g.p, g.hand, g.offset)
+        let over = tray_turn(g.hand).conjugate().mul_vec3(point.sub(tray))
+        if over.sub(v(0.0, -0.012, 0.152)).length() < 0.075 { return 2 }
+        if over.x.abs() < 0.23 && over.y > -0.10 && over.y < 0.20 && over.z.abs() < 0.17 && (!fore || g.run.open) { return 1 }
+    }
+    if fore { 3 } else { 0 }
+}
+
 /// Works out what the free hand is doing. Runs before the trigger is read, so
 /// a hand at the table can never fire or change which hand shoots.
 fn handwork(mut g: Game, mut w: bxr.World, hands: [bxr.interact.Actor; 2], dt: f32) {
@@ -166,33 +196,21 @@ fn handwork(mut g: Game, mut w: bxr.World, hands: [bxr.interact.Actor; 2], dt: f
     g.reach.apart = if both { 0.0 } else { g.reach.apart + dt }
     // Hands hide each other for a moment while loading. That isn't letting go.
     g.run.manual = !g.p.quickload && g.reach.apart < 1.4
-    g.reach.busy = false
     g.reach.near = 0
     g.reach.beat += dt
-    if g.run.phase != PLAY && g.run.phase != READY || !g.run.manual {
-        g.reach.carry = false
-        g.reach.brace = false
-        g.reach.drag = false
-        g.reach.claimed = false
-        g.run.braced = false
-        g.run.handful = false
+    // Automatic loading hides the table, but steadying still uses two hands.
+    if g.run.phase != PLAY && g.run.phase != READY || g.reach.apart >= 1.4 {
+        g.release_props()
         return
     }
-    if !both { return }
+    if !both { g.reach.busy = g.reach.claimed; return }
     let id = g.run.weapon
     let class = action_of(id)
-    let kit = g.scene.kit.pose
     let point = a.pinch
     let held = a.grab.held || a.select.held
     let down = a.grab.down || a.select.down
-    let tray = tray_at(g.p, g.hand, g.offset)
-    let handle = tray.add(v(0.0, -0.012, 0.152))
-    let over = point.sub(tray)
-    let at_handle = point.sub(handle).length() < 0.075
-    let at_tray = !gathers(class) && over.x.abs() < 0.23 && over.y > -0.10 && over.y < 0.20 && over.z.abs() < 0.17
+    g.reach.near = g.contact(point)
     let breech = breech_of(g.scene.kit, id)
-    let fore = fore_of(g.scene.kit, id)
-    let at_fore = point.sub(fore).length() < 0.15
     g.reach.wait = std.f32.max(0.0, g.reach.wait - dt)
 
     if g.reach.drag {
@@ -240,13 +258,13 @@ fn handwork(mut g: Game, mut w: bxr.World, hands: [bxr.interact.Actor; 2], dt: f
             else if moved > 0.0 || class == TIDE { g.reach.stroke = along }
         }
     } else if down {
-        if at_handle && !(at_tray && g.run.open) {
+        if g.reach.near == 2 {
             g.reach.drag = true
             g.reach.from = point
             g.reach.grabbed = v(g.p.table[0].to_f32(), g.p.table[1].to_f32(), g.p.table[2].to_f32())
             w.sound_near(LATCH, 0.4, 0.9)
             w.haptic(off, 0.5, 25.0)
-        } else if at_tray && !(at_fore && !g.run.open) {
+        } else if g.reach.near == 1 {
             if g.run.phase == PLAY && g.run.ammo < g.run.gun.capacity {
                 if !g.run.open { g.run.reload = 0.0; g.run.unload(mut w) }
                 g.reach.carry = g.run.open
@@ -254,7 +272,7 @@ fn handwork(mut g: Game, mut w: bxr.World, hands: [bxr.interact.Actor; 2], dt: f
                 w.sound_near(SHELL_IN, 0.34, 1.35)
                 w.haptic(off, 0.45, 22.0)
             }
-        } else if at_fore {
+        } else if g.reach.near == 3 {
             g.reach.brace = true
             let dir = point.sub(g.aim.pos)
             g.reach.hold = g.aim.rot.conjugate().mul_vec3(dir.normalize_or_zero())
@@ -262,13 +280,12 @@ fn handwork(mut g: Game, mut w: bxr.World, hands: [bxr.interact.Actor; 2], dt: f
             w.haptic(off, 0.4, 20.0)
         }
     }
-    g.reach.near = if at_handle { 2 } else if at_tray { 1 } else if at_fore { 3 } else { 0 }
     if !held { g.reach.claimed = false }
     if g.reach.drag || g.reach.carry || g.reach.brace || (down && g.reach.near != 0) { g.reach.claimed = true }
     g.reach.busy = g.reach.claimed || g.reach.near != 0
     g.run.braced = g.reach.brace
     g.run.handful = g.reach.carry
-    if !g.run.open { g.reach.full_for = 0.0; g.reach.dry = 0; return }
+    if !g.run.open || !g.run.manual { g.reach.full_for = 0.0; g.reach.dry = 0; return }
 
     // Relics drink from the world. The gesture is the reload.
     let facing = g.aim.forward()
@@ -335,7 +352,7 @@ fn draw_reach(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, hands: [bxr.int
     let tray = tray_at(g.p, g.hand, g.offset)
     if out {
         let at = tray.sub(v(0.0, 0.55 * (1.0 - g.reach.rise), 0.0))
-        let lean = ry(if g.hand == 1 { 0.22 } else { -0.22 })
+        let lean = tray_turn(g.hand)
         let id = g.reach.goods[load_of(g.run.weapon)]
         if w.mesh_of(g.reach.stock) != id { w.set_mesh(g.reach.stock, id) }
         set(mut w, g.reach.tray, at, lean, math.Vec3.ONE)
@@ -379,15 +396,21 @@ fn draw_reach(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, hands: [bxr.int
     let waiting = hunting && g.run.open && g.run.manual && g.run.phase == PLAY
     let stage = if gathers(class) { 3u32 } else if g.run.fed > 0 && !g.reach.carry { 2 } else if g.reach.carry { 1 } else { 0 }
     let spot = if stage == 0 { tray.add(v(0.0, 0.10, 0.0)) } else if stage == 1 { breech_of(g.scene.kit, g.run.weapon) } else { holding.point(v(0.0, 0.10, -0.12)) }
-    if waiting && stage < 2 {
+    let steady = hunting && g.run.id == SCHOOL && g.run.lesson == LEARN_BRACE && !g.run.braced && g.run.manual
+    if steady { spot = fore_of(g.scene.kit, g.run.weapon) }
+    if (waiting && stage < 2) || steady {
         let s = 0.085 + 0.012 * std.f32.sin(g.reach.beat * 7.0)
         w.set_shown(g.reach.marker, true)
         set(mut w, g.reach.marker, spot, bxr.ui.facing(spot, f.head.pos).mul(rx(1.5707963)), v(s, 1.0, s))
     }
-    let help = waiting && (!g.p.taught || g.run.opened > 2.2 || g.run.id == SCHOOL)
+    let assist = g.reach.dry == 1 && !g.reach.carry && g.run.fed == 0
+    let help = waiting && (assist || !g.p.taught || g.run.opened > 2.2 || g.run.id == SCHOOL)
     g.scene.fx.hint.show(mut w, help)
     if help {
-        g.scene.fx.hint.set(mut w, load_hint(class, stage))
+        let word = if assist { if g.bare { "Pinch again to auto-load" } else { "Pull again to auto-load" } }
+            else if g.bare && stage == 0 { if class == CLIP { "Pinch a magazine" } else { "Pinch the shells" } }
+            else { load_hint(class, stage) }
+        g.scene.fx.hint.set(mut w, word)
         let at = spot.add(v(0.0, 0.145, 0.0))
         g.scene.fx.hint.place_at(mut w, bxr.input.Pose { pos: at, rot: bxr.ui.facing(at, f.head.pos) }, 0.030 / 0.05)
     }

@@ -33,7 +33,7 @@ The entire game runs on a static website. Open the [game](https://nearbycoder.gi
 
 ### Load by hand in VR
 
-**First steps** on the welcome sign teaches everything below. It waits for you at each step and nothing is timed. It works with a mouse or touch too.
+**First steps** on the welcome sign teaches everything below. It lends you a two-shot Old Faithful for the lesson and keeps your usual loadout for the next hunt. It waits for you at each step and nothing is timed. It works with a mouse or touch too.
 
 An empty gun opens in your hand. Reach for the shell table with your free hand, squeeze to grab shells and bring them to the gun. The twelve weapons load in eight ways:
 
@@ -47,7 +47,7 @@ An empty gun opens in your hand. Reach for the shell table with your free hand, 
 | Cyclone | Shake it |
 | Blood Moon | Dip it toward the lake |
 
-A full, quick load returns some Focus. Slow loads cost nothing. Pull the trigger twice on an empty gun, or press A or X twice, and it loads on its own. Grab the table's front handle to put it where you can reach. The game remembers the spot. To always load automatically, turn off **Load by hand** in settings or put one controller down.
+A full, quick load returns some Focus. Slow loads cost nothing. Pull the trigger twice on an empty gun, or press A or X twice, and it loads on its own. Grab the table's front handle to put it where you can reach, even during a reload. The game remembers the spot. To always load automatically, turn off **Load by hand** in settings or put one controller down. With two hands you can still steady the barrels while automatic loading is on.
 
 ### Dares and weather
 
@@ -107,7 +107,7 @@ Open [localhost](http://127.0.0.1:4173/). The server also serves [/blood-hunt/](
 
 ## Build and test
 
-To edit the simulation or 3D world, install [Blood](https://github.com/anomalyco/blood), Clang 16 or newer and LLD with `wasm-ld`. The [workspace](workspace.blood) pins Blood 0.0.19 and [package.lock](package.lock) pins its math library. The engine packages are vendored. The build script checks the system path, the default Blood installation and common Homebrew LLD paths.
+To edit the simulation or 3D world, install [Blood](https://github.com/anomalyco/blood), Clang 16 or newer and LLD with `wasm-ld`. The [workspace](workspace.blood) pins Blood 0.0.19 and [package.lock](package.lock) pins its math library. If your Blood launcher rejects the older checkout pin, use `export BLOOD_TOOLCHAIN=0.0.19` in a trusted checkout before building. The engine packages are vendored. The build script checks the system path, the default Blood installation and common Homebrew LLD paths.
 
 ```sh
 npm ci

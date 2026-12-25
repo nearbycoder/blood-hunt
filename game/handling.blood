@@ -85,6 +85,22 @@ fn clean_par(class: u32) -> f32 { if gathers(class) { 2.0 } else { 3.2 } }
 const SWEET_FROM: f32 = 0.52
 const SWEET_TO: f32 = 0.78
 
+/// Keep the rounds already loaded, never a previous weapon's magazine size
+/// or charge. Remaining reload time follows the new weapon's rhythm.
+fn Round.equip(mut r: Round, id: u32, gun: Gun) {
+    let changed = id != r.weapon
+    r.reload = (r.reload / r.gun.reload) * gun.reload
+    r.weapon = id
+    r.gun = gun
+    r.ammo = if r.paused_from == READY { gun.capacity } else { std.num.min(r.ammo, gun.capacity) }
+    if changed {
+        r.kept = r.ammo
+        r.fed = 0
+        r.charge = 0.0
+    }
+    if r.ammo == gun.capacity { r.open = false; r.reload = 0.0 }
+}
+
 /// Open the action and wait. Shells still in the gun stay there.
 fn Round.unload(mut r: Round, mut w: bxr.World) {
     if r.phase != PLAY || r.open || r.reload > 0.0 || r.ammo >= r.gun.capacity { return }

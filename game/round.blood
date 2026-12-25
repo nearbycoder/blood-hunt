@@ -416,7 +416,7 @@ priv fn Round.send_wave(mut r: Round, mut w: bxr.World, width: f32) {
     r.spawn = if middle { 1.90 } else { r.card.interval * group * (1.0 - speedup) }
 }
 
-fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f32) {
+fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f32, hand: u32 = 1) {
     if r.phase == READY {
         r.ready -= dt
         if r.ready > 0.0 { return }
@@ -444,7 +444,10 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
     if r.open {
         r.opened += dt
         // A hand went missing half way. Finish the job without it.
-        if !r.manual { r.reload_now(mut w) }
+        if !r.manual {
+            if r.ammo == r.gun.capacity { r.shut(mut w, hand) }
+            else { r.reload_now(mut w) }
+        }
     }
     if r.boss > 0 { r.direct(mut w, dt, width) }
     for i in 0..SLOTS {

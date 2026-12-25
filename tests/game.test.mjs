@@ -307,3 +307,19 @@ test('rotating a phone refits ordinary and legendary birds that are already in f
     }
   }
 });
+
+test('a reload tap uses the visible meter and never queues a stray shot',()=>{
+  for(const progress of [.75,.95,.99]) {
+    const h=boot();
+    h.action('start',0);
+    h.action('skip');
+    tick(h);
+    tick(h,{keys:4});
+    h.action('reload');
+    while (1-h.hud[14]<progress) tick(h,{dt:.005});
+    assert.ok(h.hud[14]>0);
+    tick(h,{keys:4,dt:.1});
+    for(let i=0;i<8;i++)tick(h);
+    assert.deepEqual([h.hud[12],h.hud[26],h.extra[12]],[2,1,Number(progress===.75)]);
+  }
+});

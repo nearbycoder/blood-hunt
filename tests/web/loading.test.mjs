@@ -4,12 +4,14 @@ import {open} from './browser.mjs';
 
 // Learn the whole game with two emulated hands: fetch shells from the table,
 // drop them in the breech, flick it shut and steady the barrels.
-async function twoHands(t) {
-  const {page,act}=await open(t,{width:1120,height:560,headset:true});
+async function twoHands(t,profile=null) {
+  const {page,act}=await open(t,{width:1120,height:560,headset:true,profile});
   await page.evaluate(()=>{
-    window.gun=headset.controllers.right; window.free=headset.controllers.left;
-    gun.position.set(.22,.98,-.36); gun.quaternion.set(0,0,0,1);
-    free.position.set(-.2,.93,-.28); free.quaternion.set(0,0,0,1);
+    const left=hunt.save[8],side=left?-1:1;
+    window.gun=headset.controllers[left?'left':'right'];
+    window.free=headset.controllers[left?'right':'left'];
+    gun.position.set(.22*side,.98,-.36); gun.quaternion.set(0,0,0,1);
+    free.position.set(-.2*side,.93,-.28); free.quaternion.set(0,0,0,1);
     const up=1.6-headset.position.y;
     window.aim=(x,y,z)=>{
       const dx=x-gun.position.x,dy=y-gun.position.y-up,dz=z-gun.position.z;
@@ -61,6 +63,11 @@ test('First steps teaches loading by hand and waits for every step',async t=>{
   await rest();
   await page.evaluate(()=>squeeze(free,'squeeze',true));
   await step(3);
+  await page.evaluate(()=>squeeze(free,'squeeze',false));
+  await step(2);
+  assert.equal(await page.evaluate(()=>hunt.extra[14]),0,'dropped shells return the lesson to the table');
+  await page.evaluate(()=>squeeze(free,'squeeze',true));
+  await step(3);
   await page.evaluate(()=>reach(...hunt.extra.slice(29,32)));
   await page.waitForFunction(()=>hunt.hud[12]===2);
   await page.evaluate(()=>squeeze(free,'squeeze',false));
@@ -93,10 +100,16 @@ test('loading by hand can be turned off, and the shell table moves and is rememb
   await point(-.492,1.65);
   await page.waitForFunction(()=>hunt.phase===2);
   const before=await page.evaluate(()=>[...hunt.extra.slice(26,29)]);
+  await page.evaluate(()=>aim(0,3,-8));
+  await rest();
+  await pull();
+  await pull();
+  await page.waitForFunction(()=>hunt.extra[1]===1);
   await page.evaluate(()=>reach(hunt.extra[26],hunt.extra[27]-.012,hunt.extra[28]+.152));
   await rest();
   await page.evaluate(()=>squeeze(free,'squeeze',true));
   await rest(.15);
+  assert.equal(await page.evaluate(()=>hunt.extra[14]),0,'the handle stays reachable during a reload');
   await page.evaluate(()=>reach(hunt.extra[26],hunt.extra[27]+.108,hunt.extra[28]+.152));
   await rest(.3);
   await page.evaluate(()=>squeeze(free,'squeeze',false));
@@ -107,4 +120,48 @@ test('loading by hand can be turned off, and the shell table moves and is rememb
   assert.equal(await page.evaluate(()=>hunt.action('handload')),true);
   await rest();
   assert.equal(await page.evaluate(()=>hunt.extra[0]),0);
+  await page.waitForFunction(()=>!hunt.hud[14]);
+  await page.evaluate(()=>{gun.quaternion.set(0,0,0,1);reach(.22,1.30,-.68);});
+  await rest();
+  await page.evaluate(()=>squeeze(free,'squeeze',true));
+  await rest();
+  assert.deepEqual(await page.evaluate(()=>[hunt.extra[13],hunt.hud[20]]),[1,0],'steadying still works with automatic loading');
+});
+
+test('a left-handed hunt survives a pause with a magazine, a solar load and leaving XR',async t=>{
+  const profile=Array(280).fill(0);
+  profile.splice(0,9,2,0,4095,4,0,1,0,0,1);
+  const {page,rest,pull}=await twoHands(t,profile);
+  const button=async key=>{
+    await page.evaluate(key=>squeeze(gun,key,true),key); await rest(.1);
+    await page.evaluate(key=>squeeze(gun,key,false),key); await rest(.1);
+  };
+  await button('y-button');
+  await page.waitForFunction(()=>hunt.phase===2 && hunt.hud[45]>.6);
+  await page.evaluate(()=>aim(...hunt.hud.slice(42,45)));
+  await rest(.1);
+  await pull();
+  assert.equal(await page.evaluate(()=>hunt.hud[8]),1);
+  await button('x-button');
+  await page.waitForFunction(()=>hunt.extra[1]===1);
+  assert.ok(await page.evaluate(()=>hunt.extra[26]>0),'table on the right for the left-handed player');
+  await page.evaluate(()=>{reach(hunt.extra[26],hunt.extra[27]+.05,hunt.extra[28]);squeeze(free,'squeeze',true);});
+  await page.waitForFunction(()=>hunt.extra[14]===1);
+  await button('y-button');
+  await page.evaluate(()=>squeeze(free,'squeeze',false));
+  assert.deepEqual(await page.evaluate(()=>[hunt.phase,hunt.extra[14]]),[3,0]);
+  await page.evaluate(()=>hunt.action('equip',9));
+  await button('y-button');
+  await page.evaluate(()=>aim(-.22,7,-1.8));
+  await page.waitForFunction(()=>hunt.extra[3]>.25);
+  await page.waitForFunction(()=>hunt.extra[1]===0 && hunt.hud[12]===9);
+  await page.evaluate(()=>aim(0,3,-9)); await rest();
+  await pull();
+  await button('x-button');
+  await page.waitForFunction(()=>hunt.extra[1]===1);
+  await page.evaluate(()=>document.querySelector('[data-action="exit-vr"]').click());
+  await page.waitForSelector('.pause-card');
+  await page.click('[data-action="resume"]');
+  await page.waitForFunction(()=>hunt.phase===2 && !hunt.hud[14] && hunt.hud[12]===9);
+  assert.deepEqual(await page.evaluate(()=>[hunt.extra[0],hunt.extra[1],hunt.extra[13],hunt.extra[14]]),[0,0,0,0]);
 });

@@ -156,3 +156,57 @@ test "the heaviest gun still needs one hit per plate against a legend" {
         }
     }
 }
+
+test "an open action changes size without keeping the previous charge or granting ammo" {
+    let w = bxr.World.new()
+    for old in 0..GUNS {
+        for next in 0..GUNS {
+            if old == next { continue }
+            let r = hunting(old)
+            r.manual = true
+            r.ammo -= 1
+            let before = r.ammo
+            r.unload(mut w)
+            r.equip(next, base_gun(next))
+            assert r.ammo == std.num.min(before, r.gun.capacity)
+            assert r.kept == r.ammo && r.fed == 0 && r.charge == 0.0
+            assert r.open == (r.ammo < r.gun.capacity)
+            assert r.loading() >= 0.0 && r.loading() <= 1.0
+            if r.open && gathers(action_of(next)) { r.gather(mut w, 1.0, 1); assert !r.open && r.ammo == r.gun.capacity }
+        }
+    }
+    let r = hunting(8)
+    r.ammo = 0
+    r.manual = true
+    r.unload(mut w)
+    r.gather(mut w, 0.25, 1)
+    assert r.ammo == 4
+    r.equip(11, base_gun(11))
+    assert r.ammo == 4 && r.charge == 0.0 && r.fed == 0
+    r.gather(mut w, 0.5, 1)
+    assert r.ammo == 7
+}
+
+test "dropping shells re-prompts pickup and losing a hand after filling never leaves an open action" {
+    let w = bxr.World.new()
+    let r = hunting(0, SCHOOL)
+    r.manual = true
+    r.bag = 1
+    r.ammo = 0
+    r.unload(mut w)
+    r.advance(mut w, 0.02, false, 0.65)
+    assert r.lesson == LEARN_GRIP
+    r.handful = true
+    r.advance(mut w, 0.02, false, 0.65)
+    assert r.lesson == LEARN_LOAD
+    r.handful = false
+    r.advance(mut w, 0.02, false, 0.65)
+    assert r.lesson == LEARN_GRIP
+    assert r.feed(mut w, 0)
+    r.advance(mut w, 0.02, false, 0.65)
+    assert r.lesson == LEARN_SHUT
+    r.manual = false
+    r.advance(mut w, 0.02, false, 0.65)
+    assert !r.open && r.reload == 0.0 && r.ammo == 2
+    assert r.lesson == LEARN_FOCUS
+}

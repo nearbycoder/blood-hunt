@@ -118,3 +118,63 @@ test('a held pinch on either dashboard control never fires an automatic weapon',
   for(let i=200;i<255;i++) frame(i,[0,2,-8],i>=239);
   assert.ok(h.hud[26]>0);
 });
+
+test('both hands keep their jobs through a fast grab, tracking gaps and a mid-load switch',()=>{
+  for(const hand of [0,1]) {
+    const h=new Hunt(Experience.of(module));
+    const {x,extra:e,hud:d}=h;
+    const profile=Array.from(h.save);
+    profile[2]=4095;
+    profile[3]=4;
+    profile[8]=1-hand;
+    h.restore(profile);
+    h.action('start',0);
+    h.action('skip');
+    let frame=0;
+    const side=hand ? 1 : -1;
+    const rest=[-.22*side,1.33,-.2];
+    const frames=(n,{point=rest,pinch=false,fire=false,gun=true,free=true,aim=[.22*side,1.36,-8]}={})=>{
+      for(let i=0;i<n;i++) {
+        inputFrame(x.input,frame++/90,hand,aim,fire);
+        // WebXR can keep either controller connected without returning a pose.
+        if(!gun) x.input[abi.IN_HANDS+hand*abi.HAND_STRIDE+abi.HAND_TRACKED]=0;
+        const at=abi.IN_HANDS+(1-hand)*abi.HAND_STRIDE;
+        x.input[at+abi.HAND_KIND]=abi.HAND_CONTROLLER;
+        x.input[at+abi.HAND_TRACKED]=free ? abi.TRACKED_GRIP|abi.TRACKED_AIM : 0;
+        x.input[at+abi.HAND_TRIGGER]=Number(pinch);
+        const pose=[point[0],point[1]-.38,point[2],0,0,0,1];
+        x.input.set(pose,at+abi.HAND_GRIP);
+        x.input.set(pose,at+abi.HAND_AIM);
+        x.frame();
+        h.read();
+      }
+    };
+    frames(45);
+    frames(1,{fire:true});
+    frames(30);
+    const grab={point:[e[26],e[27]+.04,e[28]],pinch:true};
+    frames(5,grab);
+    assert.deepEqual([d[26],d[12],e[14]],[1,8,1],'a pinch on arrival grabs without shooting');
+    frames(30,{...grab,gun:false});
+    frames(10,grab);
+    assert.deepEqual([Math.sign(e[26]),e[14],d[20]],[-side,1,0],'tracking recovers without switching hands');
+    h.action('pause');
+    frames(10);
+    assert.ok(h.action('equip',0),'a smaller capacity must not underflow the old magazine');
+    assert.deepEqual([d[12],d[13],e[1],e[14]],[2,2,0,0]);
+    h.action('resume');
+    frames(30);
+    frames(1,{fire:true});
+    frames(30);
+    frames(1,{fire:true});
+    frames(30);
+    assert.deepEqual([d[26],d[12],e[1]],[3,0,1]);
+    frames(4,grab);
+    frames(5,{point:[...e.slice(29,32)],pinch:true});
+    assert.deepEqual([d[12],e[1]],[2,1]);
+    frames(160,{free:false});
+    assert.deepEqual([d[12],e[0],e[1],d[14]],[2,0,0,0]);
+    frames(155,{gun:false,free:false,fire:true});
+    assert.deepEqual([h.phase,d[26]],[PHASE.pause,3]);
+  }
+});
