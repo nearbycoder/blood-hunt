@@ -8,19 +8,24 @@ struct Scene {
     fx: Effects
 }
 
-fn make_scene(mut w: bxr.World) -> Scene {
+fn make_scene(mut w: bxr.World, board: Board) -> Scene {
     let t = tools()
     let ink = w.material(bxr.Material { shade: INK })
     let marsh = make_marsh(mut w, t, ink)
-    let flock = make_flock(mut w, t, ink)
+    let flock = make_flock(mut w, t)
     let kit = make_arsenal(mut w, t, ink)
     let fox = make_spotter(mut w, t, ink)
-    let fx = make_effects(mut w, t, ink)
+    let fx = make_effects(mut w, t, ink, board)
     Scene { marsh, flock, kit, fox, fx }
 }
 
 fn draw_scene(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, hands: [bxr.interact.Actor; 2]) {
-    g.scene.marsh.tick(mut w, g.run.zone, g.clock, g.p.steady)
+    // The banks start 0.80 radians to either side. Even at full strafe
+    // the fixed flat camera misses them below a 0.90 horizontal slope.
+    // Keep the whole shore for headsets and the roaming portrait camera.
+    let dock = f.head.pos.z.abs() < 0.01 && f.head.rot.y.abs() < 0.001
+    let sides = g.vr || !dock || f.views[0].proj.x_axis.x < 1.12
+    g.scene.marsh.tick(mut w, g.run.zone, g.clock, g.p.steady, sides)
     g.scene.fox.draw(mut w, g.run, g.p, g.clock, if g.run.phase == PAUSED && !g.vr && g.board.page != WARDROBE { 0.0 } else { f.dt }, g.board, g.width, g.vr, hands)
     g.scene.flock.draw(mut w, g.run, g.p.steady)
     let still = g.run.phase == PAUSED

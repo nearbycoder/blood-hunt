@@ -46,6 +46,25 @@ test('Quest 3 emulation renders stereo, hits a bird and serves the in-world menu
   assert.deepEqual(state.view,[2,1,2,90]);
   assert.ok(Math.abs(state.height-1.6)<.001, 'the player can start seated');
   assert.equal(state.phase,3);
+  // IWER can report two poses while assigning the right eye zero pixels.
+  // Sample the sign across the middle of each eye after the game draws.
+  const eyes=await page.evaluate(async()=>{
+    const session=headset.activeSession, layer=session.renderState.baseLayer;
+    const space=await session.requestReferenceSpace('local');
+    return new Promise(resolve=>session.requestAnimationFrame((_,frame)=>{
+      const gl=layer.context;
+      resolve(frame.getViewerPose(space).views.map(view=>{
+        const {x,y,width,height}=layer.getViewport(view);
+        const pixels=new Uint8Array(width*4);
+        if (width) gl.readPixels(x,y+Math.floor(height/2),width,1,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+        return {eye:view.eye,x,width,colors:new Set(new Uint32Array(pixels.buffer)).size};
+      }));
+    }));
+  });
+  t.diagnostic(eyes.map(v=>v.eye+' eye '+v.width+' px, '+v.colors+' colors').join(' · '));
+  assert.deepEqual(eyes.map(v=>v.eye),['left','right']);
+  assert.ok(eyes[0].width===eyes[1].width && eyes[1].x>=eyes[0].width,JSON.stringify(eyes));
+  assert.ok(eyes.every(v=>v.colors>4),JSON.stringify(eyes));
   await select(.492,1.44); // Armory
   await select(.85,2.03); // Next
   await select(.492,1.075); // Back

@@ -299,6 +299,11 @@ priv fn Round.break_streak(mut r: Round) {
     }
 }
 
+/// The sight and the shot agree, including a steadying hand on the grip.
+fn Round.spread(r: Round, help: bool) -> f32 {
+    r.gun.spread + (if help { 0.020 } else { 0.0 }) + (if r.braced { 0.006 } else { 0.0 })
+}
+
 fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, help: bool, hand: u32, gun_id: u32) {
     if r.phase != PLAY { return }
     // Squeezing the trigger on a loaded, open gun closes it. It never fires.
@@ -319,7 +324,7 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
     w.sound_near(cue, volume, 0.97 + rand(r.seed, r.fired, 7) * 0.06)
     w.haptic(hand, hold.rumble, hold.rumble_ms)
     if r.braced { w.haptic(1 - hand, hold.rumble * 0.6, hold.rumble_ms * 0.7) }
-    let spread = r.gun.spread + (if help { 0.020 } else { 0.0 }) + (if r.braced { 0.006 } else { 0.0 })
+    let spread = r.spread(help)
     let selected = 0u32
     let refill = false
     let before = r.bag

@@ -14,6 +14,7 @@ struct Arsenal {
     gun: bxr.Entity
     part: bxr.Entity
     caps: [bxr.Entity; 4]
+    palms: [bxr.MeshId; 2]
     hand: bxr.Entity
     load: bxr.Entity
     flash: bxr.Entity
@@ -78,8 +79,12 @@ fn make_arsenal(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Arsenal {
     let cap_id = w.mesh(cap)
     let caps = [gun; 4]
     for i in 0..4u64 { caps[i] = w.spawn(cap_id, ink, math.Vec3.ZERO) }
-    let palm = w.mesh(glove(t))
-    let hand = w.spawn(palm, ink, math.Vec3.ZERO)
+    // A negative instance scale turns the triangles inside out. Mirror the
+    // mesh once so both hands keep their outward winding and lit knuckles.
+    let palm = glove(t)
+    let mirror = math.Transform.from_scale_rotation_translation(v(-1.0, 1.0, 1.0), math.Quat.IDENTITY, math.Vec3.ZERO)
+    let palms = [w.mesh(palm.transformed(mirror)), w.mesh(palm)]
+    let hand = w.spawn(palms[1], ink, math.Vec3.ZERO)
     let load = w.spawn(loads[0], ink, math.Vec3.ZERO)
     let m = bxr.geo.Mesh.new()
     shell(mut m, t, math.Vec3.ZERO, false)
@@ -114,7 +119,7 @@ fn make_arsenal(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Arsenal {
     for i in 0..PIPS { pips[i] = w.spawn(bead, cream, math.Vec3.ZERO) }
     let steps = [gun; 4]
     for i in 0..4u64 { steps[i] = w.spawn(disc, cream, math.Vec3.ZERO) }
-    Arsenal { models, parts, loads, gun, part, caps, hand, load, flash, cases, trail, aim, point, border, pips, steps }
+    Arsenal { models, parts, loads, gun, part, caps, palms, hand, load, flash, cases, trail, aim, point, border, pips, steps }
 }
 
 /// Where the moving part sits, from how far it is open, racked or wound.
@@ -288,7 +293,11 @@ fn Arsenal.draw(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, f: bxr.i
             let lay = if class == CLIP { math.Quat.IDENTITY } else { rx(1.5708) }
             if carried { set(mut w, a.load, pose.point(at.add(v(0.012 * side, 0.040, -0.02))), pose.rot.mul(lay), math.Vec3.ONE) }
         }
-        set(mut w, a.hand, pose.point(at), pose.rot, v(side, 1.0, 1.0))
+        if !vr {
+            let palm = a.palms[hand.to_u64()]
+            if w.mesh_of(a.hand) != palm { w.set_mesh(a.hand, palm) }
+            set(mut w, a.hand, pose.point(at), pose.rot, math.Vec3.ONE)
+        }
     }
 
     a.muzzle = pose.point(v(0.0, 0.0, -len * scale))
@@ -322,15 +331,16 @@ fn Arsenal.draw(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, f: bxr.i
 
 priv fn Arsenal.sight(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, aim: bxr.input.Pose, len: f32) {
     let ready = !r.open && r.reload <= 0.0
-    w.set_shown(a.aim, true)
-    w.set_shown(a.border, true)
-    w.set_shown(a.point, true)
+    // Leave just the action ring and ammo beads while loading by hand.
+    w.set_shown(a.aim, !r.open)
+    w.set_shown(a.border, !r.open)
+    w.set_shown(a.point, !r.open)
     w.set_shown(a.trail, ready)
     let ray = aim.forward()
     let reach = 100.0f32
     for i in 0..SLOTS {
         let b = r.birds[i]
-        if b.distance(aim.pos, ray, r.gun.spread + (if p.assist { 0.020 } else { 0.0 })) < 1.0 {
+        if b.distance(aim.pos, ray, r.spread(p.assist)) < 1.0 {
             reach = std.f32.min(reach, std.f32.max(1.0, b.pos.sub(aim.pos).length() - 1.2 * b.size))
         }
     }
@@ -350,7 +360,7 @@ priv fn Arsenal.sight(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, ai
     w.set_color(a.aim, tint(if on_target && ready { 0xffc138 } else { hue }))
     // One bead under the sight for each step of the multiplier.
     for i in 0..4u64 {
-        let on = i.to_u32() + 1 < step
+        let on = !r.open && i.to_u32() + 1 < step
         w.set_shown(a.steps[i], on)
         if !on { continue }
         let x = (i.to_f32() - (step - 2).to_f32() * 0.5) * 0.0125

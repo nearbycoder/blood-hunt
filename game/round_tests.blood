@@ -261,6 +261,7 @@ test "the Sun King and its embers resolve as one shot in either order" {
         assert r.message == LEGEND_CAUGHT && r.bag == 1 && r.combo == 1
         assert r.score == 950 && r.award == 950 && r.ember_points == 150
         assert r.ember_ammo == 1 && r.ammo == r.gun.capacity
+        assert r.hit_label() == "+950   +1 shell"
         assert r.connected == 1 && r.doubles == 0
     }
     let q = hunting(10, 71)
@@ -270,6 +271,7 @@ test "the Sun King and its embers resolve as one shot in either order" {
     q.fire(mut w, v(0.0, 1.6, 0.0), v(0.0, 0.0, -1.0), false, 1, 10)
     assert q.boss == 3 && q.last_kind == SUN && q.message == PLATE_HIT
     assert q.award == 450 && q.score == 450 && q.ember_ammo == 1 && q.bag == 0
+    assert q.hit_label() == "+450   +1 shell"
 }
 
 test "a reflection is neutral by itself and never obscures a real hit" {

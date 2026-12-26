@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import * as abi from '../../docs/host/abi.js';
 import {open} from './browser.mjs';
 
 // Learn the whole game with two emulated hands: fetch shells from the table,
@@ -164,4 +165,80 @@ test('a left-handed hunt survives a pause with a magazine, a solar load and leav
   await page.click('[data-action="resume"]');
   await page.waitForFunction(()=>hunt.phase===2 && !hunt.hud[14] && hunt.hud[12]===9);
   assert.deepEqual(await page.evaluate(()=>[hunt.extra[0],hunt.extra[1],hunt.extra[13],hunt.extra[14]]),[0,0,0,0]);
+});
+
+async function maskPoses(page,hand) {
+  await page.evaluate(hand=>{
+    const source=[...headset.activeSession.inputSources].find(s=>s.handedness===hand);
+    const getPose=XRFrame.prototype.getPose;
+    window.showGrip=window.showAim=true;
+    XRFrame.prototype.getPose=function(space,...args){
+      if ((!showGrip && space===source.gripSpace) || (!showAim && space===source.targetRaySpace)) return null;
+      return getPose.call(this,space,...args);
+    };
+  },hand);
+}
+
+test('the sight follows the controller when only its grip or only its ray is visible',async t=>{
+  const {page,rest,pull}=await twoHands(t);
+  await page.evaluate(()=>aim(.492,1.23,-2.179));
+  await rest();
+  await pull();
+  await page.waitForFunction(()=>hunt.hud[1]===110 && hunt.phase===2);
+  await maskPoses(page,'right');
+  for(const pose of [abi.TRACKED_GRIP,abi.TRACKED_AIM]) {
+    await page.waitForFunction(()=>hunt.hud[40]===1 && hunt.hud[45]>.3);
+    await page.evaluate(grip=>{
+      showGrip=grip;
+      showAim=!grip;
+      aim(...hunt.hud.slice(42,45));
+    },pose===abi.TRACKED_GRIP);
+    await rest(.22);
+    assert.equal(await page.evaluate(i=>hunt.x.input[i],abi.IN_HANDS+abi.HAND_STRIDE+abi.HAND_TRACKED),pose);
+    await pull();
+    assert.equal(await page.evaluate(()=>hunt.hud[8]),pose===abi.TRACKED_GRIP?1:2);
+  }
+});
+
+test('a connected controller without either pose stops moving and needs fresh presses on return',async t=>{
+  const profile=Array(280).fill(0);
+  profile.splice(0,9,2,0,4095,4,1,1,0,0,1);
+  const {page,rest}=await twoHands(t,profile);
+  await page.evaluate(()=>squeeze(gun,'y-button',true));
+  await rest(.12);
+  await page.evaluate(()=>squeeze(gun,'y-button',false));
+  await page.waitForFunction(()=>hunt.phase===2);
+  await maskPoses(page,'left');
+  await page.evaluate(()=>{
+    showAim=showGrip=false;
+    gun.updateAxes('thumbstick',1,-1);
+    squeeze(gun,'trigger',true);
+  });
+  const state=()=>page.evaluate(()=>[hunt.hud[26],hunt.hud[12],hunt.hud[14],hunt.extra[1]]);
+  await rest(.55);
+  const input=await page.evaluate(n=>[...hunt.x.input.slice(0,n)],abi.IN_HANDS+abi.HAND_STRIDE);
+  const left=i=>input[abi.IN_HANDS+i];
+  assert.deepEqual([left(abi.HAND_KIND),left(abi.HAND_TRACKED),left(abi.HAND_TRIGGER),
+    left(abi.HAND_STICK_X),left(abi.HAND_STICK_Y)],[abi.HAND_CONTROLLER,0,1,1,-1]);
+  assert.equal(input[abi.IN_HEAD],0);
+  assert.deepEqual(await state(),[0,9,0,0]);
+  await page.evaluate(()=>{showAim=showGrip=true;});
+  await rest(.30);
+  assert.ok(await page.evaluate(i=>hunt.x.input[i]>.1,abi.IN_HEAD),'a tracked stick moves again');
+  assert.deepEqual(await state(),[0,9,0,0],'the held trigger must first be released');
+  await page.evaluate(()=>{gun.updateAxes('thumbstick',0,0);squeeze(gun,'trigger',false);});
+  await rest(.12);
+  await page.evaluate(()=>squeeze(gun,'trigger',true));
+  await page.waitForFunction(()=>hunt.hud[26]>0);
+  await page.evaluate(()=>{squeeze(gun,'trigger',false);showAim=showGrip=false;squeeze(gun,'x-button',true);});
+  await rest(.25);
+  const before=await state();
+  assert.ok(before[0]>0 && before[1]>0 && before[2]===0 && before[3]===0);
+  await page.evaluate(()=>{showAim=showGrip=true;});
+  await rest(.25);
+  assert.deepEqual(await state(),before,'a hidden reload button cannot replay');
+  await page.evaluate(()=>squeeze(gun,'x-button',false));
+  await rest(.12);
+  await page.evaluate(()=>squeeze(gun,'x-button',true));
+  await page.waitForFunction(()=>hunt.extra[1]===1);
 });

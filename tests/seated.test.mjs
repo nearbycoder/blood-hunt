@@ -119,6 +119,56 @@ test('a held pinch on either dashboard control never fires an automatic weapon',
   assert.ok(h.hud[26]>0);
 });
 
+test('losing both poses cancels a buffered shot until a fresh pull on either hand',()=>{
+  for(const hand of [0,1]) for(const weapon of [0,4]) {
+    const h=new Hunt(Experience.of(module)), {x,hud}=h;
+    assert.ok(h.action('practice',weapon));
+    h.action('skip');
+    let frame=0;
+    const at=abi.IN_HANDS+hand*abi.HAND_STRIDE;
+    const step=(n,mask,trigger=false,button=0)=>{
+      for(let i=0;i<n;i++) {
+        inputFrame(x.input,frame++/90,hand,[0,2,-8],trigger);
+        x.input[at+abi.HAND_TRACKED]=mask;
+        x.input[at+abi.HAND_BUTTONS]|=button;
+        x.frame(); h.read();
+      }
+    };
+    const both=abi.TRACKED_GRIP|abi.TRACKED_AIM;
+    step(24,both);
+    step(1,both,true);
+    step(weapon===0 ? 18 : 11,both);
+    step(1,both,true); // Within the shot buffer, before the cycle ends.
+    assert.equal(hud[26],1);
+    step(28,0,true);
+    assert.deepEqual([hud[26],hud[14]],[1,0],'no shot or empty reload at the last aim');
+    step(24,abi.TRACKED_GRIP,true);
+    assert.equal(hud[26],1,'a held trigger never resumes a burst');
+    step(4,abi.TRACKED_GRIP);
+    step(15,0,false,abi.BTN_PRIMARY);
+    step(4,abi.TRACKED_AIM,false,abi.BTN_PRIMARY);
+    assert.equal(hud[14],0,'no reload from the hidden primary button');
+    step(3,abi.TRACKED_AIM);
+    step(1,hand ? abi.TRACKED_GRIP : abi.TRACKED_AIM,true);
+    assert.equal(hud[26],2,'either pose is enough for a new press');
+  }
+});
+
+test('a transient pointer can still aim and fire without a controller pose',()=>{
+  for (const source of [abi.POINTER_LEFT,abi.POINTER_RIGHT,abi.POINTER_ANY]) {
+    const h=new Hunt(Experience.of(module)), {x}=h;
+    assert.ok(h.action('start',0));
+    h.action('skip');
+    for (let frame=0;frame<36;frame++) {
+      inputFrame(x.input,frame/90,1,[0,2,-8],false);
+      x.input.fill(0,abi.IN_HANDS,abi.IN_POINTERS);
+      if (frame===4 || frame===33) x.input.set([source,0,1.22,0,0,0,0,1],abi.IN_POINTERS);
+      x.frame(); h.read();
+    }
+    assert.equal(h.hud[26],2,'one shot per pointer press');
+  }
+});
+
 test('both hands keep their jobs through a fast grab, tracking gaps and a mid-load switch',()=>{
   for(const hand of [0,1]) {
     const h=new Hunt(Experience.of(module));

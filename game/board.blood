@@ -90,6 +90,19 @@ fn make_board(mut w: bxr.World) -> Board {
     Board { paint, plates, words, beam, dot }
 }
 
+/// Share the dashboard tiles for small labels over bright scenery.
+fn Board.backing(b: Board, mut w: bxr.World) -> bxr.Entity {
+    let tile = w.mesh_of(b.plates[0])
+    let e = w.spawn(tile, b.paint[0], math.Vec3.ZERO)
+    w.set_shown(e, false)
+    e
+}
+
+fn place_label(mut w: bxr.World, backing: bxr.Entity, mut text: bxr.ui.Text, pose: bxr.input.Pose, zoom: f32) {
+    text.place_at(mut w, pose, zoom)
+    set(mut w, backing, pose.point(v(0.0, 0.0, -0.01 * zoom)), pose.rot, v((text.block.width + 0.062) * zoom, 0.090 * zoom, 0.009 * zoom))
+}
+
 fn Board.hide(mut b: Board, mut w: bxr.World) {
     if b.words_used == 0 && b.plates_used == 0 { return }
     for i in 0..b.plates_used { w.set_shown(b.plates[i], false) }
@@ -408,10 +421,10 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round, hand: u32) {
             b.plate(mut w, 0.0, 2.32, 1.74, 0.014, 2, 0.011)
             b.line(mut w, lesson_text(r.lesson, if b.bare { BY_HAND } else { BY_CONTROLLER }), 0.0, 2.445, 0.056, AMBER, 1.74)
         } else if r.dare != 0 && r.boss <= 0 {
-            // The fox's bet sits under the pause sign, on the quiet side.
-            let x = 0.879 * side
-            b.plate(mut w, x, DASH_Y - 0.185, 0.63, 0.115, if r.dare_state == DARE_DONE { 1 } else { 0 })
-            b.line(mut w, r.dare_label(), x, DASH_Y - 0.185, 0.044, if r.dare_state == DARE_DONE { MINT } else if r.dare_state == DARE_LOST { DULL } else { AMBER }, 0.57)
+            // Keep the bet on the dashboard side, clear of the gun at rest.
+            let x = -0.803 * side
+            b.plate(mut w, x, DASH_Y - 0.245, 0.75, 0.115, if r.dare_state == DARE_DONE { 1 } else { 0 })
+            b.line(mut w, r.dare_label(), x, DASH_Y - 0.227, 0.046, if r.dare_state == DARE_DONE { MINT } else if r.dare_state == DARE_LOST { DULL } else { AMBER }, 0.68)
         }
         let complete = r.id < STAGES && r.progress >= r.card.goal
         b.line(mut w, goal, -1.386 * side, DASH_Y + 0.045, 0.055, if complete { MINT } else { PAPER }, 0.55)

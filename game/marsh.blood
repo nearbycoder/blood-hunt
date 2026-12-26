@@ -6,6 +6,7 @@ struct Marsh {
     lake: bxr.MaterialId
     grass: Vec<bxr.Entity>
     banks: Vec<bxr.Entity>
+    shore: u64 = 0
     motes: Vec<bxr.Entity>
     dock: bxr.Entity
     zone: u32 = 100
@@ -233,10 +234,9 @@ fn Marsh.visit(mut a: Marsh, mut w: bxr.World, zone: u32) {
         4 => 0xb9b9efu32, 8 => 0xff781c, 9 => 0x97aaca, 10 => 0x4bdf91,
         11 => 0xffb054, 12 => 0xff9aca, 15 => 0xffc9ab, 17 => 0xef436e, _ => 0xffffff
     }
-    for i in 0..a.banks.len() {
-        w.set_shown(a.banks[i], i == shore[j])
-        if i == shore[j] { w.set_color(a.banks[i], tint(hue)) }
-    }
+    for i in 0..a.banks.len() { w.set_shown(a.banks[i], false) }
+    a.shore = shore[j]
+    w.set_color(a.banks[a.shore], tint(hue))
     w.set_color(a.dock, tint(if zone == 14 { 0x8bbdff } else if zone == 17 || zone == 4 || zone == 9 { hue } else { 0xffffff }))
     let sky = light_of(zone)
     let level = std.f32.cos(sky.up)
@@ -248,8 +248,9 @@ fn Marsh.visit(mut a: Marsh, mut w: bxr.World, zone: u32) {
     a.zone = zone
 }
 
-fn Marsh.tick(mut a: Marsh, mut w: bxr.World, zone: u32, clock: f32, steady: bool) {
+fn Marsh.tick(mut a: Marsh, mut w: bxr.World, zone: u32, clock: f32, steady: bool, sides: bool) {
     if a.zone != zone { a.visit(mut w, zone) }
+    w.set_shown(a.banks[a.shore], sides)
     let snow = zone == 1 || zone == 4 || zone == 16
     let petals = zone == 8 || zone == 12
     let rain = zone == 9

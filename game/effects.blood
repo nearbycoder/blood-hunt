@@ -6,7 +6,11 @@ const PLUMES: u64 = 72
 const SPARKS: u64 = 96
 const PUFFS: u64 = 28
 const MOTES: u64 = 196
-const TAGS: u64 = 5
+const TAG_HIT: u64 = 0
+const TAG_CHAIN: u64 = 1
+const TAG_LEGEND: u64 = 2
+const TAG_DARE: u64 = 3
+const TAGS: u64 = 4
 
 @derive(Copy)
 struct Mote {
@@ -29,8 +33,8 @@ struct Effects {
     motes: Vec<Mote>
     heads: [u64; 3] = [0; 3]
     tags: Vec<bxr.ui.Text>
-    marks: [Tag; 5] = [Tag {}; 5]
-    next_tag: u64 = 0
+    backs: Vec<bxr.Entity>
+    marks: [Tag; 4] = [Tag {}; 4]
     title: bxr.ui.Text
     under: bxr.ui.Text
     title_age: f32 = 9.0
@@ -47,7 +51,7 @@ struct Effects {
     zone: u32 = 99
 }
 
-fn make_effects(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Effects {
+fn make_effects(mut w: bxr.World, t: Tools, ink: bxr.MaterialId, board: Board) -> Effects {
     let plume = bxr.geo.Mesh.new()
     // A curled feather with a pale quill, lit from both sides.
     for i in 0..4u64 {
@@ -79,7 +83,9 @@ fn make_effects(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Effects {
     let kit = bxr.ui.Kit.new(mut w, bxr.ui.Theme {})
     let style = bxr.ui.TextStyle { size: 0.05, color: PAPER, align: .Center, anchor: .Middle }
     let tags: Vec<bxr.ui.Text> = []
+    let backs: Vec<bxr.Entity> = []
     for _ in 0..TAGS {
+        backs.push(board.backing(mut w))
         let text = bxr.ui.Text.new(mut w, kit, "", bxr.input.Pose.IDENTITY, style)
         text.show(mut w, false)
         tags.push(move text)
@@ -93,7 +99,7 @@ fn make_effects(mut w: bxr.World, t: Tools, ink: bxr.MaterialId) -> Effects {
     let hoop = w.mesh(bxr.geo.ring(0.965, 1.0, 48))
     let ring = w.spawn(hoop, light, math.Vec3.ZERO)
     w.set_shown(ring, false)
-    Effects { pool, motes, tags, title, under, hint, ring }
+    Effects { pool, motes, tags, backs, title, under, hint, ring }
 }
 
 priv fn Effects.roll(mut e: Effects) -> f32 {
@@ -150,19 +156,32 @@ fn Effects.smoke(mut e: Effects, at: math.Vec3, along: math.Vec3, count: u32, si
 }
 
 /// Words that rise from where something happened.
-fn Effects.say(mut e: Effects, mut w: bxr.World, words: str, at: math.Vec3, size: f32, color: u32, life: f32 = 0.85) {
-    let i = e.next_tag
-    e.next_tag = (i + 1) % TAGS
+fn Effects.say(mut e: Effects, mut w: bxr.World, i: u64, words: str, at: math.Vec3, size: f32, color: u32, life: f32 = 0.85) {
     e.tags[i].set(mut w, words)
     e.tags[i].set_color(mut w, color)
     e.marks[i] = Tag { age: 0.0, life, pos: at, size }
 }
 
+fn Round.hit_label(r: Round) -> str {
+    if r.ember_ammo == 1 { return "+${r.award}   +1 shell" }
+    if r.ember_ammo > 1 { return "+${r.award}   +${r.ember_ammo} shells" }
+    "+${r.award}"
+}
+
 /// Everything the round reported this frame.
 fn Effects.react(mut e: Effects, mut w: bxr.World, r: Round, kit: Arsenal, steady: bool, vr: bool) {
+    let tagged = false
     for i in 0..r.cue_count {
         let c = r.cues[i]
-        let far = std.f32.max(1.0, (1.6 - c.pos.y).abs() + (-c.pos.z).abs())
+        // A spread can catch several birds in the same sight. Hang the
+        // total above them once and keep the new multiplier below the ring.
+        if vr && !tagged && r.award > 0 && (c.kind == CUE_HIT || (c.kind == CUE_CHIP && c.bird == SUNLET)) {
+            let far = std.f32.max(1.0, -c.pos.z)
+            let heat = if r.award >= 1000 { 0xff8a3cu32 } else if r.award >= 300 || r.ember_points > 0 { 0xffc65b } else { 0xfff0cd }
+            let size = if r.ember_ammo > 0 { 0.026f32 } else if r.award >= 300 { 0.041f32 } else { 0.036f32 }
+            e.say(mut w, TAG_HIT, r.hit_label(), c.pos.add(v(0.0, 0.11 * far, 0.0)), size * far, heat, 0.64)
+            tagged = true
+        }
         match c.kind {
             CUE_HIT => {
                 if !steady {
@@ -170,33 +189,25 @@ fn Effects.react(mut e: Effects, mut w: bxr.World, r: Round, kit: Arsenal, stead
                     let hot = match c.bird { GOLDEN | KING | SUN => 0xffd34au32, FROST => 0x7beaff, FIREBIRD | CINDER => 0xff6a1c, MOON => 0xc06cff, _ => 0xffe9b8 }
                     e.sparks(c.pos, hot, if c.bird == MALLARD || c.bird == TEAL || c.bird == DRAKE { 5 } else { 14 }, 5.0)
                 }
-                if vr && c.value > 0 {
-                    let heat = if c.value >= 1000 { 0xff8a3cu32 } else if c.value >= 300 { 0xffc65b } else { 0xfff0cd }
-                    e.say(mut w, "+${c.value}", c.pos.add(v(0.0, 0.62, 0.0)), 0.046 * far * (if c.value >= 300 { 1.25 } else { 1.0 }), heat)
-                }
             }
             CUE_CHIP => {
                 if !steady {
                     e.sparks(c.pos, match c.bird { MOON | MIRAGE => 0x9fd8ffu32, SUN | SUNLET => 0xffd34a, _ => 0xffb35a }, if c.bird == MIRAGE { 26 } else { 13 }, 6.0, 0.045)
                     if c.bird < SUNLET { e.feathers(c.pos, c.bird, 6, v(0.0, 0.0, -1.0)) }
                 }
-                if vr && c.bird == SUNLET {
-                    let reward = if c.value == 0 { "+150" } else if c.value == 1 { "+150   +1 shell" } else { "+150   +2 shells" }
-                    e.say(mut w, reward, c.pos.add(v(0.0, 0.5, 0.0)), 0.042 * far, 0xffd34a)
-                }
             }
             CUE_SPLASH => { if !steady { e.sparks(v(c.pos.x, 0.06, c.pos.z), 0xbdf3ff, 12, 3.4, 0.040, 7.0) } }
-            CUE_BROKE => { if vr { e.say(mut w, "Streak lost", v(0.0, 1.95, -4.6), 0.15, 0x9fb6bd, 1.0) } }
-            CUE_STEP => { if vr && c.value > 1 { e.say(mut w, "x${c.value}", c.pos.add(v(0.0, 0.5, 0.0)), 0.36, 0xffb52e, 0.95) } }
+            CUE_BROKE => { if vr { e.say(mut w, TAG_CHAIN, "Streak lost", v(0.0, 1.95, -4.6), 0.15, 0x9fb6bd, 1.0) } }
+            CUE_STEP => { if vr && c.value > 1 { e.say(mut w, TAG_CHAIN, "x${c.value}", c.pos.add(v(0.0, -0.68, 0.0)), 0.22, 0xffb52e, 0.72) } }
             CUE_RAGE => { if !steady { e.sparks(c.pos, 0xff3b1a, 34, 9.0, 0.06); e.ring_age = 0.0; e.ring_at = c.pos } }
             CUE_LEGEND => { e.title_age = 0.0 }
             CUE_CAUGHT => {
                 e.ring_age = 0.0
                 e.ring_at = c.pos
                 if !steady { e.sparks(c.pos, 0xffd34a, 46, 11.0, 0.075); e.feathers(c.pos, c.bird, 22, v(0.0, 1.2, 0.0)) }
-                if vr { e.say(mut w, "${legend_name(r.zone / 6)} caught!", v(0.0, 3.4, -7.0), 0.42, 0xffd34a, 2.0) }
+                if vr { e.say(mut w, TAG_LEGEND, "${legend_name(r.zone / 6)} caught!", v(0.0, 3.4, -7.0), 0.32, 0xffd34a, 2.0) }
             }
-            CUE_DARE => { if vr { e.say(mut w, "Fox's dare done!   +${dare_prize(r.id)}", v(0.0, 2.35, -4.8), 0.17, 0x7debc9, 1.7) } }
+            CUE_DARE => { if vr { e.say(mut w, TAG_DARE, "Fox's dare done!   +${dare_prize(r.id)}", v(0.0, 2.35, -4.8), 0.15, 0x7debc9, 1.7) } }
             CUE_WON => {
                 if !steady {
                     let hues = [0xff5a2cu32, 0xffd34a, 0x57d5b0, 0xfff0cd]
@@ -251,17 +262,26 @@ fn Effects.tick(mut e: Effects, mut w: bxr.World, r: Round, eye: math.Vec3, vr: 
             set(mut w, e.pool[i], m.pos, angles(a, m.turn, 0.0), math.Vec3.splat(s))
         }
     }
+    let live = vr && (r.phase == PLAY || r.phase == WRAP)
     for i in 0..TAGS {
         let g = e.marks[i]
-        let on = vr && g.age < g.life
+        let on = live && g.age < g.life
         e.tags[i].show(mut w, on)
+        w.set_shown(e.backs[i], on)
+        if !vr || (!live && r.phase != PAUSED) { e.marks[i].age = g.life }
         if !on { continue }
         g.age += dt
         e.marks[i] = g
-        let grow = if g.age < 0.12 { 0.5 + 0.65 * g.age / 0.12 } else { 1.15 - 0.15 * unit((g.age - 0.12) / 0.1) }
+        let grow = if steady { 1.0 } else if g.age < 0.12 { 0.5 + 0.65 * g.age / 0.12 } else { 1.15 - 0.15 * unit((g.age - 0.12) / 0.1) }
         let fade = unit((g.life - g.age) * 6.0)
-        let pos = g.pos.add(v(0.0, if steady { 0.0 } else { g.age * 0.62 }, 0.0))
-        e.tags[i].place_at(mut w, bxr.input.Pose { pos, rot: bxr.ui.facing(pos, eye) }, g.size / 0.05 * grow * std.f32.max(0.05, fade))
+        // Put the score in front of the wing tips. Don't float the chain
+        // back up through the sight while the player tracks the next bird.
+        let lift = if steady || i == TAG_CHAIN { 0.0 } else { g.age * 0.52 }
+        let pos = g.pos.add(v(0.0, lift, 0.0))
+        let scale = if i == TAG_HIT { 0.74f32 } else { 1.0f32 }
+        let at = eye.lerp(pos, scale)
+        let face = bxr.input.Pose { pos: at, rot: bxr.ui.facing(at, eye) }
+        place_label(mut w, e.backs[i], mut e.tags[i], face, scale * g.size / 0.05 * grow * std.f32.max(0.05, fade))
     }
     // A legend's name arrives with the bird, then gets out of the way.
     let calling = r.boss > 0 && r.phase == PLAY && r.drama < 2.7 && r.boss == armour(r.zone / 6).to_i32()

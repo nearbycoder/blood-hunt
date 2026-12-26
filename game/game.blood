@@ -42,7 +42,9 @@ pub struct Game {
     vr: bool = false
     changing: bool = false
     recenter: bool = true
-    last: u32 = 0
+    last: [u32; 2] = [0; 2]
+    release_trigger: [bool; 2] = [false; 2]
+    grip_to_aim: [bxr.input.Pose; 2] = [bxr.input.Pose.IDENTITY; 2]
     seed: u32 = 439
     /// Offset of the optional dock movement. Physical head motion is always 1:1.
     offset: f32 = 0.0
@@ -58,10 +60,11 @@ pub struct Game {
 pub fn setup(mut w: bxr.World) -> Game {
     let p = Profile {}
     let run = Round { card: stage(0), gun: p.gun(0) }
-    let scene = make_scene(mut w)
     let board = make_board(mut w)
+    let scene = make_scene(mut w, board)
     let ink = w.material_of(scene.kit.gun)
-    let reach = make_reach(mut w, tools(), ink, scene.kit)
+    let backing = board.backing(mut w)
+    let reach = make_reach(mut w, tools(), ink, scene.kit, backing)
     Game { p, run, tracker: bxr.input.Tracker.new(), scene, board, reach }
 }
 
@@ -184,7 +187,10 @@ fn calibrate(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         g.vr = vr
         g.recenter = true
         g.tracker = bxr.input.Tracker.new()
-        g.last = 0
+        g.last = [0; 2]
+        g.release_trigger = [false; 2]
+        g.grip_to_aim = [bxr.input.Pose.IDENTITY; 2]
+        g.run.buffered = 0.0
         g.panel_press = false
         g.release_grip = false
         g.latch = false
@@ -207,29 +213,69 @@ fn flat_ray(f: bxr.input.Frame) -> bxr.input.Pose {
     bxr.input.Pose { pos: f.head.pos, rot: f.head.rot.mul(math.Quat.from_euler(.Yxz, yaw, pitch, 0.0)) }
 }
 
+/// Controller grip and target ray point in different directions. Only
+/// remember their local offset. A missing pose must follow a live one.
+priv fn Game.track(mut g: Game, f: bxr.input.Frame) {
+    let poses = f.hands
+    let partial = false
+    for i in 0..2u64 {
+        let h = f.hands[i]
+        if h.kind != bxr.abi.HAND_CONTROLLER {
+            g.grip_to_aim[i] = bxr.input.Pose.IDENTITY
+            continue
+        }
+        let grip = (h.tracked & bxr.abi.TRACKED_GRIP) != 0
+        let aim = (h.tracked & bxr.abi.TRACKED_AIM) != 0
+        if grip && aim {
+            g.grip_to_aim[i] = h.grip.relative(h.aim)
+        } else if grip {
+            poses[i].aim = h.grip.compose(g.grip_to_aim[i])
+            poses[i].tracked |= bxr.abi.TRACKED_AIM
+            partial = true
+        } else if aim {
+            poses[i].grip = h.aim.compose(g.grip_to_aim[i].relative(bxr.input.Pose.IDENTITY))
+            poses[i].tracked |= bxr.abi.TRACKED_GRIP
+            partial = true
+        }
+    }
+    if partial { g.tracker.update(bxr.input.Frame { hands: poses, ..f }) }
+    else { g.tracker.update(f) }
+}
+
 pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     let dt = std.f32.clamp(f.dt, 0.0, 0.1)
     let side = f.desktop.move_x
     let held = (f.desktop.buttons & 1) != 0
     let fire = (f.desktop.buttons & 4) != 0
     let focus = (f.desktop.buttons & 2) != 0
-    let buttons: u32 = 0
     let tap = false
     let hands = [bxr.interact.Actor.new(0), bxr.interact.Actor.new(1)]
     g.run.cue_count = 0
     if g.vr {
-        g.tracker.update(f)
+        g.track(f)
         hands = bxr.interact.actors(g.tracker, f)
         // A controller can stay connected while WebXR has neither pose.
-        // Its cached ray and buttons must not keep playing in the dark.
+        // Consume button edges on that source without replaying them on
+        // return or blocking the other hand's buttons.
+        let pressed = 0u32
         for i in 0..2u64 {
-            if hands[i].kind == bxr.abi.HAND_CONTROLLER && (f.hands[i].tracked & (bxr.abi.TRACKED_GRIP | bxr.abi.TRACKED_AIM)) == 0 {
+            let raw = f.hands[i]
+            let controller = hands[i].kind == bxr.abi.HAND_CONTROLLER
+            if controller && (raw.tracked & (bxr.abi.TRACKED_GRIP | bxr.abi.TRACKED_AIM)) == 0 {
                 hands[i].active = false
+                g.release_trigger[i] = hands[i].select.held
+            } else {
+                if !controller || !hands[i].select.held { g.release_trigger[i] = false }
+                pressed |= raw.buttons & ~g.last[i]
             }
+            g.last[i] = raw.buttons
+            // A prop already held through a brief occlusion stays in hand.
+            if g.release_trigger[i] { hands[i].select.down = false }
         }
         let other = 1u32 - g.hand
         let free_hand = hands[other.to_u64()]
         let missing = !hands[g.hand.to_u64()].active
+        if missing { g.run.buffered = 0.0 }
         // Decide from this frame's contact, including a pinch begun just as
         // the hand reaches the tray. Keep the roles through a short occlusion.
         let working = g.run.phase == PLAY || g.run.phase == READY
@@ -249,7 +295,7 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         if h.active { g.aim = h.aim; g.bare = h.kind == bxr.abi.HAND_TRACKED_HAND }
         handwork(mut g, mut w, hands, dt)
         fire = h.active && h.select.down
-        held = h.active && h.select.held
+        held = h.active && h.select.held && !g.release_trigger[g.hand.to_u64()]
         focus = false
         if !h.grab.held { g.release_grip = false }
         for i in 0..2u64 {
@@ -258,8 +304,6 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
             if hands[i].active && hands[i].kind == bxr.abi.HAND_CONTROLLER && hands[i].grab.held && !busy { focus = true }
         }
         side = if hands[0].active { hands[0].stick.x } else { 0.0 }
-        buttons = f.hands[0].buttons | f.hands[1].buttons
-        let pressed = buttons & ~g.last
         if (pressed & (bxr.abi.BTN_SECONDARY | bxr.abi.BTN_MENU)) != 0 {
             tap = true
             if g.board.page != 0 { g.board.reset() }
@@ -287,7 +331,6 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
         g.tracked = true
         g.hand = if g.p.lefty { 0 } else { 1 }
     }
-    g.last = buttons
     let width = if g.vr { 0.65 } else { std.f32.clamp(0.86 / std.f32.max(0.01, f.views[0].proj.x_axis.x), 0.19, 0.84) }
     // A rotation or a change of display mode can crop an entire flight.
     // Preserve each bird's place in its lane, including during a pause.

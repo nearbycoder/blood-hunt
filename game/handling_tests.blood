@@ -210,3 +210,53 @@ test "dropping shells re-prompts pickup and losing a hand after filling never le
     assert !r.open && r.reload == 0.0 && r.ammo == 2
     assert r.lesson == LEARN_FOCUS
 }
+
+test "a close wrist and both ends of the tray adjustment leave the loading sign in view" {
+    for hand in 0..2u32 {
+        let side = if hand == 1 { 1.0f32 } else { -1.0f32 }
+        for n in [-7i32, 0, 7] {
+            let p = Profile { table: [-7, n, n] }
+            for pitch in [0.0f32, -0.53, -1.2] {
+                let eye = bxr.input.Pose { pos: v(1.3, 1.6, 0.0), rot: angles(side * 0.4, pitch, 0.0) }
+                for spot in [tray_at(p, hand, 1.3), eye.point(v(0.22 * side, -0.08, -0.10))] {
+                    let sign = load_sign(eye, spot)
+                    assert (sign.pos.sub(eye.pos).length() - 0.86).abs() < 0.001
+                    for edge in [-0.24f32, 0.24] {
+                        let q = eye.rot.conjugate().mul_vec3(sign.point(v(edge, 0.0, 0.0)).sub(eye.pos))
+                        assert q.z < -0.5 && q.x.abs() < -0.88 * q.z && q.y.abs() < -0.60 * q.z
+                    }
+                }
+            }
+        }
+    }
+}
+
+test "one head-up award sits above the spread, the multiplier below, and both clear for the menu" {
+    let w = bxr.World.new()
+    let board = make_board(mut w)
+    let t = tools()
+    let ink = w.material(bxr.Material { shade: INK })
+    let kit = make_arsenal(mut w, t, ink)
+    let fx = make_effects(mut w, t, ink, board)
+    let r = hunting(0, 12)
+    let eye = v(0.0, 1.6, 0.0)
+    r.combo = 2
+    r.birds[1] = Bird { state: FLYING, kind: MALLARD, pos: v(0.2, 1.6, -7.0) }
+    aimed_shot(mut r, mut w, MALLARD)
+    assert r.hit_label() == "+200"
+    fx.react(mut w, r, kit, false, true)
+    fx.tick(mut w, r, eye, true, false, 0.1)
+    let count = 0u32
+    for i in 0..TAGS { if w.shown(fx.backs[i]) { count += 1 } }
+    assert count == 2
+    assert w.pos(fx.backs[TAG_HIT]).y > eye.y && w.pos(fx.backs[TAG_CHAIN]).y < eye.y
+    r.phase = PAUSED
+    fx.tick(mut w, r, eye, true, false, 0.0)
+    for i in 0..TAGS { assert !w.shown(fx.backs[i]) }
+    r.phase = PLAY
+    fx.tick(mut w, r, eye, true, false, 0.02)
+    assert w.shown(fx.backs[TAG_HIT])
+    fx.tick(mut w, r, eye, false, false, 0.02)
+    fx.tick(mut w, r, eye, true, false, 0.02)
+    assert !w.shown(fx.backs[TAG_HIT])
+}

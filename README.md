@@ -6,7 +6,7 @@
 
 A first-person arcade duck shooter written in [Blood](https://blood-lang.org) with [Blood XR](https://github.com/nearbycoder/blood-xr). Keep your streak alive across **108 hunts in 18 locations** while a curious fox watches from the dock. Try any of the 12 weapons for free, then spend your winnings on 144 permanent upgrades.
 
-[![Five ducks fly in a V past a waterfall in the browser game](assets/gameplay.webp)](https://nearbycoder.github.io/blood-hunt/)
+[![Four ducks fly above Sunflower Basin as a fox in goggles watches from the dock](docs/assets/shots/harvest.webp)](https://nearbycoder.github.io/blood-hunt/)
 
 ## Play
 
@@ -35,7 +35,7 @@ The entire game runs on a static website. Open the [game](https://nearbycoder.gi
 
 **First steps** on the welcome sign teaches everything below. It lends you a two-shot Old Faithful for the lesson and keeps your usual loadout for the next hunt. It waits for you at each step and nothing is timed. It works with a mouse or touch too.
 
-An empty gun opens in your hand. Reach for the shell table with your free hand, squeeze to grab shells and bring them to the gun. The twelve weapons load in eight ways:
+An empty gun opens in your hand. If it takes shells or a magazine, a gold ring guides your free hand from the table to the gun. Squeeze the grip or pinch to pick up the load. The twelve weapons load in eight ways.
 
 | Weapons | How to load |
 | --- | --- |
@@ -124,7 +124,7 @@ npm run test:web
 - Run `node tools/portraits.mjs` after changing the fox or legendary birds to render all nine portraits in Chrome.
 - `node tools/trailer.mjs` plays the game in Chrome, films it frame by frame and cuts `docs/assets/trailer.mp4`. It needs FFmpeg. Add a work folder and `cut` to edit existing footage again.
 - `npm test` runs the native Blood tests, rebuilds the module and runs the WebAssembly suite. It clears the full campaign twice, once with projected pointer input and once with a fixed seated head pose and alternating left and right controllers. It also exercises all 144 upgrades, all 216 practice combinations and migration from the 36-level release.
-- `npm run test:web` needs Google Chrome. Playwright drives mouse and multitouch play, the three-wave finale, purchases, reloads, save transfers, audio, graphics fallback and [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) Quest 3 emulation. Use `SOFTWARE=1 npm run test:web` for SwiftShader or `HUNT_URL=https://nearbycoder.github.io/blood-hunt/ npm run test:web` against a deployment. The tests use disposable browser contexts.
+- `npm run test:web` needs Google Chrome. Playwright drives mouse and multitouch play, the three-wave finale, purchases, reloads, save transfers, audio, graphics fallback and [IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) Quest 3 emulation. The [visibility test](tests/web/visibility.test.mjs) compares frames with and without the flock in sun, fog and moonlight. Use `SOFTWARE=1 npm run test:web` for SwiftShader or `HUNT_URL=https://nearbycoder.github.io/blood-hunt/ npm run test:web` against a deployment. The tests use disposable browser contexts.
 - For additional browser coverage, run `npx playwright-core install firefox webkit`, then `HUNT_BROWSER=firefox npm run test:flat` and `HUNT_BROWSER=webkit npm run test:flat`. Both suites use a temporary profile. The Chromium suite also covers simultaneous touches and headset controls.
 - `npm run test:campaign` drives the entire campaign in Chrome from an empty save. An accelerated animation clock keeps the test to a few minutes. The test aims with pointer events, fires with Space and buys the full armory from its winnings. It checks 324 stars, three legendary birds, all 144 upgrades and the transition to Endless. Set `HUNT_URL` to run against a public build.
 - `npm run test:release` serves two simulated updates locally. It checks that a mismatched asset cannot replace a working offline copy and that an update waits until open game tabs close.

@@ -36,7 +36,10 @@ void main() {
   highp uint rgb = uint(max(0.0, a_uv.x));
   paint = vec4(vec3(uvec3(rgb >> 16, rgb >> 8, rgb) & 255u) / 255.0 * i_tint.rgb, a_uv.y);
 #if SHADE == 99
-  world += facing * m_params.x * i_scale.x;
+  // A thin ink stroke can disappear between pixels on the far flights.
+  float stroke = m_params.x * i_scale.x;
+  if (m_params.y > 0.5) stroke = max(stroke, min(0.027, length(ray) * 0.0018));
+  world += facing * stroke;
 #endif
   gl_Position = VIEW.viewproj * vec4(world, 1.0);
 }`;
@@ -63,6 +66,12 @@ vec3 mood(vec3 c, float far) {
   c = mix(c, c * (0.30 + 0.52 * c) + vec3(0.012,0.0,0.022), e_ground.x * mix(0.45, 1.0, far));
   c = mix(c, vec3(0.74,0.78,0.79) * mix(vec3(1), e_horizon.rgb, 0.7), e_ground.y * far);
   return mix(c, vec3(0.010,0.022,0.020), e_ground.z);
+}
+
+// Only the flock sets m_params.y on its two passes. Pick up a little
+// moonlight on the top edges at the darker lakes.
+float dusk() {
+  return 1.0 - smoothstep(0.35, 0.43, dot(e_top.rgb, vec3(0.21,0.72,0.07)));
 }
 
 // Light has the colour of the painting behind it. e_horizon tints the lit
@@ -112,6 +121,9 @@ vec3 ink() {
   c += vec3(0.015,0.025,0.044)*(1.0-light);
   c += gloss * e_horizon.rgb;
   c += e_sun_color.rgb * smoothstep(0.42,0.72,sun) * smoothstep(0.29,0.60,rim) * 0.52;
+  if (m_params.y > 0.5) {
+    c += dusk() * (0.17 * paint.rgb + vec3(0.23,0.33,0.43) * smoothstep(0.34,0.79,rim) * smoothstep(-0.3,0.6,n.y));
+  }
   // A shot throws a moment of warm light on whatever is close to the muzzle.
   if (e_lamp_color.r + e_lamp_color.b > 0.0) {
     highp vec3 lamp = e_lamp.xyz - world;
@@ -146,7 +158,8 @@ vec3 heaven(highp float x, highp float up, float blur) {
 void main() {
 #if SHADE == 96
   float reach = length(ray);
-  color = vec4(mood(ink(), 0.90 * smoothstep(3.6, 13.0, reach)),1);
+  float veil = m_params.y > 0.5 ? 0.45 : 0.90;
+  color = vec4(mood(ink(), veil * smoothstep(3.6, 13.0, reach)),1);
 #elif SHADE == 97
   highp vec3 d = normalize(ray);
   float up = asin(clamp(d.y, -1.0, 1.0));
@@ -176,18 +189,19 @@ void main() {
   // Look down and you see into the lake. A paler shelf runs around the dock.
   vec3 deep = m_color.rgb * (1.15 + 2.6 * (tilt.x + tilt.y + tilt.z));
   // Lean towards the painter's water, so a gold sky doesn't turn teal to olive.
-  vec3 hue = textureLod(u_texture, vec2(panorama(d.x / max(0.001,length(d.xz))), 0.90), 5.0).rgb;
+  highp float along = panorama(d.x / max(0.001,length(d.xz)));
+  vec3 hue = textureLod(u_texture, vec2(along, 0.90), 5.0).rgb;
   vec3 lake = mix(deep, mix(mirror, hue, 0.42), fresnel);
   // The painter's own water holds the far shore, where strokes are crisp.
-  highp float side = d.x / max(0.001,length(d.xz));
   highp float y = m_params.x + 0.006 + (0.99-m_params.x) * (1.0 - exp(min(0.0, d.y) * 6.5));
-  vec3 painted = texture(u_texture, vec2(panorama(side) + slope.x * 0.10, clamp(y + slope.y * 0.12, m_params.x + 0.004, 0.997))).rgb;
+  vec3 painted = texture(u_texture, vec2(along + slope.x * 0.10, clamp(y + slope.y * 0.12, m_params.x + 0.004, 0.997))).rgb;
   lake = mix(painted, lake, smoothstep(0.035, 0.20, -d.y));
   // Flat brush strokes of light on the crests, then the sun's own road.
-  float crest = sin(phase.y + 1.4 * sin(phase.x)) + 0.55 * sin(phase.z);
+  highp float wave = phase.y + 1.4 * sin(phase.x);
+  float crest = sin(wave) + 0.55 * sin(phase.z);
   float edge = fwidth(crest) + 0.02;
   // Keep only the near lip of a crest, in drifting patches, so no two waves match.
-  float lip = smoothstep(0.15, 0.75, cos(phase.y + 1.4 * sin(phase.x)));
+  float lip = smoothstep(0.15, 0.75, cos(wave));
   float patches = smoothstep(0.25, 0.75, sin(p.x * 0.43 + 2.1 * sin(p.y * 0.19 + t * 0.05)) * cos(p.y * 0.61 - 1.7 * sin(p.x * 0.27) - t * 0.07));
   lake += m_emissive.rgb * (1.0 - smoothstep(0.035, 0.035 + edge, abs(crest - 1.0))) * lip * patches * (0.05 + 0.32 * dot(lake,vec3(0.30,0.49,0.21))) * smoothstep(0.03,0.16,-d.y);
   vec3 chop = normalize(vec3(-slope.x * 2.4, 1.0, -slope.y * 2.4));
@@ -200,7 +214,10 @@ void main() {
   color = vec4(mood(srgb(lake), 0.90 * smoothstep(5.0, 22.0, far)),1);
 #elif SHADE == 99
   if (gl_FrontFacing) discard;
-  color = vec4(mood(vec3(0.025,0.043,0.053), 0.90 * smoothstep(3.6, 13.0, length(ray))),1.0);
+  vec3 edge = vec3(0.025,0.043,0.053);
+  bool flock = m_params.y > 0.5;
+  if (flock) edge = mix(edge, vec3(0.76,0.89,1.0), dusk() * smoothstep(0.12,0.62,facing.y));
+  color = vec4(mood(edge, (flock ? 0.26 : 0.90) * smoothstep(3.6, 13.0, length(ray))),1.0);
 #endif
 }`;
 

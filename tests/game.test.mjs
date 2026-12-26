@@ -71,6 +71,68 @@ test('the shipped module is standalone and its complete catalog is available', (
   assert.equal(h.action('upgrade',0),false);
 });
 
+test('two full Vs keep both wings and their outlines in budget, with either glove', () => {
+  for (const left of [0,1]) {
+    const h=boot(), {x}=h, profile=[...h.save];
+    profile[8]=left;
+    profile.fill(3,172,208);
+    h.restore(profile);
+    assert.ok(h.action('start',36));
+    h.action('skip');
+    for (let i=0;i<95;i++) tick(h,{dt:.05});
+    assert.equal(h.hud[29],10,'two flights over Sunflower Basin');
+    const narrow=x.out[abi.OUT_TRIANGLES];
+    assert.ok(narrow < 145000 && x.out[abi.OUT_DRAWS] <= 42);
+    for (let i=0;i<x.out[abi.OUT_INSTANCES];i++) {
+      assert.ok(x.inst[i*abi.INSTANCE_STRIDE+abi.INST_SCALE]>=0,'the glove keeps outward winding');
+    }
+    x.sync({setMesh(){},streamMesh(){},setMaterials(){}});
+    const parts=[0,0];
+    for (let i=0;i<x.out[abi.OUT_DRAWS];i++) {
+      const draw=i*abi.DRAW_STRIDE;
+      const mat=x.draws[draw+abi.DRAW_MATERIAL]*abi.MATERIAL_STRIDE;
+      const shade=x.materials[mat+abi.MAT_SHADE];
+      if ((shade===96 || shade===99) && x.materials[mat+abi.MAT_PARAMS+1]===1) {
+        parts[Number(shade===99)]+=x.draws[draw+abi.DRAW_COUNT];
+      }
+    }
+    assert.deepEqual(parts,[50,50],'a body, two shoulders and two wrists per pass');
+    tick(h,{aspect:21/9,dt:0});
+    const wide=x.out[abi.OUT_TRIANGLES];
+    assert.ok(wide>narrow+30000 && wide<185000,'the side banks return at wide angles');
+    tick(h,{dt:0});
+    assert.equal(x.out[abi.OUT_TRIANGLES],narrow);
+  }
+});
+
+test('the fixed flat view misses every side bank, even at full strafe and wind', () => {
+  const h=boot(), {x}=h;
+  tick(h,{aspect:1/(1.12*.49)});
+  // Uploading the meshes can grow the Wasm memory.
+  const v=x.input.slice(abi.IN_VIEWS,abi.IN_VIEWS+abi.VIEW_STRIDE);
+  let banks=0;
+  x.sync({streamMesh(){},setMaterials(){},setMesh(id,vertices,indices) {
+    if (vertices[7]!==6) return; // Each bank begins with the soil strip.
+    banks++;
+    const stride=abi.VERTEX_STRIDE;
+    for (let i=0;i<indices.length;i+=3) {
+      // A whole triangle must be behind the eye or on the same side.
+      let behind=true, left=true, right=true;
+      for (let j=i;j<i+3;j++) {
+        const at=indices[j]*stride, x=vertices[at], y=vertices[at+1], z=vertices[at+2];
+        const leaf=vertices[at+7]===5 ? Math.max(0,y) : 0;
+        const depth=-(v[6]*y+v[10]*(z-.035*leaf)+v[14]);
+        const edge=depth/v[16]+1.35+.061*leaf;
+        behind &&= depth<0;
+        left &&= x < -edge;
+        right &&= x > edge;
+      }
+      assert.ok(behind || left || right,'bank '+id+' reaches the flat view');
+    }
+  }});
+  assert.equal(banks,11);
+});
+
 test('win every level with the starting gun via desktop and portrait projections', () => {
   const h = boot();
   let saves=0;

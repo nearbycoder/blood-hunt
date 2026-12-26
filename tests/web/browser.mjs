@@ -62,6 +62,7 @@ export async function open(t,{width=1280,height=760,phone=false,headset=false,no
   });
   if (headset) await page.addInitScript({content:readFileSync(iwer,'utf8')+`;
     window.headset=new IWER.XRDevice(IWER.metaQuest3);
+    headset.stereoEnabled=true;
     headset.installRuntime({forceInstall:true});
     headset.position.set(0,1.22,0);
     headset.controllers.right.position.set(0.22,0.98,-0.36);

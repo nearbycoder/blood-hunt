@@ -60,7 +60,7 @@ fn dare_text(id: u32, dare: u32) -> str {
     }
 }
 
-/// Short enough for the sign below Pause. A limit counts down, while an
+/// Short enough for the dashboard. A limit counts down, while an
 /// objective counts up. In particular, using the last allowed miss is OK.
 fn Round.dare_label(r: Round) -> str {
     if r.dare == 0 { return "" }

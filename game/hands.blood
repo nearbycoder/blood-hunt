@@ -17,6 +17,7 @@ struct Reach {
     stock: bxr.Entity
     carried: bxr.Entity
     marker: bxr.Entity
+    backing: bxr.Entity
     carry: bool = false
     drag: bool = false
     brace: bool = false
@@ -101,7 +102,7 @@ priv fn tray_mesh(t: Tools) -> bxr.geo.Mesh {
     m
 }
 
-fn make_reach(mut w: bxr.World, t: Tools, ink: bxr.MaterialId, kit: Arsenal) -> Reach {
+fn make_reach(mut w: bxr.World, t: Tools, ink: bxr.MaterialId, kit: Arsenal, backing: bxr.Entity) -> Reach {
     let mitts: Vec<bxr.MeshId> = []
     for k in 0..6u64 { mitts.push(w.mesh(mitt(t, if k < 3 { -1.0 } else { 1.0 }, k % 3))) }
     let goods: Vec<bxr.MeshId> = []
@@ -129,12 +130,12 @@ fn make_reach(mut w: bxr.World, t: Tools, ink: bxr.MaterialId, kit: Arsenal) -> 
         goods.push(w.mesh(m))
     }
     let tray_id = w.mesh(tray_mesh(t))
-    let hoop = w.mesh(bxr.geo.ring(0.84, 1.0, 36))
+    let hoop = w.mesh(bxr.geo.ring(0.88, 1.0, 36))
     let glow = w.material(bxr.Material { shade: bxr.abi.SHADE_UNLIT, color: bxr.ui.light(0xffc64a, 1.0) })
     let left = w.spawn(mitts[0], ink, math.Vec3.ZERO)
     let right = w.spawn(mitts[3], ink, math.Vec3.ZERO)
     Reach {
-        mitts, goods
+        mitts, goods, backing
         gloves: [left, right]
         tray: w.spawn(tray_id, ink, math.Vec3.ZERO)
         stock: w.spawn(goods[0], ink, math.Vec3.ZERO)
@@ -337,11 +338,24 @@ priv fn Reach.wear(r: Reach, mut w: bxr.World, hand: u64, shape: u64, pose: bxr.
     set(mut w, e, pose.pos, pose.rot, math.Vec3.ONE)
 }
 
+/// A readable sign just above the action. A hand can be centimetres from
+/// the face. Keep the lettering at arm's length and within the forward view.
+fn load_sign(eye: bxr.input.Pose, spot: math.Vec3) -> bxr.input.Pose {
+    let offset = spot.sub(eye.pos).add(v(0.0, 0.14, 0.0))
+    let local = eye.rot.conjugate().mul_vec3(offset)
+    let depth = std.f32.max(0.20, -local.z)
+    let x = std.f32.clamp(0.65 * local.x / depth, -0.42, 0.42)
+    let y = std.f32.clamp(local.y / depth, -0.38, 0.38)
+    let at = eye.point(v(x, y, -1.0).normalize_or_zero().scale(0.86))
+    bxr.input.Pose { pos: at, rot: bxr.ui.facing(at, eye.pos) }
+}
+
 fn draw_reach(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, hands: [bxr.interact.Actor; 2], dt: f32) {
     let on = g.vr && g.run.phase != LODGE
     for i in 0..2u64 { w.set_shown(g.reach.gloves[i], false) }
     w.set_shown(g.reach.carried, false)
     w.set_shown(g.reach.marker, false)
+    w.set_shown(g.reach.backing, false)
     let hunting = g.run.phase == PLAY || g.run.phase == READY || g.run.phase == WRAP
     let class = action_of(g.run.weapon)
     let table = on && hunting && g.run.manual && !gathers(class)
@@ -399,7 +413,8 @@ fn draw_reach(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, hands: [bxr.int
     let steady = hunting && g.run.id == SCHOOL && g.run.lesson == LEARN_BRACE && !g.run.braced && g.run.manual
     if steady { spot = fore_of(g.scene.kit, g.run.weapon) }
     if (waiting && stage < 2) || steady {
-        let s = 0.085 + 0.012 * std.f32.sin(g.reach.beat * 7.0)
+        let radius = std.f32.min(0.085, spot.sub(f.head.pos).length() * 0.135)
+        let s = radius * (if g.p.steady { 1.0 } else { 1.0 + 0.08 * std.f32.sin(g.reach.beat * 7.0) })
         w.set_shown(g.reach.marker, true)
         set(mut w, g.reach.marker, spot, bxr.ui.facing(spot, f.head.pos).mul(rx(1.5707963)), v(s, 1.0, s))
     }
@@ -411,8 +426,11 @@ fn draw_reach(mut g: Game, mut w: bxr.World, f: bxr.input.Frame, hands: [bxr.int
             else if g.bare && stage == 0 { if class == CLIP { "Pinch a magazine" } else { "Pinch the shells" } }
             else { load_hint(class, stage) }
         g.scene.fx.hint.set(mut w, word)
-        let at = spot.add(v(0.0, 0.145, 0.0))
-        g.scene.fx.hint.place_at(mut w, bxr.input.Pose { pos: at, rot: bxr.ui.facing(at, f.head.pos) }, 0.030 / 0.05)
+        let sign = load_sign(f.head, spot)
+        let width = g.scene.fx.hint.block.width
+        let zoom = std.f32.min(0.70, 0.41 / std.f32.max(0.001, width))
+        w.set_shown(g.reach.backing, true)
+        place_label(mut w, g.reach.backing, mut g.scene.fx.hint, sign, zoom)
     }
 }
 
