@@ -23,6 +23,8 @@ const SCENERY: u32 = 17
 const STYLE: u32 = 18
 const HANDLOAD: u32 = 19
 const TABLE: u32 = 20
+const GUIDE_AUDIO: u32 = 21
+const EFFECT_AUDIO: u32 = 22
 const VICTORY: u32 = 69
 const DEFEAT: u32 = 70
 const PURCHASE: u32 = 71
@@ -145,7 +147,7 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
             }
             if g.vr { w.sound_near(if bought { PURCHASE } else { RACK }, 0.45, 1.1) }
         }
-        MOVEMENT | ASSIST | AUDIO | LEFTY | MUSIC | STEADY => {
+        MOVEMENT | ASSIST | AUDIO | LEFTY | MUSIC | STEADY | GUIDE_AUDIO | EFFECT_AUDIO => {
             let on = value == 1
             match action {
                 MOVEMENT => { g.p.moving = on; if !on { g.recenter = true } }
@@ -153,6 +155,8 @@ fn Game.command(mut g: Game, mut w: bxr.World, action: u32, value: u32) -> bool 
                 AUDIO => { g.p.audio = on }
                 LEFTY => { g.release_props(); g.p.lefty = on; g.hand = if on { 0 } else { 1 } }
                 MUSIC => { g.p.music = on }
+                GUIDE_AUDIO => { g.p.guide = on }
+                EFFECT_AUDIO => { g.p.effects = on }
                 _ => { g.p.steady = on }
             }
             g.p.revision += 1
@@ -378,7 +382,14 @@ pub fn update(mut g: Game, mut w: bxr.World, f: bxr.input.Frame) {
     g.run.settle(mut g.p)
     if g.run.phase == FINISHED && phase != FINISHED {
         g.board.reset()
-        w.sound_near(if g.run.won || g.run.id >= STAGES { VICTORY } else { DEFEAT }, 0.45, 1.0)
+        // The lesson already celebrated the last duck, before its wrap-up.
+        if g.run.id != SCHOOL {
+            w.sound_near(if g.run.won || g.run.id >= STAGES { VICTORY } else { DEFEAT }, 0.45, 1.0)
+        }
+        if g.run.id < STAGES {
+            let line = if !g.run.won { GUIDE_RETRY } else if g.run.medals == 3 { GUIDE_STARS } else { GUIDE_WIN }
+            w.sound_near(line, 0.84, 1.0)
+        }
     }
     draw_scene(mut g, mut w, f, hands)
     draw_reach(mut g, mut w, f, hands, dt)

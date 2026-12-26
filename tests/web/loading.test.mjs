@@ -1,12 +1,13 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as abi from '../../docs/host/abi.js';
-import {open} from './browser.mjs';
+import {open,observeSound} from './browser.mjs';
 
 // Learn the whole game with two emulated hands: fetch shells from the table,
 // drop them in the breech, flick it shut and steady the barrels.
 async function twoHands(t,profile=null) {
   const {page,act}=await open(t,{width:1120,height:560,headset:true,profile});
+  await observeSound(page);
   await page.evaluate(()=>{
     const left=hunt.save[8],side=left?-1:1;
     window.gun=headset.controllers[left?'left':'right'];
@@ -55,6 +56,7 @@ test('First steps teaches loading by hand and waits for every step',async t=>{
   // Doing nothing never fails or skips a step.
   await rest(1.5);
   assert.equal(await page.evaluate(()=>hunt.extra[11]),0);
+  assert.ok(await page.evaluate(()=>clips.includes('guide-aim') && mix.context.state==='running'));
   await shoot();
   await step(1);
   await shoot();
@@ -81,6 +83,8 @@ test('First steps teaches loading by hand and waits for every step',async t=>{
     }
   });
   await step(5);
+  assert.deepEqual(await page.evaluate(()=>clips.filter(c=>['guide-ring','shell-lift','shell-seat','break-click'].includes(c))),
+    ['guide-ring','shell-lift','shell-lift','shell-seat','break-click']);
   await page.evaluate(()=>{ gun.quaternion.set(0,0,0,1); reach(gun.position.x-.02,gun.position.y+.33,gun.position.z-.33); });
   await rest();
   await page.evaluate(()=>squeeze(free,'squeeze',true));
@@ -92,6 +96,8 @@ test('First steps teaches loading by hand and waits for every step',async t=>{
   await page.evaluate(()=>squeeze(gun,'squeeze',false));
   for (let i=0;i<8 && await page.evaluate(()=>hunt.extra[11])===8;i++) { await shoot(); await rest(.3); }
   await page.waitForFunction(()=>hunt.phase===4);
+  assert.deepEqual(await page.evaluate(()=>clips.filter(c=>c.startsWith('guide-')||c==='victory')),
+    ['guide-aim','guide-ring','victory']);
   assert.deepEqual(await page.evaluate(()=>[hunt.save[1],hunt.save[15]&1,hunt.save[172]]),[25,1,0]);
 });
 

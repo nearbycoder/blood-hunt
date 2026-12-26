@@ -39,6 +39,22 @@ const WINGS: u32 = 96
 const COINS: u32 = 97
 /// Eight voices for the eight guns that fire shells, in weapon order.
 const VOICE: u32 = 98
+const SHELL_LIFT: u32 = 106
+const RELOAD_DONE: u32 = 107
+const SHELL_SEAT: u32 = 108
+const TUBE_SEAT: u32 = 109
+const BREAK_CLICK: u32 = 110
+const TAKEOFF: u32 = 111
+const FLYBY: u32 = 112
+// Voice cues belong to the action that produced them. The host handles
+// interruptions and how often the player hears a tip.
+const GUIDE_AIM: u32 = 120
+const GUIDE_BAR: u32 = 121
+const GUIDE_RING: u32 = 122
+const GUIDE_LEGEND: u32 = 123
+const GUIDE_STARS: u32 = 126
+const GUIDE_WIN: u32 = 127
+const GUIDE_RETRY: u32 = 128
 const FOCUS_TIME: f32 = 3.3
 
 const CLEARED: u32 = 1
@@ -226,6 +242,7 @@ fn Round.reload_now(mut r: Round, mut w: bxr.World) {
     r.reload = r.gun.reload
     r.buffered = 0.0
     w.sound_near(RACK, 0.47, 1.08 / r.reload)
+    w.sound_near(GUIDE_BAR, 0.84, 1.0)
 }
 
 /// A heavy shot fells a crown at once. Legends give up one plate per hit, so
@@ -436,7 +453,10 @@ priv fn Round.send_wave(mut r: Round, mut w: bxr.World, width: f32) {
         r.birds[i] = b
         if left == count {
             w.sound(QUACK, b.pos, 0.35, if b.kind == KING { 0.78 } else { 0.91 + 0.09 * b.kind.to_f32() })
-            w.sound(WINGS, b.pos, if r.twist == FOG { 0.62 } else { 0.34 }, 0.94 + 0.12 * rand(r.seed, r.launched, 9))
+            let rate = 0.94 + 0.12 * rand(r.seed, r.launched, 9)
+            let wing = if rate < 1.0 { TAKEOFF } else { FLYBY }
+            w.sound(WINGS, b.pos, if r.twist == FOG { 0.32 } else { 0.18 }, rate)
+            w.sound(wing, b.pos, if r.twist == FOG { 0.58 } else { 0.39 }, rate)
             r.cue(CUE_LAUNCH, b.pos, count, b.kind)
         }
         r.launched += 1
@@ -471,7 +491,12 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
     r.buffered = std.f32.max(0.0, r.buffered - dt)
     if r.reload > 0.0 {
         r.reload = std.f32.max(0.0, r.reload - dt)
-        if r.reload == 0.0 { r.ammo = r.gun.capacity; r.cue(CUE_SHUT, math.Vec3.ZERO, r.ammo, 0) }
+        if r.reload == 0.0 {
+            r.ammo = r.gun.capacity
+            r.cue(CUE_SHUT, math.Vec3.ZERO, r.ammo, 0)
+            if gathers(action_of(r.weapon)) { w.sound_near(FILL, 0.42, 1.34) }
+            else { w.sound_near(RELOAD_DONE, 0.52, 1.0) }
+        }
     }
     if r.open {
         r.opened += dt

@@ -7,6 +7,36 @@ import {serve} from '../../tools/serve.mjs';
 
 const iwer = new URL('../../node_modules/iwer/build/iwer.min.js',import.meta.url);
 
+// Observe the game's own unlocked context. Tap the audio going to the real
+// destination, after compression, without adding another audible connection.
+export const observeSound = page => page.evaluate(async()=>{
+  const {Sound}=await import('./js/sound.js');
+  const connect=AudioNode.prototype.connect, source=Sound.prototype.source;
+  window.clips=[];
+  AudioNode.prototype.connect=function(to,...args) {
+    if (to===this.context.destination) {
+      const meter=this.context.createAnalyser();
+      meter.fftSize=2048;
+      const data=new Float32Array(meter.fftSize);
+      connect.call(this,meter);
+      window.peak=()=>{
+        meter.getFloatTimeDomainData(data);
+        let high=0;
+        for (const v of data) high=Math.max(high,Math.abs(v));
+        return high;
+      };
+      AudioNode.prototype.connect=connect;
+    }
+    return connect.call(this,to,...args);
+  };
+  Sound.prototype.source=function(buffer,...args) {
+    window.mix=this;
+    const node=source.call(this,buffer,...args);
+    if (!args[3]) clips.push([...this.buffers].find(([,b])=>buffer===b)[0]);
+    return node;
+  };
+});
+
 export async function open(t,{width=1280,height=760,phone=false,headset=false,noGL=false,watchGrounds=false,profile=null}={}) {
   const server = process.env.HUNT_URL ? null : await serve();
   const url = process.env.HUNT_URL || 'http://127.0.0.1:' + server.address().port + '/blood-hunt/';

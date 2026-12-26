@@ -115,6 +115,7 @@ fn Round.unload(mut r: Round, mut w: bxr.World) {
     r.buffered = 0.0
     let cue = match action_of(r.weapon) { BREAK => BREAK_OPEN, CLIP => CLIP_OUT, TUBE | LEVER => LATCH, _ => LATCH }
     w.sound_near(cue, 0.55, 1.0)
+    if !gathers(action_of(r.weapon)) { w.sound_near(GUIDE_RING, 0.84, 1.0) }
     r.cue(CUE_OPEN, math.Vec3.ZERO, r.gun.capacity - r.ammo, 0)
 }
 
@@ -127,7 +128,12 @@ fn Round.feed(mut r: Round, mut w: bxr.World, hand: u32) -> bool {
     r.ammo = if one { r.ammo + 1 } else { r.gun.capacity }
     r.fed += 1
     let share = r.ammo.to_f32() / r.gun.capacity.to_f32()
-    w.sound_near(if class == CLIP { CLIP_IN } else { SHELL_IN }, 0.62, if one { 0.88 + 0.28 * share } else { 1.0 })
+    let rate: f32 = if one { 0.88 + 0.28 * share } else { 1.0 }
+    if class == CLIP { w.sound_near(CLIP_IN, 0.62, 1.0) }
+    else {
+        w.sound_near(SHELL_IN, 0.32, rate)
+        w.sound_near(if one { TUBE_SEAT } else { SHELL_SEAT }, 0.53, rate)
+    }
     w.haptic(hand, 0.55, 28.0)
     true
 }
@@ -155,7 +161,8 @@ fn Round.shut(mut r: Round, mut w: bxr.World, hand: u32) {
     r.open = false
     r.cycle = std.f32.max(r.cycle, 0.09)
     let cue = match class { BREAK => BREAK_SHUT, TUBE => PUMP, LEVER => LEVER_SHUT, CLIP => BOLT, _ => LATCH }
-    w.sound_near(cue, 0.66, 1.0)
+    w.sound_near(cue, if class == BREAK { 0.42 } else { 0.66 }, 1.0)
+    if class == BREAK { w.sound_near(BREAK_CLICK, 0.44, 1.0) }
     w.haptic(hand, 0.72, 40.0)
     r.cue(CUE_SHUT, math.Vec3.ZERO, r.ammo, 0)
     if r.ammo == r.gun.capacity && r.fed > 0 && r.opened <= clean_par(class) { r.clean_load(mut w) }

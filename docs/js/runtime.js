@@ -32,19 +32,40 @@ export class Runtime {
     const blur = () => {
       if (!this.xr && !this.pending && !this.screen.hidden) this.pause();
     };
-    addEventListener('blur', blur);
+    addEventListener('blur', () => {
+      this.blurred = true;
+      blur();
+      this.syncAudio();
+    });
+    addEventListener('focus', () => {
+      this.blurred = false;
+      this.syncAudio();
+    });
+    // A phone can interrupt an unlocked context during a call. Retry on
+    // the next gesture without ever opening a context on page load.
+    const resume = () => {
+      const ctx = this.audio.context;
+      if (ctx && ctx.state !== 'running' && h.save[6]) this.audio.unlock();
+    };
+    addEventListener('pointerdown', resume);
+    addEventListener('keydown', resume);
     addEventListener('resize', () => {
       if (!this.screen.hidden && !this.xr && !this.pending) this.redraw();
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) blur();
-      this.audio.update(h, this.xr ? !this.xr.visible : document.hidden);
+      this.syncAudio();
     });
     this.canvas.addEventListener('webglcontextlost', () => {
       this.h.action('pause');
+      this.syncAudio();
       if (this.xr) this.xr.end();
     });
     this.canvas.addEventListener('webglcontextrestored', () => this.redraw());
+  }
+
+  syncAudio() {
+    this.audio.update(this.h, this.xr ? !this.xr.visible : document.hidden || !!this.blurred);
   }
 
   prepare() {
@@ -113,7 +134,7 @@ export class Runtime {
     this.hud.leave();
     this.last = this.raf = 0;
     if (this.h.phase !== PHASE.home) this.h.action('home');
-    this.audio.update(this.h);
+    this.syncAudio();
     this.screen.hidden = true;
     $('#site').inert = false;
     document.body.classList.remove('playing');
@@ -127,6 +148,7 @@ export class Runtime {
     cancelAnimationFrame(this.raf);
     this.raf = this.last = 0;
     this.show();
+    this.audio.stop();
     this.audio.unlock();
     try {
       await this.prepare();
@@ -145,7 +167,10 @@ export class Runtime {
 
   pause() {
     this.controls.reset();
-    if (this.h.action('pause')) this.redraw();
+    if (this.h.action('pause')) {
+      this.syncAudio();
+      this.redraw();
+    }
   }
 
   togglePause() {
@@ -185,18 +210,13 @@ export class Runtime {
         if (this.xr === xr) xr.end().then(() => this.fail(error));
       });
     }
-    audio.update(h, xr ? !xr.visible : document.hidden);
+    this.syncAudio();
     const ef = x.eventFloats;
     for (let i=0;i<x.out[abi.OUT_EVENTS];i++) {
       const at = i * abi.EVENT_STRIDE;
       const id = x.events[at+1];
       switch (x.events[at]) {
-        case abi.EVENT_SOUND: {
-          const v = abi.IN_VIEWS;
-          const lateral = ef[at+4] * x.input[v] + ef[at+5] * x.input[v+4] + ef[at+6] * x.input[v+8] + x.input[v+12];
-          audio.play(id,ef[at+2],ef[at+3], Number.isFinite(lateral) ? lateral / 8 : 0);
-          break;
-        }
+        case abi.EVENT_SOUND: audio.event(h,id,ef[at+2],ef[at+3],ef[at+4],ef[at+5],ef[at+6]); break;
         case abi.EVENT_HAPTIC: this.xrInput?.pulse(id,ef[at+2],ef[at+3]); break;
         case abi.EVENT_EXIT: xr?.end(); break;
       }
@@ -228,6 +248,7 @@ export class Runtime {
     this.pending = true;
     $('#trailer video').pause();
     const {x} = this.h;
+    this.audio.stop();
     this.audio.unlock();
     cancelAnimationFrame(this.raf);
     this.raf = this.last = 0;
@@ -272,7 +293,10 @@ export class Runtime {
         this.xrInput.write(frame, pose, h.x.input);
         this.tick(now);
         this.renderer.drawXR(h.x, frame, pose);
-      } else this.last = 0;
+      } else {
+        this.last = 0;
+        if (!this.audio.hidden) this.audio.update(h,true);
+      }
       if (!xr.ended) xr.session.requestAnimationFrame(this.immersive);
     } catch (error) {
       xr.end().then(() => this.failure(error));
@@ -282,12 +306,14 @@ export class Runtime {
   endVR() {
     if (!this.xr) return;
     this.xr = this.xrInput = this.quality = null;
+    this.audio.stop();
     this.h.action('scenery',0);
     this.last = 0;
     this.hud.last = -1;
     if (this.h.phase === PHASE.home) this.exit();
     else {
       this.h.action('pause');
+      this.syncAudio();
       this.redraw();
     }
   }

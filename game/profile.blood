@@ -17,6 +17,8 @@ struct Profile {
     assist: bool = true
     audio: bool = true
     music: bool = true
+    guide: bool = true
+    effects: bool = true
     lefty: bool = false
     steady: bool = false
     endless: u32 = 0
@@ -210,13 +212,13 @@ fn look_goal(id: u32) -> str {
     }
 }
 
-// Word 15 was always zero before the hands-on update. The low half holds this
-// device's table and reload choices, the high half counts dares.
+// The low half holds device choices. Bits 2 and 15 were unused, so old saves
+// start with both channels enabled. The high half counts dares.
 priv fn nudge(n: i32) -> u32 { if n == 0 { 0 } else { (n + 8).to_u32() & 15 } }
 priv fn unnudge(n: u32) -> i32 { if n == 0 { 0 } else { std.num.max(-7i32, (n & 15).to_i32() - 8) } }
 
 fn Profile.extras(p: Profile) -> u32 {
-    let out = bit(p.taught) | (bit(p.quickload) << 1)
+    let out = bit(p.taught) | (bit(p.quickload) << 1) | (bit(!p.guide) << 2) | (bit(!p.effects) << 15)
     for i in 0..3u64 { out |= nudge(p.table[i]) << (3 + 4 * i.to_u32()) }
     out | (p.dares << 16)
 }
@@ -224,6 +226,8 @@ fn Profile.extras(p: Profile) -> u32 {
 fn Profile.unpack_extras(mut p: Profile, n: u32) {
     p.taught = (n & 1) != 0
     p.quickload = (n & 2) != 0
+    p.guide = (n & 4) == 0
+    p.effects = (n & 32768) == 0
     for i in 0..3u64 { p.table[i] = unnudge((n >> (3 + 4 * i.to_u32())) & 15) }
     p.dares = n >> 16
 }

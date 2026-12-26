@@ -32,10 +32,10 @@ test('invalid, truncated, incompatible or altered snapshots never become profile
   }
 });
 
-test('a link carries earned dares but keeps this headset\'s lesson, table and reload choices', ()=>{
+test('a link carries earned dares but keeps local lesson, table, reload and sound choices', ()=>{
   const save=Array(280).fill(0);
   save.splice(0,4,2,100,1,0);
-  save[15]=(37<<16)|0x7ffb;
+  save[15]=(37<<16)|0xffff;
   const parsed=unpack(pack(save));
   assert.equal(parsed[15],37<<16);
   const store=new Map();
@@ -43,9 +43,9 @@ test('a link carries earned dares but keeps this headset\'s lesson, table and re
   try {
     const here=Array(280).fill(0);
     here.splice(0,4,2,5,1,0);
-    here[15]=(4<<16)|0x1235;
+    here[15]=(4<<16)|0x9235;
     let restored;
     assert.ok(applySave({phase:0,save:here,restore:w=>{restored=w;return true;}},parsed));
-    assert.equal(restored[15],(37<<16)|0x1235);
+    assert.equal(restored[15],(37<<16)|0x9235);
   } finally { delete globalThis.localStorage; }
 });

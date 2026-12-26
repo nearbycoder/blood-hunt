@@ -27,7 +27,7 @@ const offline = new Offline(mode=>{
 
 function showOfflineLinks(mode) {
   const ready=mode==='ready';
-  const label=ready?'Ready offline':mode==='saving'?'Downloading…':mode==='removing'?'Removing…':'Play offline · 15 MB';
+  const label=ready?'Ready offline':mode==='saving'?'Downloading…':mode==='removing'?'Removing…':'Play offline · 16 MB';
   for (const button of $$('.offline-link')) {
     button.hidden=mode==='hidden';
     button.dataset.mode=mode;
@@ -92,7 +92,7 @@ function showAudio() {
     toggle.setAttribute('aria-label',toggle.title);
     toggle.innerHTML = icon(hunt.save[6] ? 'audio' : 'mute');
   }
-  runtime.audio.update(hunt);
+  runtime.syncAudio();
 }
 
 function showZone(id, scroll = true, smooth = true) {
@@ -224,8 +224,8 @@ function readLink() {
 
 function setPref(name, on) {
   hunt.action(name,on);
-  if (hunt.save[6]) runtime.audio.unlock();
   showAudio();
+  if (hunt.save[6]) runtime.audio.unlock();
   if (modal.open) {
     const toggle = $(`[data-pref="${name}"]`,content);
     if (toggle) toggle.setAttribute('aria-checked',String(on));

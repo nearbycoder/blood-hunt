@@ -150,7 +150,7 @@ export class Hud {
       this.fill.style.transform = `scaleX(${done})`;
       this.loader.classList.toggle('sweet', sweet);
       this.loader.classList.toggle('spent', !!more[21]);
-      set(this.loadText, sweet ? 'Now!' : 'Reloading');
+      set(this.loadText, sweet ? 'Now!' : !more[21] && done < more[22] ? 'Watch the bar' : 'Reloading');
     }
     this.dare.hidden = !more[5] || d[39] > 0;
     if (!this.dare.hidden && (this.stage !== d[1] || this.bet !== more[5] || this.state !== more[6] || this.count !== more[7])) {

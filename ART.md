@@ -13,9 +13,32 @@ The four 1920 × 1080 WebP stills use the same capture method. [Sunflower Basin]
 ## Fonts and audio
 
 - The page uses [Barlow](docs/assets/fonts/Barlow-OFL.txt) and [Barlow Condensed](docs/assets/fonts/BarlowCondensed-OFL.txt). The headset uses the [B612 atlas](docs/assets/font/OFL.txt) from Blood XR. All three fonts carry the SIL Open Font License.
-- The eighteen [MP3 files](docs/assets/sound) are original Sound plugin generations. The browser decodes and plays the clips locally. Each act has its own instrumental loop. They share a marsh ambience bed, quack, reload, hit and splash effects, two results cues, a purchase sound and a short transition. The four relics have distinct fire sounds. A chime marks ammo and Focus pickups. The new loops have a short tail fade and the effects have trimmed lead-ins and level adjustments.
-- The other twenty-eight MP3 files are original foley, synthesized by [tools/foley.py](tools/foley.py): eight gunshots, hinges, shells, magazines, bolts, pumps, wings, coins and the fox's voice. Run it with NumPy and FFmpeg to rebuild them.
+- The browser decodes all 64 [MP3 files](docs/assets/sound) locally. The first 18 Sound plugin recordings include the three act scores, marsh ambience, duck call, reload, hit and splash effects, results, purchases, transitions, four relic attacks and a pickup chime.
+- Another 28 files are original foley synthesized by [tools/foley.py](tools/foley.py), including eight gunshots, hinges, shells, magazines, bolts, pumps, wings, coins and the fox's voice. Run it with NumPy and FFmpeg to rebuild them.
+- The lake and guide session below adds 18 original Sound recordings. The [Web Audio mixer](docs/js/sound.js) follows the leading bird of each group in stereo and lowers the music and effects while the guide speaks.
 - The [icon](docs/assets/icon.svg) and [interface symbols](docs/assets/icons.svg) are SVG. The GitHub mark identifies the source link.
+
+### The lake and guide
+
+The separate sound controls draw on the settings screens in [Timberline Lookout](https://opengame.io/gui?set=timberline-lookout&screen=midnight-pine-graphics-and-audio-settings) and [Thornwick Tale](https://opengame.io/gui?set=thornwick-tale&screen=2018-illuminated-book-audio-subtitles-comfort-and-visual-options).
+
+[Along the Jetty](docs/assets/sound/jetty.mp3) is a 40-second instrumental with fingerpicked guitar, brushes, bass and a higher answering string part. It plays at Ember Marsh, Willow Bayou, Sunflower Basin, Maple Narrows and Ironwood Bend. The remaining lakes keep their act scores. A crossfaded [wind loop](docs/assets/sound/lake-wind.mp3) sits under the original marsh sounds and rises during Gusts.
+
+Two feather sounds, `takeoff` and `flyby`, vary the wing beats at launch. The reload recordings distinguish lifting shells (`shell-lift`), loading the breech (`shell-seat`), feeding the tube or lever action (`tube-seat`), snapping the barrels shut (`break-click`) and finishing an ordinary automatic reload (`reload-done`). Timed loads keep their own closing sound and bell.
+
+One adult field naturalist voice from Sound's catalog recorded the nine original guide lines. The lesson and reload tips play once per visit. Legend calls and campaign results have a cooldown on quick retries. The game shows the same information in the lesson, on the gun or dashboard, on each legend's arrival card and in the results.
+
+| Event | Guide line |
+| --- | --- |
+| First steps | [Aim for the wooden duck.](docs/assets/sound/guide-aim.mp3) |
+| Automatic reload | [Watch the bar.](docs/assets/sound/guide-bar.mp3) |
+| Loading shells or a magazine by hand | [Follow the gold ring.](docs/assets/sound/guide-ring.mp3) |
+| Cinderwing arrives | [Cinderwing! Watch the dive.](docs/assets/sound/guide-cinderwing.mp3) |
+| Sun King arrives | [The Sun King. His embers give you shells.](docs/assets/sound/guide-sun-king.mp3) |
+| Moon Reaver arrives | [Moon Reaver. Look for the ruby.](docs/assets/sound/guide-moon-reaver.mp3) |
+| Three stars | [Three stars. Fine work.](docs/assets/sound/guide-stars.mp3) |
+| One or two stars | [Good hunting.](docs/assets/sound/guide-win.mp3) |
+| Missed target | [We'll get the next flock.](docs/assets/sound/guide-retry.mp3) |
 
 ## Illustration prompts
 

@@ -1,4 +1,4 @@
-import { ENDLESS, PHASE, RANGE, SCHOOL, ZONES } from './game.js';
+import { ENDLESS, PHASE, RANGE, SCHOOL, ZONES, guideEnabled, effectsEnabled } from './game.js';
 import { summary } from './progress.js';
 
 export const $ = (selector, node = document) => node.querySelector(selector);
@@ -139,18 +139,19 @@ export function bindings(tab) {
 }
 
 const options = [
-  ['moving','Dock movement','Use A / D or the left stick to slide sideways.'],
-  ['assist','Aim assist','Gives your shot a wider margin.'],
-  ['audio','Sound','Controls all game audio.'],
-  ['music','Music','Play the soundtrack during a hunt.'],
-  ['lefty','Left-handed','Holds the gun on the left by default.'],
-  ['steady','Reduced effects','Soften recoil and muzzle flashes.'],
-  ['handload','Load by hand','In VR, take shells from the table and snap the gun shut.'],
+  ['moving','Dock movement','Use A / D or the left stick to slide sideways.',h=>h.save[4]],
+  ['assist','Aim assist','Gives your shot a wider margin.',h=>h.save[5]],
+  ['audio','All sound','Mute the game without changing the choices below.',h=>h.save[6]],
+  ['music','Music','Play the soundtrack during a hunt.',h=>h.save[7]],
+  ['guide','Guide voice','Hear tips and hunt results. Written cues stay on.',h=>guideEnabled(h.save)],
+  ['effects','Sound effects','Hear the lake, duck calls, shots and reloads.',h=>effectsEnabled(h.save)],
+  ['lefty','Left-handed','Holds the gun on the left by default.',h=>h.save[8]],
+  ['steady','Reduced effects','Soften recoil and muzzle flashes.',h=>h.save[9]],
+  ['handload','Load by hand','In VR, take shells from the table and snap the gun shut.',h=>!h.extra[16]],
 ];
-const chosen = (h, id, i) => id === 'handload' ? !h.extra[16] : !!h.save[4+i];
 export function settings(h, compact = false) {
-  return `<div class="options">${options.slice(0,compact ? 1 : options.length).map(([id, name, hint],i) =>
-    `<button role="switch" aria-checked="${chosen(h,id,i)}" data-action="toggle" data-pref="${id}"><span>${name}<small>${hint}</small></span><i></i></button>`).join('')}</div>`;
+  return `<div class="options">${options.slice(0,compact ? 1 : options.length).map(([id, name, hint, on]) =>
+    `<button role="switch" aria-checked="${!!on(h)}" data-action="toggle" data-pref="${id}"><span>${name}<small>${hint}</small></span><i></i></button>`).join('')}</div>`;
 }
 export function headset(h, available, message) {
   return `<div class="headset">
@@ -351,10 +352,10 @@ export function legendCards(h) {
 }
 export function offlinePanel(mode) {
   const [title,detail] = {
-    available:['Play offline','Keep all 108 hunts, scenery and audio in this browser. The full download takes about 14 MB.'],
+    available:['Play offline','Keep all 108 hunts, scenery and audio in this browser. The full download takes about 16 MB.'],
     saving:['Downloading…','Keep this tab open while the game checks and saves every file. You can play while it downloads.'],
     ready:['Ready offline','Open this site on this device to play without Wi-Fi. Updates finish installing after you close your game tabs.'],
-    retry:['Download interrupted','Check your connection and available storage. Try again to save the full 15 MB game.'],
+    retry:['Download interrupted','Check your connection and available storage. Try again to save the full 16 MB game.'],
     confirm:['Remove files?','You’ll need a connection to play again. Your progress, purchases and records stay on this device.'],
     removing:['Removing…','Clearing game files from this browser. Your progress stays on this device.'],
   }[mode];

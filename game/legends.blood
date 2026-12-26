@@ -71,6 +71,7 @@ fn Round.summon(mut r: Round, mut w: bxr.World, width: f32) {
     }
     r.birds[slot] = boss
     w.sound_near(ROAR, 0.62, 1.12 - 0.12 * act.to_f32())
+    w.sound_near(GUIDE_LEGEND + act, 0.88, 1.0)
     w.sound_near(SWISH, 0.50, 0.67)
     for h in 0..2u64 { w.haptic(h.to_u32(), 0.5, 420.0) }
     r.cue(CUE_LEGEND, boss.pos, act, boss.kind)

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {open} from './browser.mjs';
+import {open,observeSound} from './browser.mjs';
 
 const waitMode=(page,mode)=>page.waitForSelector('#guide .offline-link[data-mode="'+mode+'"]',{timeout:60000});
 const readSave=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('blood-hunt/v2')));
@@ -22,7 +22,7 @@ test('an optional download works from a new offline tab and can be removed witho
     const name=(await caches.keys()).find(key=>key.startsWith('blood-hunt:'));
     return (await (await caches.open(name)).keys()).map(r=>r.url);
   });
-  assert.equal(keys.filter(url=>url.endsWith('.mp3')).length,46);
+  assert.equal(keys.filter(url=>url.endsWith('.mp3')).length,64);
   assert.ok(keys.some(url=>url.endsWith('/hunt.wasm')));
   // Close the download tab. All network access is off before the new
   // document, game code or level textures can load.
@@ -47,8 +47,11 @@ test('an optional download works from a new offline tab and can be removed witho
     return loaded;
   });
   assert.equal(count,18);
+  await observeSound(offline);
   await offline.tap('#legends [data-n="2"]');
   await offline.waitForSelector('.legend-boss');
+  await offline.waitForFunction(()=>clips.includes('guide-moon-reaver') && peak()>.01);
+  assert.equal(await offline.evaluate(()=>mix.failed.size),0);
   const xy=await offline.evaluate(async()=>{
     const {hunt}=await import('./js/main.js');
     const {project}=await import('./js/game.js');

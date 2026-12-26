@@ -6,7 +6,10 @@ export const SAVE = 'blood-hunt/v2';
 export const ZONES = ['ember', 'frost', 'canyon', 'bayou', 'aurora', 'ash',
   'basin', 'coral', 'maple', 'tempest', 'jade', 'dunes', 'lantern', 'rail', 'cavern', 'harbor', 'starfall', 'bloodmoon'];
 export const ACT = Object.freeze({ start: 1, pause: 2, resume: 3, home: 4, reload: 5, equip: 6,
-  upgrade: 7, moving: 8, assist: 9, audio: 10, lefty: 11, center: 12, skip: 13, music: 14, steady: 15, practice: 16, scenery: 17, style: 18, handload: 19, table: 20 });
+  upgrade: 7, moving: 8, assist: 9, audio: 10, lefty: 11, center: 12, skip: 13, music: 14, steady: 15, practice: 16, scenery: 17, style: 18, handload: 19, table: 20,
+  guide: 21, effects: 22 });
+export const guideEnabled = save => !(save[15] & 4);
+export const effectsEnabled = save => !(save[15] & 32768);
 export const PHASE = Object.freeze({ home: 0, ready: 1, play: 2, pause: 3, results: 4, wrap: 5 });
 export const ENDLESS = ZONES.length * 6;
 export const RANGE = ENDLESS + 1;

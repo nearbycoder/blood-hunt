@@ -20,6 +20,15 @@ function tick(h, {aspect=16/9, point=[0,0], keys=0, side=0, dt=1/30} = {}) {
   h.read();
 }
 
+function sounds({x}) {
+  const ids=[];
+  for (let i=0;i<x.out[abi.OUT_EVENTS];i++) {
+    const at=i*abi.EVENT_STRIDE;
+    if (x.events[at]===abi.EVENT_SOUND) ids.push(x.events[at+1]);
+  }
+  return ids;
+}
+
 function target(h) {
   let best = -1;
   for (let i = 40; i < h.hud.length; i += 10) {
@@ -144,6 +153,7 @@ test('win every level with the starting gun via desktop and portrait projections
     assert.equal(d[21],1, h.current.name + ' ' + d[7] + '/' + h.current.goal);
     assert.equal(d[2],Math.floor(level/6));
     assert.equal(d[22],3, h.current.name+' medals');
+    assert.deepEqual(sounds(h).filter(id=>id>=120),[126],'one three-star guide line');
     assert.equal(d[39],(level+1)%36===0 ? -1 : 0,'the act boss is caught on the final level only');
     assert.equal(h.best(level),d[9]);
     assert.equal(h.stars(level),d[22]);
@@ -165,17 +175,66 @@ test('win every level with the starting gun via desktop and portrait projections
 test('no unlock on failure, endless score persists separately', () => {
   const h = boot();
   hunt(h,0,16/9,2);
+  assert.deepEqual(sounds(h).filter(id=>id>=120),[128],'one loss line');
   assert.equal(h.hud[21],0);
   assert.equal(h.next,0);
   assert.equal(h.stars(0),0);
   assert.equal(h.save[1],14);
   hunt(h,ENDLESS,16/9,16);
+  assert.deepEqual(sounds(h).filter(id=>id>=120),[],'no campaign result in Endless');
   assert.equal(h.hud[6],5);
   assert.equal(h.hud[8],16);
   assert.ok(h.save[10]>0);
   assert.equal(h.save[10],h.hud[9]);
   assert.equal(h.next,0);
   assert.equal(h.save[11],18);
+});
+
+test('the guide calls each arriving legend once and a timed reload never adds a late latch',()=>{
+  for(let act=0;act<3;act++) {
+    const h=boot(), calls=[];
+    h.action('practice',(act*6+5)*12);
+    h.action('skip');
+    for(let i=0;i<330;i++) {
+      tick(h);
+      calls.push(...sounds(h).filter(id=>id>=120));
+    }
+    assert.deepEqual(calls,[123+act]);
+  }
+  const h=boot();
+  h.action('start',0);
+  h.action('skip');
+  tick(h);
+  tick(h,{keys:4});
+  h.action('reload');
+  tick(h);
+  assert.ok(sounds(h).includes(121));
+  while(h.hud[14]>.41) tick(h);
+  h.action('reload');
+  tick(h);
+  assert.ok(sounds(h).includes(88),'clean load bell');
+  assert.equal(h.hud[12],2);
+  for(let i=0;i<40;i++) {
+    assert.ok(!sounds(h).includes(107),'no automatic click on top of a timed close');
+    tick(h);
+  }
+});
+
+test('local voice and effects bits coexist with reload, table, dares and the master sound setting',()=>{
+  const h=boot(), data=[...h.save];
+  data[15]=(29<<16)|0x7ffb;
+  assert.ok(h.restore(data));
+  for(const [name,bit] of [['guide',4],['effects',32768]]) {
+    assert.ok(h.action(name,false));
+    assert.equal(h.save[15],data[15]|bit);
+    h.action('audio',false);
+    const copy=boot();
+    assert.ok(copy.restore([...h.save]));
+    assert.deepEqual(copy.save,h.save);
+    h.action('audio',true);
+    h.action(name,true);
+    assert.deepEqual([...h.save],data);
+  }
 });
 
 test('Whiteout settles one dare per win and a failed retry preserves the saved clear', () => {

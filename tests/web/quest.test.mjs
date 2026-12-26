@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {open} from './browser.mjs';
+import {open,observeSound} from './browser.mjs';
 
 async function quest(t,options={}) {
   const {page,act,live} = await open(t,{width:1120,height:560,headset:true,...options});
@@ -14,6 +14,7 @@ async function quest(t,options={}) {
     await page.evaluate(async()=>{window.hunt=(await import('./js/main.js')).hunt;});
     assert.equal(await page.evaluate(()=>navigator.onLine),false);
   }
+  await observeSound(page);
   await act('vr');
   await act('launch-vr','dialog');
   await page.waitForFunction(()=>hunt.x.input[3]===1 && hunt.x.input[312]===1);
@@ -83,6 +84,12 @@ test('Quest 3 emulation renders stereo, hits a bird and serves the in-world menu
   await click('b-button');
   assert.equal(await page.evaluate(()=>hunt.phase),3);
   await select(-.492,1.23); // Settings
+  await select(-.492,1.52); // Guide voice
+  await select(.492,1.52); // Sound effects
+  assert.deepEqual(await page.evaluate(()=>[mix.guide,mix.effects,mix.music,hunt.save[15]&32772]),[false,false,true,32772]);
+  await select(-.492,1.52);
+  await select(.492,1.52);
+  assert.equal(await page.evaluate(()=>mix.guide && mix.effects),true);
   await select(-.492,1.79); // Dock movement
   assert.equal(await page.evaluate(()=>hunt.save[4]),1);
   await select(.492,1.074);
@@ -106,13 +113,16 @@ test('Quest 3 emulation renders stereo, hits a bird and serves the in-world menu
 
 test('removing the controllers pauses play and ending the session returns to flat mode', async t=>{
   const {page,click,live,frames} = await quest(t);
+  await page.waitForFunction(()=>window.mix && mix.beds.size===3 && peak()===0);
   await click('b-button');
   await live();
+  await page.waitForFunction(()=>peak()>.001);
   await page.evaluate(()=>{
     headset.controllers.left.connected=false;
     headset.controllers.right.connected=false;
   });
   await page.waitForFunction(()=>hunt.phase===3);
+  await page.waitForFunction(()=>peak()<.0001 && !mix.playing.size);
   await page.evaluate(()=>{
     headset.controllers.left.connected=true;
     headset.controllers.right.connected=true;
@@ -121,8 +131,10 @@ test('removing the controllers pauses play and ending the session returns to fla
   await page.evaluate(()=>document.querySelector('[data-action="exit-vr"]').click());
   await page.waitForSelector('.pause-card');
   await page.waitForFunction(()=>hunt.x.input[3]===0);
+  assert.equal(await page.evaluate(()=>peak()<.0001),true);
   await page.click('[data-action="resume"]');
   await live();
+  await page.waitForFunction(()=>peak()>.001 && mix.beds.size===3);
   assert.equal(await page.evaluate(()=>hunt.x.input[2]),1);
 });
 

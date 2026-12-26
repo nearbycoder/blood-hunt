@@ -270,7 +270,7 @@ fn handwork(mut g: Game, mut w: bxr.World, hands: [bxr.interact.Actor; 2], dt: f
                 if !g.run.open { g.run.reload = 0.0; g.run.unload(mut w) }
                 g.reach.carry = g.run.open
                 g.reach.wait = 0.0
-                w.sound_near(SHELL_IN, 0.34, 1.35)
+                w.sound_near(SHELL_LIFT, 0.48, 1.0)
                 w.haptic(off, 0.45, 22.0)
             }
         } else if g.reach.near == 3 {

@@ -35,7 +35,7 @@ fn lesson_text(step: u32, way: u32) -> str {
         LEARN_TIMING => match way {
             BY_TOUCH => "Reloading. Tap again while the bar is bright"
             BY_MOUSE => "Reloading. Click again while the bar is bright"
-            _ => "Reloading. Shoot again while it glows to finish early"
+            _ => "Watch the bar. Shoot again when it says Now!"
         }
         LEARN_FOCUS => match way {
             BY_MOUSE => "Hold Shift to slow the flock"
@@ -52,9 +52,12 @@ priv fn Round.next_step(mut r: Round, mut w: bxr.World, to: u32) {
     r.lesson = to
     r.lesson_time = 0.0
     if to == LEARN_FOCUS { r.focus = FOCUS_TIME; r.exhausted = false }
-    w.sound_near(if to == LEARNED { VICTORY } else { DING }, 0.42, 1.0)
-    w.sound_near(YIP, 0.40, 1.0 + 0.03 * to.to_f32())
-    r.cue(CUE_STEP, math.Vec3.ZERO, 0, 1)
+    // Lifting, seating and closing have their own feedback. Leave space for
+    // the spoken instruction when a reload starts.
+    if to == LEARNED { w.sound_near(VICTORY, 0.42, 1.0) }
+    else if to == LEARN_EMPTY || to == LEARN_FOCUS || to == LEARN_DUCK { w.sound_near(DING, 0.26, 1.0) }
+    // The fox already calls for CUE_STEP and for CUE_WON on graduation.
+    if to != LEARNED { r.cue(CUE_STEP, math.Vec3.ZERO, 0, 1) }
 }
 
 priv fn Round.float_decoy(mut r: Round, x: f32) {
@@ -74,7 +77,10 @@ fn Round.teach(mut r: Round, mut w: bxr.World, dt: f32, width: f32) {
     }
     match r.lesson {
         LEARN_SHOOT => {
-            if r.live() == 0 && r.bag == 0 { r.float_decoy(std.f32.min(0.9, width * 1.6)) }
+            if r.live() == 0 && r.bag == 0 {
+                r.float_decoy(std.f32.min(0.9, width * 1.6))
+                w.sound_near(GUIDE_AIM, 0.84, 1.0)
+            }
             if r.bag > 0 { r.next_step(mut w, LEARN_EMPTY) }
         }
         LEARN_EMPTY => {

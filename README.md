@@ -23,7 +23,9 @@ The entire game runs on a static website. Open the [game](https://nearbycoder.gi
 | Move along the dock | A and D | Left and right buttons | Left thumbstick |
 | Recenter | Turn dock movement off | Turn dock movement off | Click either thumbstick |
 
-**Dock movement** is off by default. The settings also include left-handed play, aim assist, reduced effects, music and a master sound switch. Hand tracking supports aiming, shooting, Focus, reloads and menus. Controllers provide the full set of shortcuts.
+**Dock movement** is off by default. Settings also include left-handed play, aim assist and reduced effects. Hand tracking supports aiming, shooting, Focus, reloads and menus. Controllers provide the full set of shortcuts.
+
+**All sound** mutes the game without changing your **Music**, **Guide voice** or **Sound effects** switches. These choices stay on this device. The guide offers tips in First steps, on your first reload and when a legend arrives. You can follow the written cues with sound off. In VR, watch for the marker crossing gold and **Now!** above Focus during automatic reloads.
 
 - Choose **Test fire** in the armory to try any weapon, including locked ones. Pick any hunting ground for a 20-second practice run. Your coins, equipment and records stay the same.
 - Each hunting ground has six levels. Clear one to open the next. In **Endless flight**, five escapes end the run.
@@ -85,7 +87,7 @@ Your spotter points at the next launch, hops after a catch, droops when a streak
 
 ### Play without Wi-Fi
 
-Open the [field guide](https://nearbycoder.github.io/blood-hunt/#guide) or **Settings**. Choose **Play offline → Download** and wait for **Ready offline**. The download is about 15 MB and includes every lake, the campaign, weapons and audio. The trailer needs a connection. Use the same URL in the same browser to play offline. On a headset, download inside the headset browser first.
+Open the [field guide](https://nearbycoder.github.io/blood-hunt/#guide) or **Settings**. Choose **Play offline → Download** and wait for **Ready offline**. The download is about 16 MB and includes every lake, the campaign, weapons and audio. The trailer needs a connection. Use the same URL in the same browser to play offline. On a headset, download inside the headset browser first.
 
 The browser can clear downloaded files if space runs low. You can also choose **Ready offline → Remove files** to delete the download and keep your save. Game updates wait until you close all game tabs. If an update is interrupted, your last complete version remains available.
 
