@@ -107,6 +107,9 @@ test('on a small phone the legend gallery opens a free encounter above dock cont
   assert.ok(armor.y+armor.height<dock.y && armor.x>=0 && armor.x+armor.width<=320);
   await shot();
   await page.waitForFunction(()=>hunt.hud[39]<7 && hunt.hud[39]>0);
+  assert.equal(await page.locator('.legend-card').isVisible(),false);
+  assert.equal(await page.locator('.legend-name').textContent(),'Armor hit!');
+  assert.equal(await page.locator('.legend-boss .lit').count(),6);
   assert.deepEqual(await page.evaluate(()=>[...hunt.save]),profile);
 });
 test('the published field guide offers a one-click Cinderwing flight to a new player',async t=>{

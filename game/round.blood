@@ -64,6 +64,8 @@ const CLEAN_LOAD: u32 = 20
 const DARE_MET: u32 = 21
 const ENRAGED: u32 = 22
 const MIRAGE_POP: u32 = 23
+const PLATE_HIT: u32 = 24
+const EMBER_HIT: u32 = 25
 
 fn hint(id: u32) -> str {
     match id {
@@ -90,6 +92,8 @@ fn hint(id: u32) -> str {
         DARE_MET => "The fox pays up!"
         ENRAGED => "It's furious!"
         MIRAGE_POP => "Only a reflection"
+        PLATE_HIT => "Armor hit!"
+        EMBER_HIT => "Ember caught!"
         _ => ""
     }
 }
@@ -114,6 +118,7 @@ struct Round {
     score: u32 = 0
     fired: u32 = 0
     connected: u32 = 0
+    reflections: u32 = 0
     combo: u32 = 0
     shield: bool = false
     best: u32 = 0
@@ -126,6 +131,8 @@ struct Round {
     recoil: f32 = 0.0
     marker: f32 = 0.0
     award: u32 = 0
+    ember_points: u32 = 0
+    ember_ammo: u32 = 0
     last_kind: u32 = 0
     message: u32 = 0
     ttl: f32 = 0.0
@@ -163,8 +170,9 @@ struct Round {
     used_focus: bool = false
     /// Real seconds of slow motion left after a big catch.
     linger: f32 = 0.0
-    /// Seconds since the legend arrived, and since it last lost its temper.
+    /// Real seconds for the entrance. Escorts follow the legend's flight clock.
     drama: f32 = 0.0
+    escort_wave: u32 = 0
     raging: bool = false
     /// The free hand is carrying shells to the gun.
     handful: bool = false
@@ -197,8 +205,12 @@ fn Round.live(r: Round) -> u32 {
 }
 
 fn Round.accuracy(r: Round) -> u32 {
-    if r.fired == 0 { 0 } else { (r.connected * 100 + r.fired / 2) / r.fired }
+    // Bursting only a reflection neither improves accuracy nor costs a streak.
+    let shots = r.fired - r.reflections
+    if shots == 0 { 0 } else { (r.connected * 100 + shots / 2) / shots }
 }
+
+fn Round.multiplier(r: Round) -> u32 { std.num.min(5u32, 1 + r.combo / 3) }
 
 fn Round.rating(r: Round) -> u32 {
     1 + bit(r.accuracy() >= 75) + bit(r.best >= 5)
@@ -220,7 +232,7 @@ fn Round.reload_now(mut r: Round, mut w: bxr.World) {
 /// the best gun in the armory can't end the fight before it starts.
 priv fn Round.force(r: Round, kind: u32) -> u32 { if kind >= CINDER { 1 } else { r.gun.damage } }
 
-priv fn Round.down(mut r: Round, idx: u64) -> u32 {
+priv fn Round.down(mut r: Round, idx: u64, eye: math.Vec3, multiplier: u32) -> u32 {
     let b = r.birds[idx]
     r.combo += 1
     r.best = std.num.max(r.best, r.combo)
@@ -228,11 +240,11 @@ priv fn Round.down(mut r: Round, idx: u64) -> u32 {
     if b.kind == GOLDEN { r.golds += 1 }
     if b.kind >= CINDER && b.kind <= MOON { r.boss = CAUGHT }
     if b.age < 1.0 && b.kind < CINDER { r.quick += 1 }
-    if b.pos.length() > 10.0 && b.kind < CINDER { r.far += 1 }
-    let base: u32 = match b.kind { CINDER | SUN | MOON => 800, SUNLET => 150, DECOY => 0, GOLDEN => 300, KING => 400, TEAL => 150, FROST => 200, FIREBIRD => 250, _ => 100 }
+    if b.pos.sub(eye).length() > 10.0 && b.kind < CINDER { r.far += 1 }
+    let base: u32 = match b.kind { CINDER | SUN | MOON => 800, DECOY => 0, GOLDEN => 300, KING => 400, TEAL => 150, FROST => 200, FIREBIRD => 250, _ => 100 }
     // Sunstrike rewards a narrower, single-target shot with 50% more points.
     let points = if r.weapon == 9 { base + base / 2 } else { base }
-    let bonus = points * std.num.min(5u32, 1 + (r.combo - 1) / 3)
+    let bonus = points * multiplier
     r.score += bonus
     match r.card.rule {
         ACES | ROYALS => { if b.kind == KING { r.progress += 1 } }
@@ -312,8 +324,13 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
     let refill = false
     let before = r.bag
     let needed = r.progress < r.card.goal
-    let old_step = std.num.min(5u32, 1 + r.combo / 3)
+    // Every target in a spread gets the multiplier shown before the shot.
+    let old_step = r.multiplier()
+    let armour_before = r.boss
+    let was_raging = r.raging
     r.award = 0
+    r.ember_points = 0
+    r.ember_ammo = 0
     for _ in 0..r.gun.sweep.to_u64() {
         let nearest: f32 = 1.0
         let idx = SLOTS
@@ -329,30 +346,40 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
         } else if r.birds[idx].hp > r.force(r.birds[idx].kind) {
             r.birds[idx].hp -= r.force(r.birds[idx].kind)
             r.birds[idx].flash = 0.22
-            r.last_kind = r.birds[idx].kind
-            r.cue(CUE_CHIP, r.birds[idx].pos, r.birds[idx].hp, r.last_kind)
-            if r.last_kind >= CINDER && r.last_kind <= MOON { r.wound(mut w, idx) }
+            let chipped = r.birds[idx].kind
+            if r.bag == before { r.last_kind = chipped }
+            r.cue(CUE_CHIP, r.birds[idx].pos, r.birds[idx].hp, chipped)
+            if chipped >= CINDER && chipped <= MOON { r.wound(mut w, idx) }
         } else {
             if r.birds[idx].kind == FROST || r.birds[idx].kind == FIREBIRD { refill = true }
-            let points = r.down(idx)
+            let points = r.down(idx, eye, old_step)
             r.award += points
         }
     }
     if selected == 0 {
+        if armour_before > 0 && r.message >= ENRAGED { r.message = 0 }
         r.break_streak()
         r.marker = -0.20
         r.cue(CUE_MISS, eye.add(dir.scale(9.0)), 0, 0)
         if r.card.rule == CLEAN && r.progress > 0 { r.progress -= 1; r.announce(PENALTY) }
         if r.twist == WARY { r.startle(eye, dir) }
+    } else if armour_before > 0 && r.boss == armour_before && r.ember_points == 0 {
+        // A reflection alone is neutral. If the same spread also hit the
+        // real bird, its armor change takes priority regardless of hit order.
+        r.reflections += 1
+        r.last_kind = MIRAGE
+        r.marker = -0.20
+        r.announce(MIRAGE_POP)
     } else {
         r.connected += 1
         let caught = r.bag - before
         if caught >= 2 { r.doubles += 1 }
-        if r.last_kind == DECOY {}
-        else if r.last_kind >= CINDER {
-            if caught > 0 { r.announce(LEGEND_CAUGHT); r.triumph(mut w) }
-        } else if caught == 0 && r.last_kind == MALLARD {
-        } else if caught >= 2 { r.announce(std.num.min(caught, QUAD)) }
+        if armour_before > 0 {
+            if r.boss == CAUGHT { r.announce(LEGEND_CAUGHT); r.triumph(mut w) }
+            else if r.boss == armour_before { r.last_kind = SUNLET; r.announce(EMBER_HIT) }
+            else if was_raging == r.raging { r.announce(PLATE_HIT) }
+        } else if r.last_kind == DECOY {}
+        else if caught >= 2 { r.announce(std.num.min(caught, QUAD)) }
         else if caught == 0 { r.announce(ONE_MORE) }
         else if needed && r.progress >= r.card.goal && r.card.rule != ENDLESS { r.announce(CLEARED) }
         else if r.last_kind == GOLDEN && r.card.rule == OVERTIME { r.announce(EXTRA_TIME) }
@@ -364,7 +391,7 @@ fn Round.fire(mut r: Round, mut w: bxr.World, eye: math.Vec3, dir: math.Vec3, he
         if caught >= 2 || (caught > 0 && (r.last_kind == KING || r.last_kind == GOLDEN)) {
             r.linger = std.f32.max(r.linger, if caught >= 3 { 0.20 } else { 0.11 })
         }
-        let step = std.num.min(5u32, 1 + r.combo / 3)
+        let step = r.multiplier()
         if caught > 0 && step > old_step {
             r.cue(CUE_STEP, eye.add(dir.scale(6.0)), step, 0)
             w.sound_near(CHIME, 0.40, 0.75 + 0.125 * step.to_f32())
@@ -485,7 +512,7 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
         r.phase = WRAP
         r.ready = 0.85
         r.judge_dare(mut w)
-        if r.progress >= r.card.goal && r.card.rule != ENDLESS && r.id != RANGE { r.cue(CUE_WON, math.Vec3.ZERO, r.rating(), 0) }
+        if r.progress >= r.card.goal && r.card.rule != ENDLESS && r.id != RANGE { r.cue(CUE_WON, math.Vec3.ZERO, std.num.max(r.banked, r.rating()), 0) }
         return
     }
     if r.boss > 0 { return }
@@ -497,6 +524,13 @@ fn Round.advance(mut r: Round, mut w: bxr.World, dt: f32, focus: bool, width: f3
     }
 }
 
+/// Report the actual deposit, even on a return to a nearly full save.
+priv fn Profile.deposit(mut p: Profile, reward: u32) -> u32 {
+    let amount = std.num.min(MAX_COINS - p.coins, reward)
+    p.coins += amount
+    amount
+}
+
 /// Award the run exactly once, even if the result screen is visible for many frames.
 fn Round.settle(mut r: Round, mut p: Profile) {
     if r.phase != WRAP || r.ready > 0.0 { return }
@@ -506,7 +540,7 @@ fn Round.settle(mut r: Round, mut p: Profile) {
     if r.id == RANGE { return }
     if r.card.rule == LESSON {
         r.won = true
-        if !p.taught { p.taught = true; r.payout = 25; p.coins = std.num.min(9999999u32, p.coins + r.payout) }
+        if !p.taught { p.taught = true; r.payout = p.deposit(25) }
         p.revision += 1
         return
     }
@@ -538,6 +572,6 @@ fn Round.settle(mut r: Round, mut p: Profile) {
         r.payout += dare_prize(r.id)
         p.dares = std.num.min(65535u32, p.dares + 1)
     }
-    p.coins = std.num.min(9999999u32, p.coins + r.payout)
+    r.payout = p.deposit(r.payout)
     p.revision += 1
 }

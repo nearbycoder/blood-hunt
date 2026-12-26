@@ -50,13 +50,34 @@ fn dare_text(id: u32, dare: u32) -> str {
     match dare {
         DOUBLE_UP => if n == 1 { "Take two with one shot" } else { "Take two with one shot, $n times" }
         STREAKER => "Reach a streak of $n"
-        QUICK_DRAW => "Hit $n within a second of takeoff"
+        QUICK_DRAW => "Catch $n within a second of takeoff"
         NO_FOCUS => "Win without using Focus"
         FAST_HANDS => "Make $n clean loads"
         NONE_LEFT => if n == 1 { "Win with one escape or fewer" } else { "Win with $n escapes or fewer" }
         SURE_SHOT => "Win with $n misses or fewer"
-        LONG_SHOT => "Hit $n from over ten metres"
+        LONG_SHOT => "Catch $n from over ten metres"
         _ => ""
+    }
+}
+
+/// Short enough for the sign below Pause. A limit counts down, while an
+/// objective counts up. In particular, using the last allowed miss is OK.
+fn Round.dare_label(r: Round) -> str {
+    if r.dare == 0 { return "" }
+    if r.dare_state == DARE_DONE { return "Dare +${dare_prize(r.id)} coins" }
+    if r.dare_state == DARE_LOST { return "Dare missed" }
+    let need = dare_need(r.id, r.dare)
+    let n = r.dare_count
+    let left = need - std.num.min(n, need)
+    match r.dare {
+        DOUBLE_UP => "Doubles  $n/$need"
+        STREAKER => "Best streak  $n/$need"
+        QUICK_DRAW => "Quick catches  $n/$need"
+        NO_FOCUS => "Win without Focus"
+        FAST_HANDS => "Clean loads  $n/$need"
+        NONE_LEFT => if left == 1 { "1 escape left" } else { "$left escapes left" }
+        SURE_SHOT => if left == 1 { "1 miss left" } else { "$left misses left" }
+        _ => "Long shots  $n/$need"
     }
 }
 
@@ -91,8 +112,10 @@ priv fn Round.meet_dare(mut r: Round, mut w: bxr.World) {
 
 /// The rest are judged when the flock is gone, and only on a win.
 fn Round.judge_dare(mut r: Round, mut w: bxr.World) {
-    if r.dare_state != DARE_OPEN || r.progress < r.card.goal { return }
-    if r.dare == NO_FOCUS || r.dare == NONE_LEFT || r.dare == SURE_SHOT { r.meet_dare(mut w) }
+    if r.dare == 0 || r.dare_state != DARE_OPEN { return }
+    if r.progress >= r.card.goal && (r.dare == NO_FOCUS || r.dare == NONE_LEFT || r.dare == SURE_SHOT) {
+        r.meet_dare(mut w)
+    } else { r.dare_state = DARE_LOST }
 }
 
 // ── Weather and flock behaviour ─────────────────────────────────────────────

@@ -232,3 +232,99 @@ test "a legend pays its bounty once and missing never costs a clear or stars" {
         }
     }
 }
+
+test "a single spread keeps its starting multiplier and credits only real catches" {
+    let w = bxr.World.new()
+    let r = hunting(0, 12)
+    r.combo = 2
+    r.birds[1] = Bird { state: FLYING, kind: MALLARD, pos: v(0.2, 1.6, -7.0) }
+    aimed_shot(mut r, mut w, MALLARD)
+    assert r.bag == 2 && r.doubles == 1 && r.combo == 4
+    assert r.birds[0].reward == 100 && r.birds[1].reward == 100
+    assert r.award == 200 && r.score == 200 && r.multiplier() == 2
+    r.birds[1] = Bird { state: FLYING, kind: KING, hp: 2, pos: v(0.2, 1.6, -7.0) }
+    aimed_shot(mut r, mut w, MALLARD)
+    assert r.score == 400 && r.award == 200 && r.birds[1].hp == 1
+    assert r.last_kind == MALLARD && r.message != CROWNED && r.doubles == 1
+}
+
+test "the Sun King and its embers resolve as one shot in either order" {
+    let w = bxr.World.new()
+    for offset in [0.0f32, 0.2] {
+        let r = hunting(0, 71)
+        r.boss = 1
+        r.birds[0] = Bird { state: FLYING, kind: SUN, pos: v(offset, 1.6, -7.0) }
+        r.birds[1] = Bird { state: FLYING, kind: SUNLET, pos: v(0.2 - offset, 1.6, -7.0) }
+        r.birds[2] = Bird { state: FLYING, kind: SUNLET, pos: v(3.0, 1.6, -7.0) }
+        r.fire(mut w, v(0.0, 1.6, 0.0), v(0.0, 0.0, -1.0), false, 1, 0)
+        assert r.boss == CAUGHT && r.live() == 0 && r.last_kind == SUN
+        assert r.message == LEGEND_CAUGHT && r.bag == 1 && r.combo == 1
+        assert r.score == 950 && r.award == 950 && r.ember_points == 150
+        assert r.ember_ammo == 1 && r.ammo == r.gun.capacity
+        assert r.connected == 1 && r.doubles == 0
+    }
+    let q = hunting(10, 71)
+    q.boss = 4
+    for i in 1..4u64 { q.birds[i] = Bird { state: FLYING, kind: SUNLET, pos: v(0.1 * i.to_f32(), 1.6, -7.0) } }
+    q.birds[0] = Bird { state: FLYING, kind: SUN, hp: 4, pos: v(0.0, 1.6, -7.0) }
+    q.fire(mut w, v(0.0, 1.6, 0.0), v(0.0, 0.0, -1.0), false, 1, 10)
+    assert q.boss == 3 && q.last_kind == SUN && q.message == PLATE_HIT
+    assert q.award == 450 && q.score == 450 && q.ember_ammo == 1 && q.bag == 0
+}
+
+test "a reflection is neutral by itself and never obscures a real hit" {
+    let w = bxr.World.new()
+    let r = hunting(0, 107)
+    r.boss = 7
+    r.combo = 4
+    r.connected = 1
+    r.fired = 2
+    aimed_shot(mut r, mut w, MIRAGE)
+    assert r.accuracy() == 50 && r.connected == 1 && r.fired == 3
+    assert r.combo == 4 && r.score == 0 && r.marker < 0.0 && r.message == MIRAGE_POP
+    r.birds[1] = Bird { state: FLYING, kind: MOON, hp: 7, pos: v(0.1, 1.6, -7.0) }
+    aimed_shot(mut r, mut w, MIRAGE)
+    assert r.boss == 6 && r.message == PLATE_HIT && r.last_kind == MOON
+    assert r.marker > 0.0 && r.connected == 2 && r.accuracy() == 67
+    assert r.combo == 4 && r.bag == 0 && r.award == 0
+}
+
+test "long shots measure from the shot origin and a miss allowance includes zero left" {
+    let w = bxr.World.new()
+    let r = hunting(3, 3)
+    assert r.dare == LONG_SHOT
+    let eye = v(1.0, 1.6, 0.0)
+    for z in [-9.96f32, -10.0, -10.1, -10.2] {
+        r.cycle = 0.0
+        r.birds[0] = Bird { state: FLYING, kind: GOLDEN, pos: v(1.0, 1.6, z) }
+        r.fire(mut w, eye, v(0.0, 0.0, -1.0), false, 1, 3)
+        if z >= -10.0 { assert r.dare_count == 0 }
+    }
+    assert r.far == 2 && r.dare_state == DARE_DONE
+    let q = hunting(1, 12)
+    assert q.dare_label() == "2 misses left"
+    missed_shot(mut q, mut w)
+    assert q.dare_label() == "1 miss left"
+    missed_shot(mut q, mut w)
+    assert q.dare_label() == "0 misses left" && q.dare_state == DARE_OPEN
+    missed_shot(mut q, mut w)
+    assert q.dare_state == DARE_LOST && q.dare_label() == "Dare missed"
+}
+
+test "Focus cannot stack the legend's escorts on top of it before arrival" {
+    let w = bxr.World.new()
+    for id in [71u32, 107] {
+        let r = hunting(0, id)
+        r.summon(mut w, 0.65)
+        for _ in 0..40u64 { r.advance(mut w, 0.05, true, 0.65) }
+        assert r.drama > ARRIVAL && r.birds[0].age < ARRIVAL && r.live() == 1
+        for _ in 0..24u64 {
+            r.advance(mut w, 0.05, false, 0.65)
+            if r.live() > 1 { break }
+        }
+        assert r.live() == (if id == 71 { 4 } else { 3 })
+        for i in 1..r.live().to_u64() {
+            assert r.birds[i].pos.sub(r.birds[0].pos).length() > 0.5
+        }
+    }
+}

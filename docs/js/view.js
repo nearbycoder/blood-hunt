@@ -183,6 +183,7 @@ export function pausePanel(h, canVR) {
   return `<div class="card pause-card" role="group" aria-label="Game paused">
     <div class="eyebrow">${levelTitle(hud[1],h.zones[hud[2]])}</div>
     <h2>Paused</h2><p>${objective(h.current)}</p>
+    ${h.extra[5] ? `<p class="wager">Fox’s dare · ${h.extra[6] ? h.words(2) : h.words(0)}</p>` : ''}
     <div class="menu-list">
       ${btn('resume','Resume','play','primary')}
       ${btn('retry','Restart','restart')}
@@ -222,6 +223,8 @@ export function results(h) {
     </div>`;
   }
   const title=endless ? 'Flight over' : won ? last ? 'Campaign complete' : actEnd ? 'Act complete' : 'Level clear' : 'Try again';
+  const full = h.save[1] === 9999999;
+  const bonus = n => full ? '' : ` · +${coin(n)}`;
   const main = won && !last ? btn('next',actEnd ? 'Next act' : 'Next level','arrow','primary') : won && last ?
     btn('endless','Play endless','endless','primary') : btn('retry','Play again','restart','primary');
   const reason = actEnd ? last ? 'All 108 hunts cleared' : `Up next · ${chapters[(d[1]+1)/36]}` : endless ? `${d[8]} ducks · ${d[6]} escaped` : won ?
@@ -232,9 +235,9 @@ export function results(h) {
       <h2>${title}</h2>
       ${won ? stars(d[22]) : ''}
       <p>${reason}</p>
-      ${d[39]===-1 ? `<div class="bounty">${icon('star')} ${h.legends[Math.floor(d[2]/6)].name} caught · +${coin(h.legends[Math.floor(d[2]/6)].bounty)}</div>` :
+      ${d[39]===-1 ? `<div class="bounty">${icon('star')} ${h.legends[Math.floor(d[2]/6)].name} caught${bonus(h.legends[Math.floor(d[2]/6)].bounty)}</div>` :
         d[39]===-2 ? '<p class="flew">Legend escaped · Stars protected</p>' : ''}
-      ${h.extra[6]===1 ? `<div class="bounty dare-won">${icon('star')} Fox’s dare done · +${coin(h.extra[9])}</div>` : ''}
+      ${h.extra[6]===1 ? `<div class="bounty dare-won">${icon('star')} Fox’s dare done${bonus(h.extra[9])}</div>` : ''}
       ${d[38] ? foxLink(h,true) : ''}
     </div>
     <div class="result-stats">
@@ -242,7 +245,7 @@ export function results(h) {
         <div><strong>${number(d[9])}</strong>${d[25] ? 'New best' : 'Score'}</div>
         <div><strong>${d[24]}%</strong>Accuracy</div>
         <div><strong>${d[11]}</strong>Best streak</div>
-        <div><strong>${coin(d[23])}</strong>Coins won</div>
+        <div><strong>${coin(d[23])}</strong>${full?'Bank full':'Total coins won'}</div>
       </div>
       ${h.words(1) && !d[38] ? `<p class="teaser">${h.words(1)}</p>` : ''}
       <div class="actions">${main}${btn('shop','Armory','gun')}</div>

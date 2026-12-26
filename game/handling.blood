@@ -94,6 +94,9 @@ fn Round.equip(mut r: Round, id: u32, gun: Gun) {
     r.gun = gun
     r.ammo = if r.paused_from == READY { gun.capacity } else { std.num.min(r.ammo, gun.capacity) }
     if changed {
+        // The briefing must offer a possible dare for the starting loadout.
+        // Once the hunt is live the original dare and its progress stand.
+        if r.phase == PAUSED && r.paused_from == READY { r.dare = dare_for(r.id, gun.sweep) }
         r.kept = r.ammo
         r.fed = 0
         r.charge = 0.0

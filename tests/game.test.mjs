@@ -116,6 +116,69 @@ test('no unlock on failure, endless score persists separately', () => {
   assert.equal(h.save[11],18);
 });
 
+test('Whiteout settles one dare per win and a failed retry preserves the saved clear', () => {
+  const h=boot(), profile=[...h.save];
+  profile.fill(2,172,182);
+  h.restore(profile);
+  hunt(h,10);
+  // Eighteen catches including two golds, three stars, lake two and the dare.
+  const payment=18*7 + 2*12 + 3*18 + 45 + 25;
+  assert.equal(h.words(2),'Dare +25 coins');
+  assert.equal(h.hud[23],payment);
+  assert.equal(h.save[1],payment);
+  assert.equal(h.extra[20],1);
+  assert.equal(h.next,11);
+  const saved=[...h.save], record=h.best(10);
+  for (let i=0;i<90;i++) tick(h,{keys:4});
+  assert.deepEqual([...h.save],saved);
+
+  const back=boot();
+  assert.ok(back.restore(saved));
+  hunt(back,10,16/9,0);
+  assert.equal(back.words(2),'Dare missed');
+  assert.equal(back.hud[23],0);
+  assert.deepEqual([...back.save],saved);
+  assert.equal(back.best(10),record);
+  assert.equal(back.stars(10),3);
+  assert.equal(back.next,11);
+  hunt(back,10);
+  assert.equal(back.hud[23],payment);
+  assert.equal(back.save[1],2*payment);
+  assert.equal(back.extra[20],2);
+  assert.equal(back.best(10),Math.max(record,back.hud[9]));
+
+  const full=boot();
+  saved[1]=9999998;
+  full.restore(saved);
+  hunt(full,10);
+  assert.equal(full.save[1],9999999);
+  assert.equal(full.hud[23],1,'only the last available coin fits');
+  hunt(full,10);
+  assert.equal(full.hud[23],0);
+  assert.equal(full.extra[20],3,'the dare still counts with a full bank');
+});
+
+test('a changed loadout can replace a doubles dare only during the briefing', () => {
+  const h=boot(), profile=[...h.save];
+  profile[2]=9;
+  profile.fill(3,172,186);
+  h.restore(profile);
+  h.action('start',14);
+  assert.match(h.words(0),/two with one shot/);
+  h.action('pause');
+  assert.ok(h.action('equip',3));
+  h.action('resume');
+  assert.match(h.words(0),/within a second/);
+  assert.match(h.words(2),/Quick catches\s+0\/2/);
+  h.action('skip');
+  tick(h);
+  assert.equal(h.phase,PHASE.play);
+  h.action('pause');
+  assert.ok(h.action('equip',0));
+  h.action('resume');
+  assert.match(h.words(0),/within a second/);
+});
+
 test('all 144 upgrades are priced, applied and saved independently', () => {
   const h = boot();
   const data=[...h.save]; data[1]=40000; h.restore(data);

@@ -27,6 +27,7 @@ test('play a campaign level, collect three stars, purchase, advance and restore'
   for (let i=1;i<=9;i++) {
     await shot();
     await page.waitForFunction(i=>hunt.hud[8]>=i,i,{timeout:3200});
+    if (i===3) assert.equal(await page.locator('.streak').textContent(),'3 streak ×2');
     if (i===1) {
       await page.keyboard.press('r');
       await page.waitForFunction(()=>hunt.hud[14] > 0);
@@ -57,6 +58,50 @@ test('play a campaign level, collect three stars, purchase, advance and restore'
   await page.click('#equipment [data-action="weapon"][data-n="0"]');
   assert.equal(await page.locator('#equipment .filled').count(),1);
   assert.equal(await page.locator('#balance').textContent(),String(earnings-(earnings>=160?160:40)));
+});
+
+test('Whiteout shows the bet, pays it once and resets it on replay and return',async t=>{
+  const profile=Array(280).fill(0);
+  profile.splice(0,7,2,170,4095,10,0,1,0);
+  profile.fill(3,172,182);
+  const {page,act,live}=await open(t,{profile,width:1100,height:650});
+  await act('play','.hero');
+  await live();
+  assert.equal(await page.locator('.dare').textContent(),'Win without Focus');
+  await page.keyboard.press('Escape');
+  assert.match(await page.locator('.pause-card .wager').textContent(),/Win without using Focus/);
+  for (const [width,height] of [[568,320],[320,568],[1100,650]]) {
+    await page.setViewportSize({width,height});
+    assert.ok(await page.locator('#overlay').evaluate(el=>
+      el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight
+    ),'the dare and resume button fit at '+width+' × '+height);
+  }
+  await act('resume');
+  for (;;) {
+    const frame=await page.waitForFunction(()=>hunt.phase===4 ? 'done' : target(),null,{timeout:10000});
+    const xy=await frame.jsonValue();
+    await frame.dispose();
+    if (xy==='done') break;
+    await page.mouse.click(...xy);
+    await page.waitForTimeout(300);
+  }
+  assert.equal(await page.locator('.dare-won .coins').textContent(),'25');
+  const total=Number(await page.locator('.tally .coins').textContent());
+  assert.equal(await page.evaluate(()=>hunt.save[1]),profile[1]+total);
+  const saved=await page.evaluate(()=>[...hunt.save]);
+  await act('retry','#overlay');
+  await live();
+  assert.equal(await page.locator('.dare').textContent(),'Win without Focus');
+  await page.keyboard.down('Shift');
+  await page.waitForSelector('.dare.lost');
+  await page.keyboard.up('Shift');
+  assert.equal(await page.locator('.dare').textContent(),'Dare missed');
+  await page.reload();
+  await page.waitForSelector('html[data-loaded]');
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('blood-hunt/v2'))),saved);
+  assert.equal(await page.locator('#balance').textContent(),String(saved[1]));
+  assert.equal(await page.locator('.level:enabled').last().getAttribute('data-n'),'11');
+  assert.equal(await page.evaluate(async ()=>(await import('./js/main.js')).hunt.extra[20]),1);
 });
 
 test('phone controls and a live orientation change', async t => {

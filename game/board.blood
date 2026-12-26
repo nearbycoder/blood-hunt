@@ -195,13 +195,16 @@ fn Board.finish(mut b: Board, mut w: bxr.World, r: Round, p: Profile) {
     let tag = if r.unlocked != 0 { "FOX GEAR UNLOCKED    /    ${look_name(r.unlocked)}" } else { r.card.name.clone() }
     b.sign(mut w, tag, title)
     let badge = if end { "${r.bag} ducks" } else { "${r.medals}/3 stars" }
-    b.line(mut w, "${r.score} points    $badge    +${r.payout} coins", 0.0, 1.825, 0.053, AMBER)
+    let full = p.coins == MAX_COINS
+    let paid = if full { "+${r.payout}  Bank full" } else { "+${r.payout} coins" }
+    b.line(mut w, "${r.score} points    $badge    $paid", 0.0, 1.825, 0.053, AMBER)
     if r.boss == CAUGHT {
-        b.line(mut w, "${legend_name(r.zone/6)}  +${bounty(r.zone/6)} coins    ${r.accuracy()}% accuracy", 0.0, 1.69, 0.042, MINT)
+        let prize = if full { "caught" } else { "+${bounty(r.zone/6)} coins" }
+        b.line(mut w, "${legend_name(r.zone/6)}  $prize    ${r.accuracy()}% accuracy", 0.0, 1.69, 0.042, MINT)
     } else if r.boss == GONE {
         b.line(mut w, "Legend escaped    Stars protected", 0.0, 1.69, 0.042, MINT)
     } else { b.line(mut w, "${r.accuracy()}% accuracy     Best streak  ${r.best}", 0.0, 1.722, 0.042) }
-    let more = if r.dare_state == DARE_DONE { "Fox's dare done   +${dare_prize(r.id)}" } else { p.teaser() }
+    let more = if r.dare_state == DARE_DONE { if full { "Fox's dare done" } else { "Fox's dare done   +${dare_prize(r.id)}" } } else { p.teaser() }
     if r.boss == 0 && more.len() > 0 { b.line(mut w, more, 0.0, 1.622, 0.045, MINT) }
     let next = if r.won { r.id + 1 } else { r.id }
     let go = if !r.won { "Play again" } else if final_level { "Endless flight" } else if final_act_hunt { "Next act" } else { "Next level" }
@@ -383,13 +386,15 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round, hand: u32) {
         let goal = if r.id == SCHOOL { "First steps" } else if r.id == RANGE { "Ducks  ${r.bag}" } else if r.card.rule == ENDLESS { "Escaped  ${r.escaped}/5" } else { "${unit_label(r.card.rule)}  ${r.progress}/${r.card.goal}" }
         let score = if msg == 1 && r.last_kind == DECOY { "Good shot!" } else if msg == 1 { "Hit again!" } else if msg > 1 { "+${r.award}" } else { "Score  ${r.score}" }
         let shots = if r.open { "Load   ${r.ammo}/${r.gun.capacity}" } else if b.loading { "Reloading" } else { "Shots  ${r.ammo}/${r.gun.capacity}" }
-        let sub = if r.id == SCHOOL { "No rush" } else if r.card.timer > 0.0 { "${left}s left" } else if r.card.rule == ENDLESS { "${r.bag} ducks" } else { "${left} escaped" }
+        let sub = if r.banked > 0 { if r.banked == 1 { "1 star safe" } else { "${r.banked} stars safe" } }
+            else if r.id == SCHOOL { "No rush" } else if r.card.timer > 0.0 { "${left}s left" } else if r.card.rule == ENDLESS { "${r.bag} ducks" } else { "${left} escaped" }
         if r.boss > 0 {
             let act = r.zone / 6
             let label = if r.id == RANGE { "Practice" } else { "Bonus" }
             let x = -0.39 * side
             b.plate(mut w, x, DASH_Y + 0.295, 1.18, 0.206, 0)
-            b.line(mut w, "$label    /    ${legend_name(act)}", x, DASH_Y + 0.333, 0.049, AMBER, 1.07)
+            let news = if r.message == MIRAGE_POP || r.message == ENRAGED { hint(r.message) } else { label }
+            b.line(mut w, "${legend_name(act)}    /    $news", x, DASH_Y + 0.333, 0.049, AMBER, 1.07)
             let stride = 0.88 / armour(act).to_f32()
             for i in 0..armour(act).to_u64() {
                 b.plate(mut w, x - 0.44 + (i.to_f32() + 0.5) * stride, DASH_Y + 0.25, stride - 0.019, 0.038, if i < r.boss.to_u64() { 3 } else { 5 }, 0.02)
@@ -404,17 +409,15 @@ fn Board.dashboard(mut b: Board, mut w: bxr.World, r: Round, hand: u32) {
             b.line(mut w, lesson_text(r.lesson, if b.bare { BY_HAND } else { BY_CONTROLLER }), 0.0, 2.445, 0.056, AMBER, 1.74)
         } else if r.dare != 0 && r.boss <= 0 {
             // The fox's bet sits under the pause sign, on the quiet side.
-            let need = dare_need(r.id, r.dare)
             let x = 0.879 * side
-            b.plate(mut w, x, DASH_Y - 0.185, 0.43, 0.115, if r.dare_state == DARE_DONE { 1 } else { 0 })
-            let words = if r.dare_state == DARE_DONE { "Dare done" } else if r.dare_state == DARE_LOST { "Dare missed" } else if need > 0 { "Dare  ${r.dare_count}/$need" } else { "Dare on" }
-            b.line(mut w, words, x, DASH_Y - 0.185, 0.044, if r.dare_state == DARE_DONE { MINT } else if r.dare_state == DARE_LOST { DULL } else { AMBER }, 0.40)
+            b.plate(mut w, x, DASH_Y - 0.185, 0.63, 0.115, if r.dare_state == DARE_DONE { 1 } else { 0 })
+            b.line(mut w, r.dare_label(), x, DASH_Y - 0.185, 0.044, if r.dare_state == DARE_DONE { MINT } else if r.dare_state == DARE_LOST { DULL } else { AMBER }, 0.57)
         }
         let complete = r.id < STAGES && r.progress >= r.card.goal
         b.line(mut w, goal, -1.386 * side, DASH_Y + 0.045, 0.055, if complete { MINT } else { PAPER }, 0.55)
         b.line(mut w, sub, -1.386 * side, DASH_Y - 0.065, 0.045, PAPER, 0.51)
         b.line(mut w, score, -0.225 * side, DASH_Y + 0.045, 0.055, AMBER, 0.53)
-        let chain = if r.shield { "Shield   ${r.combo} streak" } else { "Streak   ${r.combo}" }
+        let chain = if r.shield { "Shield   ${r.combo}   x${r.multiplier()}" } else { "Streak   ${r.combo}   x${r.multiplier()}" }
         b.line(mut w, chain, -0.225 * side, DASH_Y - 0.065, 0.045, if r.shield { MINT } else { PAPER }, 0.53)
         b.button(mut w, shots, gauge, DASH_Y + 0.068, 0.508, RELOAD, 0, 1, 0.124)
         let label = if r.slowed { "Focus on" } else if r.exhausted { "Resting" } else { "Focus" }

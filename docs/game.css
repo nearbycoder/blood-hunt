@@ -149,7 +149,7 @@ kbd{font:700 14px/1 var(--caps);letter-spacing:.05em;padding:3px 6px 4px;border:
 .trial .gun-art{width:min(73%,44vh);margin:20px auto 16px;transform:rotate(5deg)}
 @media(max-height:560px){.trial .gun-art{display:none}}
 .legend-boss{position:absolute;white-space:nowrap;width:max-content;bottom:18%;left:50%;transform:translateX(-50%);padding:10px 16px 13px;color:#ffe7ac;background:#130c1aeb;border:1px solid #ffbe69ae;border-radius:5px;font-size:.98em;letter-spacing:.05em;min-width:206px;text-align:center}
-.legend-boss span{display:flex;gap:4px;margin-top:7px;transform:skewX(-12deg)}
+.legend-boss .plates{display:flex;gap:4px;margin-top:7px;transform:skewX(-12deg)}
 .legend-boss i{flex:1;height:8px;background:#452636;transition:background .12s}
 .legend-boss i.lit{background:#ff592d;box-shadow:0 1px 6px #ff39167a}
 .bounty{display:flex;align-items:center;justify-content:center;gap:5px;color:var(--gold);font-weight:600;padding-top:8px}
@@ -161,6 +161,9 @@ kbd{font:700 14px/1 var(--caps);letter-spacing:.05em;padding:3px 6px 4px;border:
 @media(max-height:520px){.legend-boss{bottom:15%;font-size:14px;padding:7px 11px}.legend-boss i{height:5px}}
 @media(max-width:540px) and (min-height:521px){
   #hud:has(.move-controls:not([hidden])) :is(.legend-boss,.callout){bottom:max(26%,151px)}
+}
+@media(min-width:541px) and (max-height:520px){
+  #hud:has(.move-controls:not([hidden])) :is(.legend-boss,.callout){bottom:max(15%,56px)}
 }
 /* A finale can award both a legendary bird and fox gear. Keep the next
    actions in view even at the smallest portrait and landscape sizes. */
@@ -182,6 +185,9 @@ kbd{font:700 14px/1 var(--caps);letter-spacing:.05em;padding:3px 6px 4px;border:
 }
 @media(min-width:530px) and (max-height:465px){
   #overlay{padding:3vh 2vw}
+  .pause-card{padding-block:9px}
+  .pause-card .menu-list{margin-top:8px}
+  .pause-card p{line-height:1.2}
   .result-card:not(.trial){display:grid;align-items:center;grid-template-columns:.9fr 1.1fr;gap:3vw;width:min(100%,840px)}
   .result-title h2{font-size:clamp(31px,4.2vw,41px);text-wrap:balance}
   .result-title .eyebrow{font-size:13px;letter-spacing:.06em}
@@ -209,19 +215,21 @@ kbd{font:700 14px/1 var(--caps);letter-spacing:.05em;padding:3px 6px 4px;border:
 .reload-meter.spent em{opacity:.25}
 .dare{margin-top:.55em;width:max-content;padding:.24em .6em .3em;font:700 .78em/1.1 var(--caps);letter-spacing:.07em;color:var(--gold);background:#06130ec2;border:1px solid #ffc0596b;border-radius:3px;transform:skewX(-5deg)}
 .dare.done{color:#0c2317;background:#7debc9;border-color:#cffff0;text-shadow:none}
-.dare.lost{color:#b9b9a4;border-color:#b9b9a44d;text-decoration:line-through}
-.legend-card{position:absolute;top:17%;left:50%;transform:translateX(-50%);display:grid;gap:.1em;text-align:center;white-space:nowrap;animation:legend 2.7s ease-out both}
-.legend-card strong{font:900 clamp(46px,8.4vw,148px)/.9 var(--caps);letter-spacing:.01em;color:#ffdd8f;text-shadow:0 5px 0 #46100a,0 0 34px #ff4a1c99;transform:skewX(-6deg)}
-.legend-card span{font-size:clamp(16px,1.7vw,27px);letter-spacing:.05em}
-@keyframes legend{0%{opacity:0;transform:translateX(-50%) scale(1.5);filter:blur(9px)}14%{opacity:1;transform:translateX(-50%) scale(1);filter:none}84%{opacity:1;transform:translateX(-50%) scale(1.03)}100%{opacity:0;transform:translateX(-50%) scale(1.07)}}
+.dare.lost{color:#dbd9c2;border-color:#b9b9a44d}
+/* Keep the legend's entrance and hit feedback by its armor, clear of the flight path. */
+.legend-boss,.callout{max-width:92vw;white-space:normal;line-height:1.1;text-align:center}
+.legend-card{display:grid;gap:.32em;animation:legend .32s ease-out both}
+.legend-card strong{font:900 clamp(30px,min(7vw,7vh),72px)/.95 var(--caps);letter-spacing:.01em;color:#ffdd8f;text-shadow:0 3px 0 #661c0e,0 0 26px #ff4a1c69;transform:skewX(-6deg)}
+.legend-card span{font-size:clamp(14px,1.25vw,20px);letter-spacing:.05em;color:var(--paper)}
+@keyframes legend{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:scale(1)}}
+@media(min-width:620px){
+  #hud:has(.legend-boss:not([hidden])) .scoreboard{left:auto;right:0;top:calc(100% + 9px);transform:none;align-items:flex-end}
+}
 .callout.lesson{bottom:auto;top:15%;font-size:1.22em;background:#06130eeb;border-color:var(--gold);white-space:normal;width:max-content;max-width:min(88vw,720px);text-align:center;line-height:1.2;transform:translateX(-50%)}
-.wager,.teaser{color:var(--gold)}
+.wager,.teaser,.pause-card .wager{color:var(--gold)}
 .wager{display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap}
 .wager svg{width:1em;height:1em}
 .card .teaser{margin:0 0 14px;font-weight:600}
 .dare-won{color:#7debc9}
 @media(max-height:545px){.card .teaser{margin:0 0 6px;font-size:14px}.dare{margin-top:.3em}.wager{font-size:14px}}
 @media(prefers-reduced-motion:reduce){.legend-card{animation:none}}
-
-/* A legend's plate and the news about it never share a line. */
-#hud:has(.legend-boss:not([hidden])) .callout{margin-bottom:86px}

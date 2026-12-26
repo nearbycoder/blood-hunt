@@ -47,9 +47,11 @@ fn Round.summon(mut r: Round, mut w: bxr.World, width: f32) {
     r.exhausted = false
     r.buffered = 0.0
     r.marker = 0.0
+    r.award = 0
     r.message = 0
     r.spawn = 0.45
     r.drama = 0.0
+    r.escort_wave = 0
     r.raging = false
     let boss = Bird {
         state: FLYING
@@ -83,20 +85,24 @@ priv fn Round.boss_slot(r: Round) -> u64 {
 
 /// The part of the fight that happens around the bird.
 fn Round.direct(mut r: Round, mut w: bxr.World, dt: f32, width: f32) {
-    let before = r.drama
     r.drama += dt
     let slot = r.boss_slot()
     if slot == SLOTS { return }
     let boss = r.birds[slot]
-    let arrived = before < ARRIVAL && r.drama >= ARRIVAL
-    if boss.kind == SUN && (arrived || (r.raging && before < 90.0 && r.drama >= 90.0)) { r.escort(slot, SUNLET, 3) }
-    if boss.kind == MOON && arrived { r.escort(slot, MIRAGE, 2) }
+    // Focus and plate hits slow the bird. Spawning on the real-time clock
+    // stacks every escort on the real target before its flight has split.
+    let wave = if boss.kind == SUN && r.raging { 2u32 } else { 1u32 }
+    if boss.age >= ARRIVAL && r.escort_wave < wave {
+        if r.escort_wave == 0 { w.sound(QUACK, boss.pos, 0.64, 0.60) }
+        if boss.kind == SUN { r.escort(slot, SUNLET, 3) }
+        if boss.kind == MOON { r.escort(slot, MIRAGE, 2) }
+        r.escort_wave = wave
+    }
     for i in 0..SLOTS {
         if r.birds[i].state == FLYING && (r.birds[i].kind == SUNLET || r.birds[i].kind == MIRAGE) {
             r.birds[i].age = boss.age - 0.05
         }
     }
-    if arrived { w.sound(QUACK, boss.pos, 0.64, 0.60) }
 }
 
 priv fn Round.escort(mut r: Round, slot: u64, kind: u32, count: u32) {
@@ -130,7 +136,6 @@ fn Round.wound(mut r: Round, mut w: bxr.World, idx: u64) {
     w.sound_near(REFILL, 0.39, 0.78 + 0.09 * (full - hp).to_f32())
     if !r.raging && hp * 2 <= full {
         r.raging = true
-        if kind == SUN { r.drama = 89.99 }
         w.sound_near(ROAR, 0.46, 1.32)
         r.announce(ENRAGED)
         r.cue(CUE_RAGE, r.birds[idx].pos, hp, kind)
@@ -149,20 +154,24 @@ fn Round.wound(mut r: Round, mut w: bxr.World, idx: u64) {
     }
 }
 
-/// An ember gives a shell back. A reflection just bursts.
+/// An ember returns up to two shells. Keep the reward separate from the
+/// primary bird so a wide shot can't erase a plate hit or a legend catch.
 fn Round.shatter(mut r: Round, mut w: bxr.World, idx: u64) {
     let b = r.birds[idx]
     r.birds[idx].state = FREE
-    r.last_kind = 0
-    r.cue(CUE_CHIP, b.pos, 0, b.kind)
+    let shells = 0u32
     if b.kind == SUNLET {
-        r.ammo = std.num.min(r.gun.capacity, r.ammo + 2)
+        shells = std.num.min(2u32, r.gun.capacity - r.ammo)
+        r.ammo += shells
+        r.ember_ammo += shells
+        r.ember_points += 150
+        r.award += 150
         r.score += 150
         w.sound_near(REFILL, 0.44, 1.35)
     } else {
         w.sound_near(CHIME, 0.36, 0.62)
-        r.announce(MIRAGE_POP)
     }
+    r.cue(CUE_CHIP, b.pos, shells, b.kind)
 }
 
 fn Round.dismiss(mut r: Round) {
@@ -210,10 +219,10 @@ fn Bird.legend_path(b: Bird, t: f32) -> math.Vec3 {
         let mid = v(b.side * b.span * x * d, 1.49 + (from + away * 0.44) * d, -d)
         if b.kind == SUN { return mid }
         let turn = s * 2.3 + b.route.to_f32() * std.f32.TAU / 3.0
-        let ring = 1.30 * ease((s - ARRIVAL) / 0.6)
+        let ring = 0.84 + 0.46 * ease((s - ARRIVAL) / 0.6)
         return mid.add(v(std.f32.cos(turn) * ring, std.f32.sin(turn) * ring * 0.9, 0.3 * std.f32.sin(turn)))
     }
-    let split = ease((s - ARRIVAL) / 0.7)
+    let split = ease((s - ARRIVAL + 0.22) / 0.92)
     // Route 0 is the real one at first. A swap only trades the numbers.
     let lane = b.route.to_f32() * std.f32.TAU / 3.0 * split
     let x = 0.78 * std.f32.sin(a * 1.30 + lane) * std.f32.max(open, split)

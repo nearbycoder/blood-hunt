@@ -165,5 +165,7 @@ test('the Quest hunt log can start offline and track armor hits in a legendary p
   await aim(...await page.evaluate(()=>[...hunt.hud.slice(42,45)]));
   await click();
   assert.equal(await page.evaluate(()=>hunt.hud[39]),6);
+  assert.equal(await page.evaluate(()=>hunt.messages[hunt.hud[32]]),'Armor hit!');
+  assert.equal(await page.evaluate(()=>hunt.hud[29]),1,'reflections wait for the slowed bird to arrive');
   assert.equal(await page.evaluate(()=>hunt.save[14]),0);
 });

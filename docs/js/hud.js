@@ -43,8 +43,11 @@ export class Hud {
       </div>
       <div class="popups">${'<span hidden></span>'.repeat(12)}</div>
       <div class="reticle" aria-hidden="true"><i></i><b></b></div>
-      <div class="legend-card" hidden><strong></strong><span></span></div>
-      <div class="legend-boss" hidden><div></div><span></span></div>
+      <div class="legend-boss" hidden>
+        <div class="legend-card" hidden><strong></strong><span></span></div>
+        <div class="legend-name"></div>
+        <span class="plates"></span>
+      </div>
       <div class="callout" hidden></div>`;
     this.el = {};
     for (const id of ['stage','count','out-of','remaining','points','gun-name','ammo-count','ammo-max']) this.el[id] = $('#' + id);
@@ -62,8 +65,8 @@ export class Hud {
     this.streak = $('.streak');
     this.note = $('.callout');
     this.encounter = $('.legend-boss');
-    this.armour = $('.legend-boss span');
-    this.legendName = $('.legend-boss div');
+    this.armour = $('.plates');
+    this.legendName = $('.legend-name');
     this.dock = $('.move-controls');
     for (const [i, button] of $$('button',this.dock).entries()) {
       button.addEventListener('pointerdown', e => {
@@ -119,12 +122,13 @@ export class Hud {
     set(el.count, d[7]);
     node.classList.toggle('points-goal',card.rule === 9);
     set(el['out-of'], lesson ? '' : endless || trial ? ' Ducks' : `/ ${card.goal}`);
-    set(el.remaining, lesson ? 'No rush' : endless ? `${d[6]} / 5 escaped` : card.seconds ? `${Math.ceil(d[4])}s left` : `${card.flock - d[5] + d[29]} remaining`);
+    set(el.remaining, lesson ? 'No rush' : more[35] ? `${more[35]} star${more[35]===1?'':'s'} safe` :
+      endless ? `${d[6]} / 5 escaped` : card.seconds ? `${Math.ceil(d[4])}s left` : `${card.flock - d[5] + d[29]} remaining`);
     el.remaining.classList.toggle('critical', endless ? d[6] >= 4 : card.seconds ? d[4] <= 5 : false);
     set(el.points, number(d[9]));
     this.streak.hidden = lesson || (d[10] < 2 && !d[35]);
     this.streak.classList.toggle('shield',!!d[35]);
-    if (!this.streak.hidden) set(this.streak, d[35] ? `${d[10]} streak · Shield` : `${d[10]} streak  ×${Math.min(5,Math.ceil(d[10]/3))}`);
+    if (!this.streak.hidden) set(this.streak, `${d[10]} ${d[35] ? '· Shield' : 'streak'} ×${more[32]}`);
     this.bar.style.transform = `scaleX(${d[19]})`;
     if (d[30]) c.toggle = false;
     const pressed = String(!!d[20]);
@@ -134,8 +138,9 @@ export class Hud {
     set(el['ammo-count'], d[12]);
     set(el['ammo-max'], `/ ${d[13]}`);
     if (this.shells.childElementCount !== d[13]) this.shells.innerHTML = '<i></i>'.repeat(d[13]);
-    if (this.ammo !== d[12]) {
+    if (this.ammo !== d[12] || this.capacity !== d[13]) {
       this.ammo = d[12];
+      this.capacity = d[13];
       for (let i=0; i<d[13]; i++) this.shells.children[i].classList.toggle('spent',i>=d[12]);
     }
     this.loader.hidden = !d[14];
@@ -148,16 +153,14 @@ export class Hud {
       set(this.loadText, sweet ? 'Now!' : 'Reloading');
     }
     this.dare.hidden = !more[5] || d[39] > 0;
-    if (!this.dare.hidden) {
-      set(this.dare, more[6] === 1 ? 'Dare done' : more[6] === 2 ? 'Dare missed' : more[8] ? `Dare ${more[7]} / ${more[8]}` : 'Dare on');
+    if (!this.dare.hidden && (this.stage !== d[1] || this.bet !== more[5] || this.state !== more[6] || this.count !== more[7])) {
+      this.stage = d[1];
+      this.bet = more[5];
+      this.state = more[6];
+      this.count = more[7];
+      set(this.dare, h.words(2));
       this.dare.classList.toggle('done', more[6] === 1);
       this.dare.classList.toggle('lost', more[6] === 2);
-    }
-    this.card.hidden = !(d[39] > 0 && more[24] < 2.7);
-    if (!this.card.hidden) {
-      const act = Math.floor(d[2] / 6);
-      set($('strong',this.card), h.legends[act].name);
-      set($('span',this.card), h.label(15,act));
     }
     this.reticle.hidden = ready || (c.touch && !c.held && !d[16]);
     this.reticle.style.left = (c.x + 1) * 50 + '%';
@@ -177,15 +180,30 @@ export class Hud {
       tag.style.opacity = Math.min(1, (.78-age)*3.8);
       set(tag, '+' + number(d[j+9]));
     }
+    // A wide shot can both crack a plate and catch several embers. Report
+    // the shells that actually fit, alongside the primary hit, once.
+    let note = lesson && !ready ? h.label(13,more[11] + (c.touch ? 100 : 0)) : d[32] ? h.messages[d[32]] :
+      d[1] === 0 && d[26] === 0 && !ready ? (c.touch ? 'Tap a duck to shoot' : 'Aim and click to shoot') : '';
+    if (more[33] && (d[32] === 18 || d[32] >= 22)) {
+      const shells = more[34] ? ` · +${more[34]} shell${more[34]===1?'':'s'}` : '';
+      note = `${d[32]===25?'':note+' · '}+${more[33]}${shells}`;
+    }
+    if (this.encounter.hidden && d[39] > 0) {
+      const act = Math.floor(d[2] / 6);
+      set($('strong',this.card), h.legends[act].name);
+      set($('span',this.card), h.label(15,act));
+      this.card.hidden = false;
+    }
     this.encounter.hidden = d[39] <= 0;
     if (!this.encounter.hidden) {
       const legend = h.legends[Math.floor(d[2]/6)];
-      set(this.legendName, (trial?'Practice':'Bonus') + ' · ' + legend.name);
+      if (more[24] >= 2.7 || d[32]) this.card.hidden = true;
+      this.legendName.hidden = !this.card.hidden;
+      set(this.legendName, note || (trial?'Practice':'Bonus') + ' · ' + legend.name);
+      note = '';
       if (this.armour.childElementCount!==legend.armour) this.armour.innerHTML='<i></i>'.repeat(legend.armour);
       for (let i=0;i<legend.armour;i++) this.armour.children[i].classList.toggle('lit',i<d[39]);
     }
-    const note = d[39]>0 && !(d[32]>=22) ? '' : lesson && !ready ? h.label(13,more[11] + (c.touch ? 100 : 0)) : d[32] ? h.messages[d[32]] :
-      d[1] === 0 && d[26] === 0 && !ready ? (c.touch ? 'Tap a duck to shoot' : 'Aim and click to shoot') : '';
     this.note.hidden = !note;
     this.note.classList.toggle('bonus', !!d[32] && d[32] !== 7 && d[32] !== 12 && d[32] !== 19);
     this.note.classList.toggle('lesson', lesson);

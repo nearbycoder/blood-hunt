@@ -341,7 +341,7 @@ priv fn Arsenal.sight(mut a: Arsenal, mut w: bxr.World, p: Profile, r: Round, ai
     // must face back along the pointing ray, including controller roll.
     let sight = aim.rot.mul(rx(1.5707963))
     let radius = reach * (if r.marker > 0.0 { 0.022 + 0.016 * unit(r.marker / 0.38) } else { 0.022 })
-    let step = std.num.min(5u32, 1 + r.combo / 3)
+    let step = r.multiplier()
     let hues = [0xfff6d6u32, 0xffe08a, 0xffb52e, 0xff7a1c, 0xff3b1a]
     let hue = if !ready { 0x8f9a94u32 } else if r.marker < 0.0 { 0x9fb6bd } else { hues[(step - 1).to_u64()] }
     set(mut w, a.aim, end, sight, math.Vec3.splat(radius))

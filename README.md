@@ -27,7 +27,7 @@ The entire game runs on a static website. Open the [game](https://nearbycoder.gi
 
 - Choose **Test fire** in the armory to try any weapon, including locked ones. Pick any hunting ground for a 20-second practice run. Your coins, equipment and records stay the same.
 - Each hunting ground has six levels. Clear one to open the next. In **Endless flight**, five escapes end the run.
-- Reach the target to earn a star. Earn two more for at least 75% accuracy and a streak of five. A miss or an escape breaks the streak. Each three consecutive catches raise the multiplier for the next shot, up to 5×.
+- Reach the target to earn a star. Earn two more for at least 75% accuracy and a streak of five. A miss or an escape breaks the streak. Each three consecutive catches raise the multiplier for the next shot, up to 5×. Every duck in a double, triple or quad gets the multiplier shown when you fired.
 - A golden duck pays 12 extra coins. It counts twice in a gold rush. Only crowned ducks advance the goal during a crown hunt. They take two standard hits or one heavy hit.
 - Earn coins on completed runs, even if you miss the target. Unlock twelve weapons and buy three ranks each of capacity, quick load, spread and rapid fire for each weapon. Empty guns reload automatically outside VR. Press shoot again while the bar is bright to finish early and regain Focus. Focus slows the birds and recharges over time and on catches.
 
@@ -51,7 +51,9 @@ A full, quick load returns some Focus. Slow loads cost nothing. Pull the trigger
 
 ### Dares and weather
 
-Most hunts carry a fox's dare, such as hitting two birds with one shot or winning without Focus. Meet it for bonus coins. Missing it costs nothing. More than half of the hunts also change the conditions: gusts, fog, low flyers, birds in a V, whole coveys or wary birds that dodge a near miss. The level card says which.
+Most hunts carry a fox's dare, such as hitting two birds with one shot or winning without Focus. The counter shows your progress or how many misses or escapes you can still afford. Zero left means you're still in the running. The results include the bonus in your total. Missing the dare costs nothing.
+
+More than half of the hunts also change the conditions. Look for gusts, fog, low flyers, birds in a V, whole coveys or wary birds that dodge a near miss. The level card says which.
 
 ### Campaign
 
@@ -66,6 +68,8 @@ Riptide restores double Focus on catches. Sunstrike awards 50% more points for p
 ### Legendary birds
 
 Meet the goal on level 36, 72 or 108 and finish the flock to summon a bonus bird. Your gun and Focus refill before it appears. Every hit breaks one plate of armor, whichever weapon you use. Cinderwing throws embers and dives at the dock, the Sun King hides behind circling suns and the Moon Reaver splits into reflections. Keep firing until its armor runs out. You keep your clear and the stars you earned even if the bird escapes.
+
+Each of the Sun King's embers is worth 150 points and refills up to two empty slots. A shot that only bursts a reflection leaves accuracy and streaks unchanged. Look for the ruby on the real Moon Reaver.
 
 | Bird | Route | Armor | Extra coins |
 | --- | --- | --- | --- |

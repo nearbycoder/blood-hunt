@@ -189,14 +189,24 @@ pub fn bxr_more(h: u64, mut out: [f32]) {
     out[29] = breech.x
     out[30] = breech.y
     out[31] = breech.z
+    if out.len() >= 36 {
+        out[32] = r.multiplier().to_f32()
+        out[33] = r.ember_points.to_f32()
+        out[34] = r.ember_ammo.to_f32()
+        out[35] = r.banked.to_f32()
+    }
     close(move lease, move s)
 }
 
-/// 0 the fox's dare on this hunt, 1 the next thing worth playing for.
+/// 0 the full dare, 1 the next thing worth playing for, 2 the live dare.
 @export("bxr_words")
 pub fn bxr_words(h: u64, which: u32, mut out: [u8]) -> u32 {
     let (lease, s) = open(h)
-    let words = if which == 0 { dare_text(s.game.run.id, s.game.run.dare) } else { s.game.p.teaser() }
+    let words = match which {
+        0 => dare_text(s.game.run.id, s.game.run.dare)
+        2 => s.game.run.dare_label()
+        _ => s.game.p.teaser()
+    }
     let bytes: [u8] = words
     let n = std.num.min(bytes.len(), out.len())
     for i in 0..n { out[i] = bytes[i] }

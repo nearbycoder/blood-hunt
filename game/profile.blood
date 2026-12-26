@@ -7,6 +7,7 @@ const SAVE_WORDS: u64 = 280
 const VERSION: u32 = 2
 const RECORDS_AT: u64 = 64
 const STARS_AT: u64 = 172
+const MAX_COINS: u32 = 9999999
 
 struct Profile {
     coins: u32 = 0
@@ -117,7 +118,7 @@ fn Profile.restore(mut p: Profile, data: [u32]) {
     let stars: u64 = if legacy { 84 } else { STARS_AT }
     let levels = if legacy { 36u64 } else { STAGES.to_u64() }
     let mask = if legacy { 255u32 } else { (1u32 << GUNS) - 1 }
-    p.coins = std.num.min(data[1], 9999999)
+    p.coins = std.num.min(data[1], MAX_COINS)
     p.owned = (data[2] & mask) | 1
     p.selected = if p.owns(data[3]) { data[3] } else { 0 }
     p.moving = data[4] == 1

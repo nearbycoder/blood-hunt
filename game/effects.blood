@@ -180,7 +180,10 @@ fn Effects.react(mut e: Effects, mut w: bxr.World, r: Round, kit: Arsenal, stead
                     e.sparks(c.pos, match c.bird { MOON | MIRAGE => 0x9fd8ffu32, SUN | SUNLET => 0xffd34a, _ => 0xffb35a }, if c.bird == MIRAGE { 26 } else { 13 }, 6.0, 0.045)
                     if c.bird < SUNLET { e.feathers(c.pos, c.bird, 6, v(0.0, 0.0, -1.0)) }
                 }
-                if vr && c.bird == SUNLET { e.say(mut w, "+2 shells", c.pos.add(v(0.0, 0.5, 0.0)), 0.042 * far, 0xffd34a) }
+                if vr && c.bird == SUNLET {
+                    let reward = if c.value == 0 { "+150" } else if c.value == 1 { "+150   +1 shell" } else { "+150   +2 shells" }
+                    e.say(mut w, reward, c.pos.add(v(0.0, 0.5, 0.0)), 0.042 * far, 0xffd34a)
+                }
             }
             CUE_SPLASH => { if !steady { e.sparks(v(c.pos.x, 0.06, c.pos.z), 0xbdf3ff, 12, 3.4, 0.040, 7.0) } }
             CUE_BROKE => { if vr { e.say(mut w, "Streak lost", v(0.0, 1.95, -4.6), 0.15, 0x9fb6bd, 1.0) } }
@@ -261,7 +264,7 @@ fn Effects.tick(mut e: Effects, mut w: bxr.World, r: Round, eye: math.Vec3, vr: 
         e.tags[i].place_at(mut w, bxr.input.Pose { pos, rot: bxr.ui.facing(pos, eye) }, g.size / 0.05 * grow * std.f32.max(0.05, fade))
     }
     // A legend's name arrives with the bird, then gets out of the way.
-    let calling = r.boss > 0 && r.phase == PLAY && r.drama < 2.7
+    let calling = r.boss > 0 && r.phase == PLAY && r.drama < 2.7 && r.boss == armour(r.zone / 6).to_i32()
     if calling && vr {
         if e.title_age == 0.0 || !w.shown(e.ring) && e.title_age < dt * 1.5 {
             e.title.set(mut w, legend_name(r.zone / 6))

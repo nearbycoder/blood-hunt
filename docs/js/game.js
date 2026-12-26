@@ -25,7 +25,7 @@ export class Hunt {
   constructor(x) {
     this.x = x;
     this.hud = new Float32Array(160);
-    this.extra = new Float32Array(32);
+    this.extra = new Float32Array(36);
     this.save = new Uint32Array(WORDS);
     this.zones = Array.from({ length: ZONES.length }, (_, i) => this.label(0,i));
     this.rules = Array.from({ length: 16 }, (_, i) => this.label(1,i));
@@ -44,7 +44,7 @@ export class Hunt {
       const [armour, bounty] = this.info(11,i);
       return { name: this.label(11,i), armour, bounty, zone: i*6+5 };
     });
-    this.messages = Array.from({ length: 24 }, (_, i) => this.label(5,i));
+    this.messages = Array.from({ length: 26 }, (_, i) => this.label(5,i));
     this.revision = -1;
     this.read();
   }
@@ -53,7 +53,7 @@ export class Hunt {
     const n = e.bxr_label(group,i,at.scratch,256);
     return decoder.decode(new Uint8Array(e.memory.buffer,at.scratch,n));
   }
-  /** 0 the fox's dare on this hunt, 1 the next thing worth playing for. */
+  /** 0 the full dare, 1 the next thing worth playing for, 2 the live dare. */
   words(which) {
     const {e,h,at} = this.x;
     const n = e.bxr_words(h,which,at.scratch,256);
