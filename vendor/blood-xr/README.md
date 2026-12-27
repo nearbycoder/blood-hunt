@@ -3,6 +3,9 @@
 The engine subset in `engine/` and browser modules in [docs/host](../../docs/host)
 are from [Blood XR at 5dfcc10](https://github.com/nearbycoder/blood-xr/tree/5dfcc100f41668ed5d7a519832dc43625283fdbc),
 under its [MIT license](LICENSE). Upstream demo content and tests are omitted.
+`World.write_stream` also carries the change from
+[e7ff65e](https://github.com/nearbycoder/blood-xr/commit/e7ff65e113f9fdc4af2475fa6c96d99f93e27d00)
+that Blood 0.0.24 needs.
 The game uses the standalone Blood XR experience interface. Its host connects
 the WebGL renderer, headset session, input and adaptive quality modules.
 ## Integration
