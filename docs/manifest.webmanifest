@@ -3,7 +3,7 @@
   "short_name": "Blood Hunt",
   "description": "A seated arcade hunt across 18 lakes for browser and WebXR.",
   "start_url": "./",
-  "id": "./",
+  "id": "/blood-hunt/",
   "scope": "./",
   "display": "standalone",
   "background_color": "#07130f",
