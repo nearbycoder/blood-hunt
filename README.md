@@ -113,7 +113,7 @@ Open [localhost](http://127.0.0.1:4173/). The server also serves [/blood-hunt/](
 
 ## Build and test
 
-To edit the simulation or 3D world, install [Blood](https://github.com/anomalyco/blood), Clang 16 or newer and LLD with `wasm-ld`. The [workspace](workspace.blood) pins Blood 0.0.24 and [package.lock](package.lock) pins its math library. If your Blood launcher rejects the older checkout pin, use `export BLOOD_TOOLCHAIN=0.0.24` in a trusted checkout before building. The engine packages are vendored. The build script checks the system path, the default Blood installation and common Homebrew LLD paths.
+To edit the simulation or 3D world, install [Blood](https://github.com/anomalyco/blood), Clang 19 or newer and LLD with `wasm-ld`. The [workspace](workspace.blood) pins Blood 0.0.28 and [package.lock](package.lock) pins its math library. The engine packages are vendored. The build script checks the system path, the default Blood installation and common Homebrew LLD paths.
 
 ```sh
 npm ci
